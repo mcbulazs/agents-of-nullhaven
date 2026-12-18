@@ -37,6 +37,7 @@ func serve() error {
 
 	handler := server.New(st, h, nil)
 	handler.OnEvent = run.Wake
+	handler.Factory = run
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
 		Handler:           handler,

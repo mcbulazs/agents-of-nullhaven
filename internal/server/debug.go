@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mcbulazs/tokenworks/internal/sim"
 	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
@@ -33,7 +34,7 @@ var debugTmpl = template.Must(template.New("debug.html").Funcs(template.FuncMap{
 	},
 }).ParseFS(templates, "templates/debug.html"))
 
-// getDebug lists machines, open intakes and recent events.
+// getDebug lists machines, open intakes, the factory and recent events.
 func (s *Server) getDebug(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := struct {
@@ -41,7 +42,14 @@ func (s *Server) getDebug(w http.ResponseWriter, r *http.Request) {
 		Machines []store.Machine
 		Open     []store.Session
 		Events   []store.Event
+		Factory  *factoryView
 	}{Now: s.now().UTC()}
+	if s.Factory != nil {
+		s.Factory.View(func(w *sim.World, running bool) {
+			v := viewFactory(w, running)
+			data.Factory = &v
+		})
+	}
 	var err error
 	if data.Machines, err = s.store.Machines(ctx); err == nil {
 		if data.Open, err = s.store.OpenSessions(ctx); err == nil {

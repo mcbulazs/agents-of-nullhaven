@@ -9,6 +9,7 @@
   h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 28px; color: #9aa3b5; }
   table { border-collapse: collapse; } th, td { padding: 3px 12px 3px 0; text-align: left; }
   th { color: #7c8597; font-weight: normal; border-bottom: 1px solid #2c313b; }
+  td { vertical-align: top; } .map { line-height: 1.1; letter-spacing: 2px; color: #c9d2dc; }
   .fail { color: #ff7a6b; } .ok { color: #7bd88f; } .dim { color: #6b7385; } .open { color: #f5c451; }
 </style>
 </head>
@@ -28,6 +29,25 @@
 {{range .Open}}<tr class="open"><td>{{.Machine}}</td><td>{{short .ID}}</td><td>{{.Project}}</td><td>{{ago $.Now .OpenedAt}}</td><td>{{ago $.Now .LastEventAt}}</td><td>{{.Events}}</td></tr>
 {{else}}<tr><td colspan="6" class="dim">none: the factory would be paused</td></tr>{{end}}
 </table>
+
+{{with .Factory}}
+<h2>Factory · {{if .Running}}<span class="ok">running</span>{{else}}<span class="dim">paused</span>{{end}} · tick {{.Tick}} · {{.Size}} · {{.Pieces}} pieces</h2>
+<pre class="map">{{.Map}}</pre>
+<p class="dim">&gt;v&lt;^ conveyor · S splitter · M merger · F smelter · A assembler · D dock · I intake</p>
+<table>
+<tr><th>session</th><th>port row</th><th>intake</th><th>queued</th></tr>
+{{range .Ports}}<tr{{if .Open}} class="open"{{end}}><td>{{short .Session}}</td><td>{{if lt .Row 0}}<span class="dim">none</span>{{else}}{{.Row}}{{end}}</td><td>{{if .Open}}open{{else if .Ended}}ended{{else}}closed{{end}}</td><td>{{.Queue}}</td></tr>
+{{else}}<tr><td colspan="4" class="dim">no sessions yet</td></tr>{{end}}
+</table>
+<table>
+<tr><th>on the floor</th><th>in the dock</th><th>shipped</th></tr>
+<tr>
+<td>{{range .Floor}}{{.Item}} {{.N}}<br>{{else}}<span class="dim">nothing</span>{{end}}</td>
+<td>{{range .Dock}}{{.Item}} {{.N}}<br>{{else}}<span class="dim">empty</span>{{end}}</td>
+<td>{{range .Shipped}}{{.Item}} {{.N}}<br>{{else}}<span class="dim">nothing yet</span>{{end}}</td>
+</tr>
+</table>
+{{end}}
 
 <h2>Last {{len .Events}} events</h2>
 <table>

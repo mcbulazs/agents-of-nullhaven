@@ -21,6 +21,8 @@ type Server struct {
 
 	// OnEvent, if set, is called after an event is stored (the factory runner's Wake).
 	OnEvent func()
+	// Factory, if set, adds the factory to the debug page.
+	Factory FactoryViewer
 
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id

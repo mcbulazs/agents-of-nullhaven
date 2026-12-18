@@ -4,6 +4,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/mcbulazs/tokenworks/internal/sim"
 )
 
 func TestDebugPage(t *testing.T) {
@@ -34,5 +36,33 @@ func TestRootRedirectsToDebug(t *testing.T) {
 	newEnv(t).srv.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
 	if rec.Code != 302 || rec.Header().Get("Location") != "/debug" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+type fakeFactory struct{ w *sim.World }
+
+func (f fakeFactory) View(fn func(*sim.World, bool)) { fn(f.w, true) }
+
+func TestDebugPageFactory(t *testing.T) {
+	e := newEnv(t)
+	w := sim.New()
+	w.SetOpen([]string{"a50df38e-session"})
+	w.Enqueue("a50df38e-session", sim.IronOre, sim.Coal)
+	w.Place(sim.Conveyor, 1, 0, sim.E, "")
+	w.Place(sim.Dock, 13, 2, sim.N, "")
+	w.Step()
+	w.Step()
+	w.Step()
+	w.Step()
+	w.Step() // tick 5: the port puts the iron ore out
+	e.srv.Factory = fakeFactory{w}
+
+	rec := httptest.NewRecorder()
+	e.srv.ServeHTTP(rec, httptest.NewRequest("GET", "/debug", nil))
+	body := rec.Body.String()
+	for _, want := range []string{"running", "tick 5", "16×12", "I&gt;", "a50df38e", "iron_ore 1", "open</td><td>1</td>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page missing %q", want)
+		}
 	}
 }
