@@ -30,6 +30,9 @@ func serve() error {
 		Addr:              env("ADDR", ":8080"),
 		Handler:           server.New(st, h, nil),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 	go func() {
 		<-ctx.Done()
