@@ -33,6 +33,7 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 		w.Write([]byte("ok\n"))
 	})
 	s.mux.HandleFunc("POST /api/events", s.postEvent)
+	s.mux.HandleFunc("GET /debug", s.getDebug)
 	return s
 }
 

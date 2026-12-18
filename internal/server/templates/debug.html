@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>tokenworks · debug</title>
+<style>
+  body { font: 14px/1.4 ui-monospace, monospace; margin: 24px; background: #15171c; color: #d8dbe2; }
+  h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 28px; color: #9aa3b5; }
+  table { border-collapse: collapse; } th, td { padding: 3px 12px 3px 0; text-align: left; }
+  th { color: #7c8597; font-weight: normal; border-bottom: 1px solid #2c313b; }
+  .fail { color: #ff7a6b; } .ok { color: #7bd88f; } .dim { color: #6b7385; } .open { color: #f5c451; }
+</style>
+</head>
+<body>
+<h1>tokenworks · debug <span class="dim">{{.Now.Format "15:04:05"}} UTC · refreshes every 2 s</span></h1>
+
+<h2>Machines</h2>
+<table>
+<tr><th>machine</th><th>last seen</th><th>status</th></tr>
+{{range .Machines}}<tr><td>{{.Name}}</td><td>{{if .LastSeen.IsZero}}<span class="dim">never</span>{{else}}{{ago $.Now .LastSeen}}{{end}}</td><td>{{if .Revoked}}<span class="fail">revoked</span>{{else}}active{{end}}</td></tr>
+{{else}}<tr><td colspan="3" class="dim">none yet: tokenworks token add &lt;machine&gt;</td></tr>{{end}}
+</table>
+
+<h2>Open intakes ({{len .Open}})</h2>
+<table>
+<tr><th>machine</th><th>session</th><th>project</th><th>opened</th><th>last event</th><th>events</th></tr>
+{{range .Open}}<tr class="open"><td>{{.Machine}}</td><td>{{short .ID}}</td><td>{{.Project}}</td><td>{{ago $.Now .OpenedAt}}</td><td>{{ago $.Now .LastEventAt}}</td><td>{{.Events}}</td></tr>
+{{else}}<tr><td colspan="6" class="dim">none: the factory would be paused</td></tr>{{end}}
+</table>
+
+<h2>Last {{len .Events}} events</h2>
+<table>
+<tr><th>received</th><th>machine</th><th>session</th><th>project</th><th>hook</th><th>tool</th><th>ok</th></tr>
+{{range .Events}}<tr><td>{{.ReceivedAt.Format "15:04:05"}}</td><td>{{.Machine}}</td><td>{{short .Session}}</td><td>{{.Project}}</td><td>{{.Hook}}</td><td>{{.Tool}}</td><td>{{if .OK}}<span class="ok">✓</span>{{else}}<span class="fail">✗</span>{{end}}</td></tr>
+{{else}}<tr><td colspan="7" class="dim">no events yet</td></tr>{{end}}
+</table>
+</body>
+</html>
