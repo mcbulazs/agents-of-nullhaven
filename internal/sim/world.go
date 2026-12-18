@@ -1,0 +1,210 @@
+package sim
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+)
+
+var (
+	ErrOutOfBounds = errors.New("out of bounds")
+	ErrOverlap     = errors.New("overlaps another piece")
+	ErrReserved    = errors.New("column 0 is reserved for intakes")
+	ErrNoPiece     = errors.New("no such piece")
+	ErrBadPiece    = errors.New("bad piece")
+)
+
+// World is the whole factory state. It encodes to JSON as is (layouts and snapshots);
+// the unexported fields are indexes rebuilt from it.
+type World struct {
+	W      int      `json:"w"`
+	H      int      `json:"h"`
+	Tick   int64    `json:"tick"`
+	NextID int      `json:"next_id"`
+	Pieces []*Piece `json:"pieces"` // ascending ID
+
+	cells []int          // y*W+x → piece ID, 0 = empty
+	byID  map[int]*Piece // ID → piece
+	order []*Piece       // update order, nil = recompute
+}
+
+// New returns an empty floor of the starting size.
+func New() *World {
+	w := &World{W: StartW, H: StartH, NextID: 1}
+	w.reindex()
+	return w
+}
+
+// Decode reads a World from JSON (a layout or a snapshot) and checks it.
+// A layout may leave out w, h, next_id and piece ids.
+func Decode(data []byte) (*World, error) {
+	w := &World{}
+	if err := json.Unmarshal(data, w); err != nil {
+		return nil, err
+	}
+	if w.W == 0 && w.H == 0 {
+		w.W, w.H = StartW, StartH
+	}
+	if w.W <= 0 || w.H <= 0 {
+		return nil, fmt.Errorf("bad floor size %dx%d", w.W, w.H)
+	}
+	maxID := 0
+	for _, p := range w.Pieces {
+		if p == nil || p.ID < 0 {
+			return nil, fmt.Errorf("%w: null piece or negative id", ErrBadPiece)
+		}
+		maxID = max(maxID, p.ID)
+	}
+	for _, p := range w.Pieces { // layouts: number pieces without an id in file order
+		if p.ID == 0 {
+			maxID++
+			p.ID = maxID
+		}
+	}
+	w.NextID = max(w.NextID, maxID+1)
+	sort.SliceStable(w.Pieces, func(i, j int) bool { return w.Pieces[i].ID < w.Pieces[j].ID })
+	if err := w.reindex(); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// Encode writes the World as JSON.
+func (w *World) Encode() ([]byte, error) { return json.Marshal(w) }
+
+// reindex rebuilds cells and byID, checking every piece.
+func (w *World) reindex() error {
+	w.cells = make([]int, w.W*w.H)
+	w.byID = make(map[int]*Piece, len(w.Pieces))
+	w.order = nil
+	for _, p := range w.Pieces {
+		if _, dup := w.byID[p.ID]; dup {
+			return fmt.Errorf("%w: duplicate id %d", ErrBadPiece, p.ID)
+		}
+		if err := w.check(p, 0); err != nil {
+			return fmt.Errorf("piece %d (%s at %d,%d): %w", p.ID, p.Kind, p.X, p.Y, err)
+		}
+		w.byID[p.ID] = p
+		w.mark(p, p.ID)
+	}
+	return nil
+}
+
+// check says whether p fits, ignoring the piece with id skip (0 = none).
+func (w *World) check(p *Piece, skip int) error {
+	if p.Kind == 0 || p.Kind >= numKinds || p.Dir > W {
+		return ErrBadPiece
+	}
+	switch p.Kind {
+	case Assembler:
+		if _, ok := assemblerRecipe(p.Recipe); !ok {
+			return fmt.Errorf("%w: unknown recipe %q", ErrBadPiece, p.Recipe)
+		}
+	case Intake:
+		if p.Session == "" {
+			return fmt.Errorf("%w: intake without session", ErrBadPiece)
+		}
+	default:
+		if p.Recipe != "" || p.Session != "" {
+			return fmt.Errorf("%w: %s takes no recipe or session", ErrBadPiece, p.Kind)
+		}
+	}
+	for _, c := range p.cells() {
+		if c[0] < 0 || c[1] < 0 || c[0] >= w.W || c[1] >= w.H {
+			return ErrOutOfBounds
+		}
+		if c[0] == 0 && p.Kind != Intake {
+			return ErrReserved
+		}
+		if id := w.cells[c[1]*w.W+c[0]]; id != 0 && id != skip {
+			return ErrOverlap
+		}
+	}
+	return nil
+}
+
+func (w *World) mark(p *Piece, id int) {
+	for _, c := range p.cells() {
+		w.cells[c[1]*w.W+c[0]] = id
+	}
+}
+
+// At returns the piece covering cell (x, y), or nil.
+func (w *World) At(x, y int) *Piece {
+	if x < 0 || y < 0 || x >= w.W || y >= w.H {
+		return nil
+	}
+	return w.byID[w.cells[y*w.W+x]]
+}
+
+// Piece returns the piece with the given id, or nil.
+func (w *World) Piece(id int) *Piece { return w.byID[id] }
+
+// Place puts a new piece on the floor and returns its id. recipe is for assemblers only.
+func (w *World) Place(k Kind, x, y int, d Dir, recipe string) (int, error) {
+	if k == Intake {
+		return 0, fmt.Errorf("%w: intakes are placed by the game", ErrBadPiece)
+	}
+	return w.add(&Piece{Kind: k, X: x, Y: y, Dir: d, Recipe: recipe})
+}
+
+func (w *World) add(p *Piece) (int, error) {
+	if err := w.check(p, 0); err != nil {
+		return 0, err
+	}
+	p.ID = w.NextID
+	w.NextID++
+	w.Pieces = append(w.Pieces, p) // NextID only grows: order stays ascending
+	w.byID[p.ID] = p
+	w.mark(p, p.ID)
+	w.order = nil
+	return p.ID, nil
+}
+
+// Rotate turns a piece clockwise in place (top-left cell kept). It fails if the turned
+// footprint doesn't fit.
+func (w *World) Rotate(id int) error {
+	p := w.byID[id]
+	if p == nil {
+		return ErrNoPiece
+	}
+	if p.Kind == Intake {
+		return fmt.Errorf("%w: intakes can't be turned", ErrBadPiece)
+	}
+	turned := *p
+	turned.Dir = p.Dir.Right()
+	if err := w.check(&turned, id); err != nil {
+		return err
+	}
+	w.mark(p, 0)
+	p.Dir = turned.Dir
+	w.mark(p, id)
+	w.order = nil
+	return nil
+}
+
+// Remove takes a piece off the floor, with any items on it.
+func (w *World) Remove(id int) error {
+	p := w.byID[id]
+	if p == nil {
+		return ErrNoPiece
+	}
+	if p.Kind == Intake {
+		return fmt.Errorf("%w: intakes are removed by the game", ErrBadPiece)
+	}
+	w.remove(p)
+	return nil
+}
+
+func (w *World) remove(p *Piece) {
+	w.mark(p, 0)
+	delete(w.byID, p.ID)
+	for i, q := range w.Pieces {
+		if q == p {
+			w.Pieces = append(w.Pieces[:i], w.Pieces[i+1:]...)
+			break
+		}
+	}
+	w.order = nil
+}
