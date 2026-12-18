@@ -34,6 +34,10 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	})
 	s.mux.HandleFunc("POST /api/events", s.postEvent)
 	s.mux.HandleFunc("GET /debug", s.getDebug)
+	// No game UI yet (P3): send the root to the debug page.
+	s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/debug", http.StatusFound)
+	})
 	return s
 }
 

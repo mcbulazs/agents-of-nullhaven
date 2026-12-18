@@ -28,3 +28,11 @@ func TestDebugPage(t *testing.T) {
 		t.Error("project not escaped")
 	}
 }
+
+func TestRootRedirectsToDebug(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newEnv(t).srv.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if rec.Code != 302 || rec.Header().Get("Location") != "/debug" {
+		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+}

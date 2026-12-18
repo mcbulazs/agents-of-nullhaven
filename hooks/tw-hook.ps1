@@ -26,8 +26,9 @@ try {
     }
     if (-not ($cfg.TW_URL -and $cfg.TW_TOKEN -and $cfg.TW_MACHINE)) { exit 0 }
 
-    [Console]::InputEncoding = [Text.Encoding]::UTF8
-    $in = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    # Read stdin as UTF-8 without touching the console's code page (works with no console too).
+    $reader = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), (New-Object System.Text.UTF8Encoding $false)
+    $in = $reader.ReadToEnd() | ConvertFrom-Json
 
     function Test-Str($value, $pattern) {
         return ($value -is [string]) -and ($value -cmatch $pattern)
