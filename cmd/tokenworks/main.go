@@ -2,42 +2,50 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"fmt"
-	"log/slog"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
-	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/server"
+	"github.com/mcbulazs/tokenworks/internal/auth"
+	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
-const usage = `usage: tokenworks <command>
+const usage = `usage: tokenworks <command> [args]
 
 commands:
-  serve    run the HTTP server
+  serve                  run the HTTP server
+  token add <machine>    create a machine's token, or replace it (prints it once)
+  token list             list machines
+  token revoke <machine> stop a machine's token from working
+
+environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required)
 `
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+		fail(nil)
 	}
 	var err error
 	switch os.Args[1] {
 	case "serve":
 		err = serve()
+	case "token":
+		err = tokenCmd(os.Args[2:])
 	default:
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+		fail(nil)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tokenworks:", err)
 		os.Exit(1)
 	}
+}
+
+// fail prints the usage (and err, if any) and exits with status 2.
+func fail(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tokenworks:", err)
+	}
+	fmt.Fprint(os.Stderr, usage)
+	os.Exit(2)
 }
 
 func env(key, def string) string {
@@ -47,24 +55,15 @@ func env(key, def string) string {
 	return def
 }
 
-func serve() error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	srv := &http.Server{
-		Addr:              env("ADDR", ":8080"),
-		Handler:           server.New(),
-		ReadHeaderTimeout: 5 * time.Second,
+// open opens the database and the token hasher from the environment.
+func open() (*store.Store, *auth.Hasher, error) {
+	h, err := auth.NewHasher(os.Getenv("TOKEN_PEPPER"))
+	if err != nil {
+		return nil, nil, err
 	}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		srv.Shutdown(shutdown)
-	}()
-	slog.Info("listening", "addr", srv.Addr)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
+	s, err := store.Open(env("DB_PATH", "/data/tokenworks.db"))
+	if err != nil {
+		return nil, nil, err
 	}
-	return nil
+	return s, h, nil
 }

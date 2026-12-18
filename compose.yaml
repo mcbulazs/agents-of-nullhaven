@@ -2,6 +2,7 @@
 services:
   app:
     build: .
+    user: "1000:1000" # owns ./data on the laptop
     env_file:
       - .env
     ports:
