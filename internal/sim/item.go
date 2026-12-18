@@ -45,14 +45,19 @@ func parseItem(s string) (Item, error) {
 	return None, fmt.Errorf("unknown item %q", s)
 }
 
+// MarshalText encodes None as "".
 func (it Item) MarshalText() ([]byte, error) {
-	if it == None || it >= numItems {
+	if it >= numItems {
 		return nil, fmt.Errorf("cannot encode item %d", it)
 	}
 	return []byte(itemNames[it]), nil
 }
 
 func (it *Item) UnmarshalText(b []byte) error {
+	if len(b) == 0 {
+		*it = None
+		return nil
+	}
 	v, err := parseItem(string(b))
 	*it = v
 	return err

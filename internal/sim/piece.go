@@ -111,6 +111,9 @@ type Piece struct {
 	Session string `json:"session,omitempty"` // intake: the session it belongs to
 
 	Items []BeltItem `json:"items,omitempty"` // conveyor: front-most first
+	Hold  Item       `json:"hold,omitempty"`  // splitter: the item passing through
+	Slots []Item     `json:"slots,omitempty"` // merger: left, back, right input (nil = all empty)
+	Next  int        `json:"next,omitempty"`  // splitter, merger: round-robin position
 }
 
 // BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).

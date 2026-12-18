@@ -7,6 +7,10 @@ func (w *World) Step() {
 		switch p.Kind {
 		case Conveyor:
 			w.updateBelt(p)
+		case Splitter:
+			w.updateSplitter(p)
+		case Merger:
+			w.updateMerger(p)
 		}
 	}
 }
@@ -21,6 +25,10 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 	switch p.Kind {
 	case Conveyor:
 		return w.beltAccept(p, d, it)
+	case Splitter:
+		return w.splitterAccept(p, d, it)
+	case Merger:
+		return w.mergerAccept(p, d, it)
 	}
 	return false
 }
