@@ -1,0 +1,28 @@
+# Dev setup. Production compose lives on the server (/srv/stacks/games/tokenworks).
+services:
+  app:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "8080:8080" # dev only: the PC's hooks reach the laptop on 192.168.0.20:8080
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  # Go toolchain for tests and one-off commands:
+  #   docker compose run --rm test
+  #   docker compose run --rm test go mod tidy
+  test:
+    image: golang:1.27-alpine
+    working_dir: /src
+    user: "1000:1000"
+    environment:
+      CGO_ENABLED: "0"
+      GOCACHE: /src/.cache/go-build
+      GOMODCACHE: /src/.cache/gomod
+      GOFLAGS: -buildvcs=false
+    volumes:
+      - .:/src
+    command: ["go", "test", "./..."]
+    profiles: ["tools"]
