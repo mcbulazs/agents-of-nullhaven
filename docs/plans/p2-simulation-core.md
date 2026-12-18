@@ -20,7 +20,7 @@ B turn lifecycle, C recipe chain, E data). Penpot wins over `docs/spec.md`.
   cleanly on overlap or out of bounds. Removing a piece drops the items on it. No HTTP/WS edit
   API yet (P3); tests and fixtures build factories from layout JSON (`testdata/layouts/`).
 - **Belts:** each belt tile carries items at a progress 0–999; speed and minimum spacing are
-  constants in one `tuning.go` (start: 8 ticks per tile, ≤ 4 items per tile). An item that can't
+  constants in one `tuning.go` (start: 8 ticks per tile, items at least a quarter tile apart, so up to 5 on a stalled tile). An item that can't
   move waits (backpressure); belts are updated downstream-first so a full chain moves as one.
   A belt feeds whatever its front faces: another belt (any side, so corners work), a splitter,
   merger, machine or dock.

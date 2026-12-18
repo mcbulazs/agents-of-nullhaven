@@ -109,6 +109,15 @@ type Piece struct {
 	Dir     Dir    `json:"dir"`
 	Recipe  string `json:"recipe,omitempty"`  // assembler: which recipe it makes
 	Session string `json:"session,omitempty"` // intake: the session it belongs to
+
+	Items []BeltItem `json:"items,omitempty"` // conveyor: front-most first
+}
+
+// BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).
+type BeltItem struct {
+	Item Item  `json:"item"`
+	Pos  int   `json:"pos"`
+	In   int64 `json:"in,omitempty"` // tick it entered: it doesn't move again that tick
 }
 
 // Size is the piece's footprint.
