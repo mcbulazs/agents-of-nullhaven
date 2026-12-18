@@ -85,8 +85,8 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`) and
 9. **Scenario tests (done check).** A starter layout (`testdata/layouts/starter.json`: intake →
    splitter → smelters → assembler → dock), and a harness that turns scenario `wait`s into ticks
    and feeds events through the store and runner. One test per scenario: normal-turn ships
-   gears/circuits; failures puts slag on the floor that blocks; parallel gets two ports and more
-   throughput; killed pauses after the 10 min sweep; out-of-order doesn't reopen after Stop.
+   gears/circuits; failures puts slag on the floor that blocks; parallel has two ports at once and keeps
+   running after B finishes; killed pauses after the 10 min sweep; out-of-order doesn't reopen after Stop.
    Plus one end-to-end run: server + replayer over HTTP, then the snapshot in the DB is checked.
 10. **Debug page.** Factory section on `/debug`: running/paused, tick, items on the floor by
     type, intake ports and queue sizes, dock hold, shipped totals. Render test.
