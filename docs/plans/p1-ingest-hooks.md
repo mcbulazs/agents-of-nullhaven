@@ -33,7 +33,7 @@ D event payload, E data). Penpot wins over `docs/spec.md`.
   `%APPDATA%\tokenworks\hook.env` (PC): `TW_URL`, `TW_TOKEN`, `TW_MACHINE`. Not synced, since
   tokens are per machine. Scripts live in the repo's `hooks/`; installed copies go to
   `~/claude-sync/hooks/` so both machines get updates.
-- **Dev server** runs on the laptop in Docker, published on `192.168.0.20:8080` (dev only;
+- **Dev server** runs on the laptop in Docker, published on `192.168.0.20:8088` (dev only; 8080 is taken on the laptop;
   prod in P6 has no ports). The PC's hooks point there for the done check.
 - **Debug page** `GET /debug`: server-rendered HTML, auto-refresh every 2 s. Unauthenticated in
   dev; in prod Cloudflare Access covers it like the rest of the UI.
@@ -74,7 +74,7 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`) and
     `~/claude-sync/hooks/`, add the five hooks (`UserPromptSubmit`, `PostToolUse`,
     `PostToolUseFailure`, `Stop`, `SessionEnd`) to `~/.claude/settings.json` (asks first: it's
     your global config). Check a real turn shows on `/debug`.
-11. **PC install + done check.** Make sure the laptop accepts `:8080` from the LAN, create the
+11. **PC install + done check.** Make sure the laptop accepts `:8088` from the LAN, create the
     PC token, then a handoff prompt for a Windows session to write `hook.env` and the settings
     hooks there. Done when PC events show on `/debug` next to laptop ones.
 12. **Publish.** Create the public GitHub repo `mcbulazs/tokenworks` and push (asks first).

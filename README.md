@@ -12,6 +12,6 @@ Everything runs in Docker.
 
 ```sh
 cp .env.example .env               # then set TOKEN_PEPPER (openssl rand -hex 32)
-docker compose up -d --build app   # server on :8080
+docker compose up -d --build app   # server on :8088 (debug page: /debug)
 docker compose run --rm test       # go test ./...
 ```

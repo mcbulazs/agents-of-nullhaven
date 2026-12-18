@@ -6,7 +6,7 @@ services:
     env_file:
       - .env
     ports:
-      - "8080:8080" # dev only: the PC's hooks reach the laptop on 192.168.0.20:8080
+      - "8088:8080" # dev only: the PC's hooks reach the laptop on 192.168.0.20:8088
     volumes:
       - ./data:/data
     restart: unless-stopped

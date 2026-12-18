@@ -5,7 +5,7 @@
 # Never prompts, paths, commands, file contents or tool output.
 #
 # Config: %APPDATA%\tokenworks\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
-#   TW_URL=http://192.168.0.20:8080
+#   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=pc
 #   TW_SEND_PROJECT=1     # 0 = don't send the folder name
