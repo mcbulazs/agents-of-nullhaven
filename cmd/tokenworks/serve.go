@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mcbulazs/tokenworks/internal/intake"
 	"github.com/mcbulazs/tokenworks/internal/server"
 )
 
@@ -22,6 +23,8 @@ func serve() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	go (&intake.Sweeper{Store: st, Now: time.Now}).Run(ctx)
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
