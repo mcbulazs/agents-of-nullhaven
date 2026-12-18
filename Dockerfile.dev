@@ -1,0 +1,8 @@
+# Dev/test toolchain: Go plus what the hook scripts need (bash, jq, curl, PowerShell).
+FROM golang:1.27-alpine
+RUN apk add --no-cache bash jq curl ca-certificates icu-libs krb5-libs libgcc libintl libssl3 libstdc++ tzdata zlib
+ARG PWSH_VERSION=7.5.4
+RUN curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/powershell-${PWSH_VERSION}-linux-musl-x64.tar.gz" -o /tmp/pwsh.tgz \
+ && mkdir -p /opt/pwsh && tar -xzf /tmp/pwsh.tgz -C /opt/pwsh && rm /tmp/pwsh.tgz \
+ && chmod +x /opt/pwsh/pwsh && ln -s /opt/pwsh/pwsh /usr/local/bin/pwsh
+ENV POWERSHELL_TELEMETRY_OPTOUT=1

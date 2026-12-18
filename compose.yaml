@@ -15,7 +15,10 @@ services:
   #   docker compose run --rm test
   #   docker compose run --rm test go mod tidy
   test:
-    image: golang:1.27-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: tokenworks-dev
     working_dir: /src
     user: "1000:1000"
     environment:
@@ -23,6 +26,7 @@ services:
       GOCACHE: /src/.cache/go-build
       GOMODCACHE: /src/.cache/gomod
       GOFLAGS: -buildvcs=false
+      HOME: /tmp
     volumes:
       - .:/src
     command: ["go", "test", "./..."]

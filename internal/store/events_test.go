@@ -82,6 +82,15 @@ func TestLateToolUseDoesNotReopen(t *testing.T) {
 	}
 }
 
+func TestToolUseAtSameTimeAsStopDoesNotReopen(t *testing.T) {
+	f := newFixture(t)
+	f.rec(0, HookUserPromptSubmit, "", "")
+	f.rec(5, HookStop, "", "")
+	if r := f.rec(5, HookPostToolUse, "Bash", "toolu_tie"); r.Opened {
+		t.Fatal("tie reopened the intake")
+	}
+}
+
 func TestStaleStopDoesNotClose(t *testing.T) {
 	f := newFixture(t)
 	f.rec(10, HookUserPromptSubmit, "", "")

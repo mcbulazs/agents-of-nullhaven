@@ -48,7 +48,8 @@ type Recorded struct {
 //   - UserPromptSubmit and PostToolUse open the intake (PostToolUse covers resumed
 //     sessions and a missed prompt hook);
 //   - Stop closes it; SessionEnd closes it and marks the session ended;
-//   - an event older (client time) than the session's last open/close changes nothing,
+//   - an event older (client time) than the session's last open/close changes nothing
+//     (an opening event must be strictly newer),
 //     since hooks can arrive out of order.
 func (s *Store) RecordEvent(ctx context.Context, ev Event) (Recorded, error) {
 	var r Recorded
@@ -94,7 +95,8 @@ func (s *Store) RecordEvent(ctx context.Context, ev Event) (Recorded, error) {
 		}
 		switch ev.Hook {
 		case HookUserPromptSubmit, HookPostToolUse:
-			if !open {
+			// A tie with the last close counts as stale: don't reopen.
+			if !open && at > stateAt {
 				r.Opened = true
 				_, err = tx.ExecContext(ctx, `UPDATE sessions SET open = 1, state_at = ?, opened_at = ?,
 					ended_at = NULL WHERE id = ?`, at, now, ev.Session)
