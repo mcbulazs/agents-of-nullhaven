@@ -26,8 +26,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		}
 		var v int
 		s.db.QueryRow("PRAGMA user_version").Scan(&v)
-		if v != 1 {
-			t.Fatalf("user_version = %d, want 1", v)
+		if v != 2 {
+			t.Fatalf("user_version = %d, want 2", v)
 		}
 		s.Close()
 	}
@@ -35,7 +35,7 @@ func TestMigrateIsIdempotent(t *testing.T) {
 
 func TestSchema(t *testing.T) {
 	s := openTest(t)
-	for _, table := range []string{"machines", "sessions", "events"} {
+	for _, table := range []string{"machines", "sessions", "events", "factory"} {
 		var n int
 		err := s.db.QueryRowContext(context.Background(),
 			"SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&n)

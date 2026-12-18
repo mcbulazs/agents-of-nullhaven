@@ -15,6 +15,10 @@ var (
 	ErrBadPiece    = errors.New("bad piece")
 )
 
+// SnapshotVersion is the format of World's JSON. Bump it (and teach Decode the old
+// one) when a change would make old snapshots load wrong.
+const SnapshotVersion = 1
+
 // World is the whole factory state. It encodes to JSON as is (layouts and snapshots);
 // the unexported fields are indexes rebuilt from it.
 type World struct {
