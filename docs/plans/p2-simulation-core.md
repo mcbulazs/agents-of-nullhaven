@@ -52,7 +52,7 @@ B turn lifecycle, C recipe chain, E data). Penpot wins over `docs/spec.md`.
   `id > cursor` in id order and the cursor is saved in the snapshot, so a restart never
   double-counts or skips. Intake open/close stays where P1 put it (`sessions.open`); the runner
   only reads it.
-- **Runner** (`internal/sim/runner`): one goroutine owns the world. Every 100 ms, if any intake
+- **Runner** (`internal/factory`, so `sim` stays pure): one goroutine owns the world. Every 100 ms, if any intake
   is open: apply new events, `Tick()`. Otherwise it sleeps until the next ingest (a wake channel
   from the server) or 1 s. Injectable ticker and clock for tests. Reads of the world (debug page)
   take a mutex-guarded copy.

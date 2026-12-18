@@ -19,6 +19,9 @@ type Server struct {
 	hasher *auth.Hasher
 	now    func() time.Time
 
+	// OnEvent, if set, is called after an event is stored (the factory runner's Wake).
+	OnEvent func()
+
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
 }

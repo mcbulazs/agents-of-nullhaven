@@ -129,6 +129,9 @@ func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if !res.Duplicate && s.OnEvent != nil {
+		s.OnEvent()
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true, "duplicate": res.Duplicate})
 }
 

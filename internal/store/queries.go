@@ -69,3 +69,49 @@ func (s *Store) RecentEvents(ctx context.Context, limit int) ([]Event, error) {
 	}
 	return out, rows.Err()
 }
+
+// EventsAfter lists events with id > cursor in id order, at most limit.
+func (s *Store) EventsAfter(ctx context.Context, cursor int64, limit int) ([]Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, hook, coalesce(tool, ''), ok, at
+		FROM events WHERE id > ? ORDER BY id LIMIT ?`, cursor, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Event
+	for rows.Next() {
+		var e Event
+		var at int64
+		if err := rows.Scan(&e.ID, &e.Session, &e.Hook, &e.Tool, &e.OK, &at); err != nil {
+			return nil, err
+		}
+		e.At = time.UnixMilli(at).UTC()
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// LastEventID is the highest event id, 0 if there are none.
+func (s *Store) LastEventID(ctx context.Context) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, "SELECT coalesce(max(id), 0) FROM events").Scan(&id)
+	return id, err
+}
+
+// OpenSessionIDs lists the sessions whose intake is open, oldest opening first.
+func (s *Store) OpenSessionIDs(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id FROM sessions WHERE open = 1 ORDER BY opened_at, id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

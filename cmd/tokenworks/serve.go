@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mcbulazs/tokenworks/internal/factory"
 	"github.com/mcbulazs/tokenworks/internal/intake"
 	"github.com/mcbulazs/tokenworks/internal/server"
 )
@@ -26,9 +27,19 @@ func serve() error {
 
 	go (&intake.Sweeper{Store: st, Now: time.Now}).Run(ctx)
 
+	run, err := factory.New(ctx, st, nil)
+	if err != nil {
+		return err
+	}
+	runDone := make(chan struct{})
+	go func() { run.Run(ctx); close(runDone) }()
+	defer func() { stop(); <-runDone }() // the runner saves on shutdown, before the store closes
+
+	handler := server.New(st, h, nil)
+	handler.OnEvent = run.Wake
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
-		Handler:           server.New(st, h, nil),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
