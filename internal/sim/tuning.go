@@ -20,7 +20,25 @@ const (
 	IntakeEvery = 5
 	// IntakeQueueMax caps a session's waiting items; more are dropped.
 	IntakeQueueMax = 500
+
+	// PerEvent is how many items one tool call gives.
+	PerEvent = 2
+	// FullRate and HalfRate are events per session in a trailing minute: past FullRate
+	// an event gives half (rounded by a carry), past HalfRate nothing. Keeps runaway
+	// loops from flooding the factory.
+	FullRate, HalfRate = 60, 120
+	// RateWindow is that trailing window in milliseconds.
+	RateWindow = 60_000
 )
+
+// toolItems maps Claude Code tool names to the raw material they give. Any other tool
+// (MCP tools and the like) gives copper ore; a failed call gives slag.
+var toolItems = map[string]Item{
+	"Edit": IronOre, "MultiEdit": IronOre, "Write": IronOre, "NotebookEdit": IronOre,
+	"Read": CopperOre, "Grep": CopperOre, "Glob": CopperOre, "LS": CopperOre,
+	"Bash": Coal, "BashOutput": Coal, "PowerShell": Coal,
+	"WebSearch": Crystal, "WebFetch": Crystal, "Task": Crystal, "Agent": Crystal,
+}
 
 // Recipe turns inputs into outputs in Ticks ticks.
 type Recipe struct {
