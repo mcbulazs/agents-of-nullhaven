@@ -13,6 +13,7 @@ var (
 	ErrReserved    = errors.New("column 0 is reserved for intakes")
 	ErrNoPiece     = errors.New("no such piece")
 	ErrBadPiece    = errors.New("bad piece")
+	ErrBadState    = errors.New("bad snapshot state")
 )
 
 // SnapshotVersion is the format of World's JSON. Bump it (and teach Decode the old
@@ -54,7 +55,7 @@ func Decode(data []byte) (*World, error) {
 	if w.W == 0 && w.H == 0 {
 		w.W, w.H = StartW, StartH
 	}
-	if w.W <= 0 || w.H <= 0 {
+	if w.W <= 0 || w.H <= 0 || w.W > MaxSize || w.H > MaxSize {
 		return nil, fmt.Errorf("bad floor size %dx%d", w.W, w.H)
 	}
 	maxID := 0
@@ -86,11 +87,26 @@ func (w *World) reindex() error {
 	w.cells = make([]int, w.W*w.H)
 	w.byID = make(map[int]*Piece, len(w.Pieces))
 	w.order = nil
+	seen := map[string]bool{}
+	for _, s := range w.Sessions {
+		if s == nil || s.ID == "" || seen[s.ID] {
+			return fmt.Errorf("%w: missing or duplicate session", ErrBadState)
+		}
+		seen[s.ID] = true
+		for _, it := range s.Queue {
+			if it == None {
+				return fmt.Errorf("%w: empty item in session %s's queue", ErrBadState, s.ID)
+			}
+		}
+	}
 	for _, p := range w.Pieces {
 		if _, dup := w.byID[p.ID]; dup {
 			return fmt.Errorf("%w: duplicate id %d", ErrBadPiece, p.ID)
 		}
 		if err := w.check(p, 0); err != nil {
+			return fmt.Errorf("piece %d (%s at %d,%d): %w", p.ID, p.Kind, p.X, p.Y, err)
+		}
+		if err := p.checkState(); err != nil {
 			return fmt.Errorf("piece %d (%s at %d,%d): %w", p.ID, p.Kind, p.X, p.Y, err)
 		}
 		w.byID[p.ID] = p
@@ -215,4 +231,53 @@ func (w *World) remove(p *Piece) {
 		}
 	}
 	w.order = nil
+}
+
+// checkState rejects runtime state a snapshot could carry that the simulation can't
+// handle (it would panic or block forever on it).
+func (p *Piece) checkState() error {
+	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrBadState, what) }
+	if p.Next < 0 {
+		return bad("negative next")
+	}
+	if len(p.Items) > 0 && p.Kind != Conveyor || p.Hold != None && p.Kind != Splitter ||
+		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler ||
+		p.Stock != nil && p.Kind != Dock {
+		return bad("state for another kind of piece")
+	}
+	last := TileLen + BeltSpacing
+	for _, b := range p.Items {
+		if b.Item == None || b.Pos < 0 || b.Pos > TileLen || b.Pos > last-BeltSpacing {
+			return bad("belt item out of place")
+		}
+		last = b.Pos
+	}
+	if p.Slots != nil && len(p.Slots) != 3 {
+		return bad("merger needs 3 slots")
+	}
+	if m := p.M; m != nil {
+		if m.Next < 0 || m.NextOut < 0 || m.Left < 0 || negative(m.In) || negative(m.Out) {
+			return bad("negative machine state")
+		}
+		known := m.Job == ""
+		for _, r := range p.recipes() {
+			known = known || r.Name == m.Job
+		}
+		if !known {
+			return bad("unknown job " + m.Job)
+		}
+	}
+	if p.Stock != nil && negative(*p.Stock) {
+		return bad("negative dock stock")
+	}
+	return nil
+}
+
+func negative(c Counts) bool {
+	for _, n := range c {
+		if n < 0 {
+			return true
+		}
+	}
+	return false
 }

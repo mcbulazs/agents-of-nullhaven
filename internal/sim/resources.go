@@ -15,6 +15,7 @@ type Event struct {
 	Tool    string
 	OK      bool
 	At      int64 // client time, unix ms
+	Stale   bool  // arrived after a newer open/close of its session: no lifecycle effects
 }
 
 // ItemFor is the raw material a tool call gives.
@@ -34,6 +35,8 @@ func ItemFor(tool string, ok bool) Item {
 //   - PostToolUse queues raw material at the session's intake;
 //   - Stop ships every dock (a turn finished);
 //   - SessionEnd takes the session's port off the floor.
+//
+// A stale Stop or SessionEnd (late, out of order) only registers the session.
 func (w *World) Apply(ev Event) {
 	switch ev.Hook {
 	case HookUserPromptSubmit:
@@ -47,9 +50,15 @@ func (w *World) Apply(ev Event) {
 		}
 	case HookStop:
 		w.session(ev.Session)
-		w.Ship()
+		if !ev.Stale {
+			w.Ship()
+		}
 	case HookSessionEnd:
-		w.EndSession(ev.Session)
+		if ev.Stale {
+			w.session(ev.Session)
+		} else {
+			w.EndSession(ev.Session)
+		}
 	}
 }
 

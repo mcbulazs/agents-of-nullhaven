@@ -80,6 +80,10 @@ func TestLateToolUseDoesNotReopen(t *testing.T) {
 	if n != 3 {
 		t.Fatalf("late event not stored: %d events", n)
 	}
+	evs, _ := f.s.EventsAfter(context.Background(), 0, 10)
+	if len(evs) != 3 || evs[0].Stale || evs[1].Stale || !evs[2].Stale {
+		t.Fatalf("stale flags: %+v", evs)
+	}
 }
 
 func TestToolUseAtSameTimeAsStopDoesNotReopen(t *testing.T) {

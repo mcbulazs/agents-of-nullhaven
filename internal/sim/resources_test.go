@@ -83,3 +83,19 @@ func TestApplyStopAndEnd(t *testing.T) {
 		t.Fatal("SessionEnd left the port or the empty session")
 	}
 }
+
+func TestStaleLifecycleIgnored(t *testing.T) {
+	w := New()
+	w.SetOpen([]string{"A"})
+	put(t, w, Dock, 5, 5, N, "")
+	w.give([2]int{5, 5}, S, Gear)
+	w.Apply(Event{Session: "A", Hook: HookStop, Stale: true})
+	w.Apply(Event{Session: "A", Hook: HookSessionEnd, Stale: true})
+	if w.Shipped[Gear] != 0 || w.port("A") == nil {
+		t.Fatal("a stale Stop shipped or a stale SessionEnd removed the port")
+	}
+	w.Apply(Event{Session: "A", Hook: HookPostToolUse, Tool: "Edit", OK: true, Stale: true})
+	if len(w.Session("A").Queue) != PerEvent {
+		t.Fatal("a stale tool call should still give resources")
+	}
+}

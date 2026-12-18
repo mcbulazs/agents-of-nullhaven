@@ -72,7 +72,7 @@ func (s *Store) RecentEvents(ctx context.Context, limit int) ([]Event, error) {
 
 // EventsAfter lists events with id > cursor in id order, at most limit.
 func (s *Store) EventsAfter(ctx context.Context, cursor int64, limit int) ([]Event, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, hook, coalesce(tool, ''), ok, at
+	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, hook, coalesce(tool, ''), ok, at, stale
 		FROM events WHERE id > ? ORDER BY id LIMIT ?`, cursor, limit)
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func (s *Store) EventsAfter(ctx context.Context, cursor int64, limit int) ([]Eve
 	for rows.Next() {
 		var e Event
 		var at int64
-		if err := rows.Scan(&e.ID, &e.Session, &e.Hook, &e.Tool, &e.OK, &at); err != nil {
+		if err := rows.Scan(&e.ID, &e.Session, &e.Hook, &e.Tool, &e.OK, &at, &e.Stale); err != nil {
 			return nil, err
 		}
 		e.At = time.UnixMilli(at).UTC()

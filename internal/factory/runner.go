@@ -55,6 +55,14 @@ func New(ctx context.Context, st *store.Store, now func() time.Time) (*Runner, e
 			return nil, fmt.Errorf("factory snapshot: %w", err)
 		}
 		r.cursor = f.EventCursor
+		last, err := st.LastEventID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if last < r.cursor { // the event log was emptied: ids started again
+			slog.Warn("event ids went back below the factory's cursor; resetting it", "cursor", r.cursor, "last", last)
+			r.cursor = last
+		}
 	} else {
 		r.world = sim.New()
 		if r.cursor, err = st.LastEventID(ctx); err != nil {
@@ -96,7 +104,7 @@ func (r *Runner) Step(ctx context.Context) (bool, error) {
 
 	r.mu.Lock()
 	for _, e := range evs {
-		r.world.Apply(sim.Event{Session: e.Session, Hook: e.Hook, Tool: e.Tool, OK: e.OK, At: e.At.UnixMilli()})
+		r.world.Apply(sim.Event{Session: e.Session, Hook: e.Hook, Tool: e.Tool, OK: e.OK, At: e.At.UnixMilli(), Stale: e.Stale})
 		r.cursor = e.ID
 		r.dirty = true
 	}

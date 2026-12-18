@@ -202,3 +202,17 @@ func TestRunWakesAndSavesOnShutdown(t *testing.T) {
 		t.Fatalf("saved tick %d, world tick %d", saved.Tick, tick)
 	}
 }
+
+// If the event log was emptied and ids started again, the factory must not skip new events.
+func TestCursorAheadOfLogIsReset(t *testing.T) {
+	f := newFixture(t)
+	data, _ := sim.New().Encode()
+	f.st.SaveFactory(f.ctx, store.Factory{Version: sim.SnapshotVersion, EventCursor: 50_000, World: data, SavedAt: f.now})
+	r := f.runner()
+	f.rec("A", store.HookUserPromptSubmit, "")
+	f.rec("A", store.HookPostToolUse, "Edit")
+	f.step(r, 1)
+	if _, queue, _ := world(r); queue != sim.PerEvent {
+		t.Fatalf("queue %d: new events were skipped", queue)
+	}
+}

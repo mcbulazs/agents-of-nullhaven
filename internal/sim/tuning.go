@@ -8,6 +8,8 @@ const (
 
 	// StartW, StartH is the starting floor.
 	StartW, StartH = 16, 12
+	// MaxSize caps the floor's width and height (research grows it; snapshots are checked).
+	MaxSize = 256
 
 	// TileLen is the length of one belt tile in progress units.
 	TileLen = 1000

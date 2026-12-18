@@ -33,6 +33,11 @@ func TestPruneEvents(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("pruned %d, %v", n, err)
 	}
+	// Everything is old now, but the newest event stays so ids keep growing.
+	n, err = f.s.PruneEvents(context.Background(), f.t0.Add(time.Hour))
+	if last, _ := f.s.LastEventID(context.Background()); err != nil || n != 0 || last != 2 {
+		t.Fatalf("pruned %d, last id %d, %v", n, last, err)
+	}
 }
 
 func TestQueries(t *testing.T) {

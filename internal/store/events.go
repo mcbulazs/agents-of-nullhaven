@@ -32,6 +32,7 @@ type Event struct {
 	Tool       string // optional
 	OK         bool
 	ToolUseID  string // optional dedupe key
+	Stale      bool   // arrived after a newer open/close of its session (set by RecordEvent)
 	At         time.Time
 	ReceivedAt time.Time
 }
@@ -71,9 +72,9 @@ func (s *Store) RecordEvent(ctx context.Context, ev Event) (Recorded, error) {
 			return ErrSessionMachine
 		}
 
-		res, err := tx.ExecContext(ctx, `INSERT INTO events (session_id, hook, tool, ok, tool_use_id, at, received_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (session_id, tool_use_id) DO NOTHING`,
-			ev.Session, ev.Hook, nullStr(ev.Tool), ev.OK, nullStr(ev.ToolUseID), at, now)
+		res, err := tx.ExecContext(ctx, `INSERT INTO events (session_id, hook, tool, ok, tool_use_id, at, received_at, stale)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (session_id, tool_use_id) DO NOTHING`,
+			ev.Session, ev.Hook, nullStr(ev.Tool), ev.OK, nullStr(ev.ToolUseID), at, now, at < stateAt)
 		if err != nil {
 			return err
 		}

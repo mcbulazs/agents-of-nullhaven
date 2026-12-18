@@ -44,7 +44,7 @@ B turn lifecycle, C recipe chain, E data). Penpot wins over `docs/spec.md`.
   events past 60 in the trailing minute give half (rounded by a carry), past 120 nothing. All in
   `tuning.go` since these numbers are settled by playtesting.
 - **Intake ports:** one per session, placed on column 0 at the first free 2-row slot when its
-  intake first opens, output to the right of its top cell, 1 item per 5 ticks from its queue.
+  intake first opens, output alternating the two cells to its right, 1 item per 5 ticks from its queue.
   A closed intake keeps its port and queue but doesn't output (the factory is paused anyway
   unless another intake is open); `SessionEnd` removes the port, and the queue is kept with the
   session in case it comes back.
@@ -92,3 +92,16 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`) and
     type, intake ports and queue sizes, dock hold, shipped totals. Render test.
 
 Then update the README and the project memory, and push.
+
+## After the final review
+
+- Event pruning always keeps the newest event (SQLite ids are max+1, so an empty table
+  would restart them below the factory's cursor); the runner also resets a cursor that is
+  ahead of the log.
+- `events.stale` (migration 003): set when an event arrives after a newer open/close of its
+  session. Stale tool calls still give resources; a stale Stop doesn't ship and a stale
+  SessionEnd doesn't remove the port.
+- `Decode` rejects runtime state the sim can't handle (floor over 256, bad merger slots,
+  negative round-robin or machine state, empty items, misplaced belt items).
+- Left as is: sessions killed without SessionEnd stay in the world (their ports get
+  reclaimed when the column fills); revisit with the turn report in P4.

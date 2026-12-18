@@ -147,3 +147,22 @@ func TestCountsJSON(t *testing.T) {
 		t.Fatalf("round trip: %v %v", d, err)
 	}
 }
+
+func TestDecodeRejectsBadState(t *testing.T) {
+	for name, bad := range map[string]string{
+		"huge floor":      `{"w":100000,"h":100000}`,
+		"short slots":     `{"pieces":[{"kind":"merger","x":2,"y":2,"dir":"E","slots":["iron_ore"]}]}`,
+		"negative next":   `{"pieces":[{"kind":"splitter","x":2,"y":2,"dir":"E","next":-1}]}`,
+		"machine next":    `{"pieces":[{"kind":"smelter","x":2,"y":2,"dir":"E","machine":{"in":{},"out":{},"next_out":-2}}]}`,
+		"unknown job":     `{"pieces":[{"kind":"smelter","x":2,"y":2,"dir":"E","machine":{"in":{},"out":{},"job":"gear","left":3}}]}`,
+		"empty belt item": `{"pieces":[{"kind":"conveyor","x":2,"y":2,"dir":"E","items":[{"item":"","pos":0}]}]}`,
+		"belt overlap":    `{"pieces":[{"kind":"conveyor","x":2,"y":2,"dir":"E","items":[{"item":"coal","pos":500},{"item":"coal","pos":400}]}]}`,
+		"wrong state":     `{"pieces":[{"kind":"conveyor","x":2,"y":2,"dir":"E","hold":"coal"}]}`,
+		"empty in queue":  `{"sessions":[{"id":"A","queue":["coal",""]}]}`,
+		"dup session":     `{"sessions":[{"id":"A"},{"id":"A"}]}`,
+	} {
+		if _, err := Decode([]byte(bad)); err == nil {
+			t.Errorf("%s: decoded without error", name)
+		}
+	}
+}

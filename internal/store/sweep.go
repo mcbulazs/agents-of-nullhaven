@@ -17,9 +17,12 @@ func (s *Store) CloseSilent(ctx context.Context, cutoff time.Time) (int64, error
 	return res.RowsAffected()
 }
 
-// PruneEvents deletes events received before cutoff and returns how many.
+// PruneEvents deletes events received before cutoff and returns how many. It always
+// keeps the newest event: event ids are max(id)+1, so an empty table would restart them
+// at 1, below the factory's cursor, and the factory would skip new events.
 func (s *Store) PruneEvents(ctx context.Context, cutoff time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, "DELETE FROM events WHERE received_at < ?", cutoff.UnixMilli())
+	res, err := s.db.ExecContext(ctx, `DELETE FROM events WHERE received_at < ?
+		AND id < (SELECT max(id) FROM events)`, cutoff.UnixMilli())
 	if err != nil {
 		return 0, err
 	}
