@@ -24,6 +24,10 @@ type World struct {
 	NextID int      `json:"next_id"`
 	Pieces []*Piece `json:"pieces"` // ascending ID
 
+	Sessions []*Session `json:"sessions,omitempty"` // Claude sessions the factory knows, oldest first
+	Seq      int64      `json:"seq,omitempty"`      // counts intake openings (orders ports by age)
+	Shipped  Counts     `json:"shipped"`            // everything ever shipped
+
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
 	order []*Piece       // update order, nil = recompute

@@ -15,6 +15,11 @@ const (
 	BeltSpeed = 125
 	// BeltSpacing is the minimum gap between items on a belt.
 	BeltSpacing = 250
+
+	// IntakeEvery is how often an intake port puts an item out: every 5 ticks.
+	IntakeEvery = 5
+	// IntakeQueueMax caps a session's waiting items; more are dropped.
+	IntakeQueueMax = 500
 )
 
 // Recipe turns inputs into outputs in Ticks ticks.

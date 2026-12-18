@@ -115,6 +115,7 @@ type Piece struct {
 	Slots []Item     `json:"slots,omitempty"`   // merger: left, back, right input (nil = all empty)
 	Next  int        `json:"next,omitempty"`    // splitter, merger: round-robin position
 	M     *Machine   `json:"machine,omitempty"` // smelter, assembler
+	Stock *Counts    `json:"stock,omitempty"`   // dock: goods waiting for the next shipment
 }
 
 // BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).

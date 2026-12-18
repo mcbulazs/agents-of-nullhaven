@@ -13,6 +13,8 @@ func (w *World) Step() {
 			w.updateMerger(p)
 		case Smelter, Assembler:
 			w.updateMachine(p)
+		case Intake:
+			w.updateIntake(p)
 		}
 	}
 }
@@ -33,6 +35,8 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 		return w.mergerAccept(p, d, it)
 	case Smelter, Assembler:
 		return w.machineAccept(p, it)
+	case Dock:
+		return w.dockAccept(p, it)
 	}
 	return false
 }
