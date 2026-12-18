@@ -1,0 +1,10 @@
+# Two sessions at once: two intakes open, B finishes first.
+{"session":"A","hook":"UserPromptSubmit","project":"tokenworks"}
+{"wait":500,"session":"B","hook":"UserPromptSubmit","project":"homelab-dashboard"}
+{"wait":700,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":300,"session":"B","hook":"PostToolUse","tool":"Grep","ok":true}
+{"wait":900,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}
+{"wait":400,"session":"B","hook":"PostToolUse","tool":"Bash","ok":true}
+{"wait":1200,"session":"B","hook":"Stop"}
+{"wait":800,"session":"A","hook":"PostToolUse","tool":"Bash","ok":true}
+{"wait":1500,"session":"A","hook":"Stop"}

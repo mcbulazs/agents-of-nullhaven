@@ -1,0 +1,9 @@
+# A debugging turn: failing commands and edits become slag.
+{"session":"A","hook":"UserPromptSubmit","project":"tokenworks"}
+{"wait":800,"session":"A","hook":"PostToolUse","tool":"Bash","ok":false}
+{"wait":600,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":1500,"session":"A","hook":"PostToolUse","tool":"Edit","ok":false}
+{"wait":700,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}
+{"wait":2500,"session":"A","hook":"PostToolUse","tool":"Bash","ok":false}
+{"wait":2500,"session":"A","hook":"PostToolUse","tool":"Bash","ok":true}
+{"wait":1000,"session":"A","hook":"Stop"}

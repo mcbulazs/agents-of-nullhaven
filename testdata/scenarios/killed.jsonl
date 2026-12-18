@@ -1,0 +1,4 @@
+# A session that dies mid-turn: no Stop. Its intake closes after 10 min of silence.
+{"session":"A","hook":"UserPromptSubmit","project":"tokenworks"}
+{"wait":1000,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":1000,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}

@@ -1,0 +1,7 @@
+# Duplicate deliveries and a tool hook that arrives after Stop. The intake must end closed.
+{"session":"A","hook":"UserPromptSubmit","project":"tokenworks"}
+{"wait":500,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true,"id":"e1"}
+{"wait":100,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true,"id":"e1"}
+{"wait":500,"session":"A","hook":"Stop"}
+{"wait":50,"session":"A","hook":"PostToolUse","tool":"Bash","ok":true,"id":"b1","late":200}
+{"wait":50,"session":"A","hook":"SessionEnd"}

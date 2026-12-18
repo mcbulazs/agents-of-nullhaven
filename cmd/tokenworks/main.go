@@ -16,6 +16,7 @@ commands:
   token add <machine>    create a machine's token, or replace it (prints it once)
   token list             list machines
   token revoke <machine> stop a machine's token from working
+  replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
 
 environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required)
 `
@@ -30,6 +31,8 @@ func main() {
 		err = serve()
 	case "token":
 		err = tokenCmd(os.Args[2:])
+	case "replay":
+		err = replayCmd(os.Args[2:])
 	default:
 		fail(nil)
 	}

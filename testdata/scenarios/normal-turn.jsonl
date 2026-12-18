@@ -1,0 +1,17 @@
+# One ordinary turn: prompt, ~15 tool calls, Stop.
+{"session":"A","hook":"UserPromptSubmit","project":"homelab-dashboard"}
+{"wait":1200,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":400,"session":"A","hook":"PostToolUse","tool":"Grep","ok":true}
+{"wait":300,"session":"A","hook":"PostToolUse","tool":"Glob","ok":true}
+{"wait":900,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":2500,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}
+{"wait":1800,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}
+{"wait":3000,"session":"A","hook":"PostToolUse","tool":"Bash","ok":true}
+{"wait":500,"session":"A","hook":"PostToolUse","tool":"Read","ok":true}
+{"wait":2200,"session":"A","hook":"PostToolUse","tool":"Write","ok":true}
+{"wait":1500,"session":"A","hook":"PostToolUse","tool":"WebSearch","ok":true}
+{"wait":800,"session":"A","hook":"PostToolUse","tool":"Edit","ok":true}
+{"wait":4000,"session":"A","hook":"PostToolUse","tool":"Bash","ok":true}
+{"wait":600,"session":"A","hook":"PostToolUse","tool":"Task","ok":true}
+{"wait":1100,"session":"A","hook":"PostToolUse","tool":"mcp__penpot__execute_code","ok":true}
+{"wait":2000,"session":"A","hook":"Stop"}
