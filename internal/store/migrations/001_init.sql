@@ -10,11 +10,16 @@ CREATE TABLE machines (
 );
 
 -- One row per Claude Code session. "open" means its intake is open.
+-- state_at is the client time of the event that last opened or closed the intake:
+-- hooks are sent in the background and can arrive out of order, so an event older
+-- than state_at doesn't change the state (a late PostToolUse can't reopen after Stop).
+-- last_event_at is server time, used for the 10-minute silence rule.
 CREATE TABLE sessions (
     id             TEXT PRIMARY KEY,
     machine_id     INTEGER NOT NULL REFERENCES machines(id),
     project        TEXT,
     open           INTEGER NOT NULL DEFAULT 0,
+    state_at       INTEGER NOT NULL DEFAULT 0,
     opened_at      INTEGER,
     last_event_at  INTEGER NOT NULL,
     ended_at       INTEGER

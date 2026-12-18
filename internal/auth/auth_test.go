@@ -33,12 +33,12 @@ func TestTokenAndHash(t *testing.T) {
 
 func TestFromHeader(t *testing.T) {
 	cases := map[string]string{
-		"Bearer tw_abc":  "tw_abc",
-		"bearer tw_abc ": "tw_abc",
-		"Bearer abc":     "",
-		"Basic tw_abc":   "",
-		"tw_abc":         "",
-		"":               "",
+		"Bearer tw_abc":                         "tw_abc",
+		"bearer tw_abc ":                        "tw_abc",
+		"Bearer abc":                            "",
+		"Basic tw_abc":                          "",
+		"tw_abc":                                "",
+		"":                                      "",
 		"Bearer tw_" + strings.Repeat("a", 200): "",
 	}
 	for in, want := range cases {

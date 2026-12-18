@@ -14,7 +14,7 @@ import (
 )
 
 func serve() error {
-	st, _, err := open()
+	st, h, err := open()
 	if err != nil {
 		return err
 	}
@@ -25,7 +25,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
-		Handler:           server.New(),
+		Handler:           server.New(st, h, nil),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() {

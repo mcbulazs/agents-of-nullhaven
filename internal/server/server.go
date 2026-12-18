@@ -1,20 +1,51 @@
 // Package server wires the HTTP routes.
 package server
 
-import "net/http"
+import (
+	"net/http"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"github.com/mcbulazs/tokenworks/internal/auth"
+	"github.com/mcbulazs/tokenworks/internal/store"
+)
 
 // Server holds the dependencies of the HTTP handlers.
 type Server struct {
-	mux *http.ServeMux
+	mux    *http.ServeMux
+	store  *store.Store
+	hasher *auth.Hasher
+	now    func() time.Time
+
+	mu       sync.Mutex
+	limiters map[int64]*rate.Limiter // per machine id
 }
 
-// New builds a Server with all routes registered.
-func New() *Server {
-	s := &Server{mux: http.NewServeMux()}
+// New builds a Server with all routes registered. now may be nil (time.Now).
+func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
+	if now == nil {
+		now = time.Now
+	}
+	s := &Server{mux: http.NewServeMux(), store: st, hasher: h, now: now, limiters: map[int64]*rate.Limiter{}}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
+	s.mux.HandleFunc("POST /api/events", s.postEvent)
 	return s
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
+
+// allow applies the per-machine rate limit: 20 events/s, bursts of 60.
+func (s *Server) allow(machineID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.limiters[machineID]
+	if !ok {
+		l = rate.NewLimiter(20, 60)
+		s.limiters[machineID] = l
+	}
+	return l.AllowN(s.now(), 1)
+}
