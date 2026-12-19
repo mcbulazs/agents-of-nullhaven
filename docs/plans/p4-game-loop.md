@@ -285,3 +285,18 @@ harness for checking by eye.
 - For P4b: a splitter whose three outputs are all filtered holds an item that matches none
   for good (by design, "it waits"); the inspector should show it as blocked. `grant` has no
   guard against a running server (the grant is then silently lost on the next save).
+
+## P4b · after the build
+
+- Tasks 1–10 done 2026-12-19 (Native). The harness buys Circuits on the Research screen
+  (`tools/shot/ui.mjs`); new shots 12–16 (boiler, filters, clogged belt, research). `byhand`
+  passes (33/33, a gear shipped) at the new prices.
+- Final review (Opus; Fable needed usage credits) found six things, all fixed: a closed report
+  came back after visiting Research, keys reached the floor behind the report, a slag clog at a
+  dock said "dock full", a hook after an early return in the inspector, the locked margin grew on
+  wide screens, the mute button had only an emoji for a name.
+- Departures from Penpot: the clogged-belt callout shows on hover or selection only; the
+  research ack error shows under the button, not as a toast; the locked Expansion I strip is a
+  one-cell dashed margin all round (as Penpot draws it), not the real 20×16 shape.
+- Play day: the dev factory was reset by deleting only the `factory` row (machine tokens live in
+  the same db); the old db is in `data/backup-2026-12-19/`.
