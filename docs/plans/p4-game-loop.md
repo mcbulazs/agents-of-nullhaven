@@ -147,18 +147,108 @@ Assemblers already set to circuit in an old snapshot keep running; picking a loc
    on, slag recycled, factory paused between turns. `tools/day` prints a per-turn table
    (₵, RP, orders, shipped) from the same run: the balance tool for P4b. Then README and memory.
 
-## P4b · Play — tasks (planned in detail when P4a is done)
+## P4b · Play — plan
 
-1. Top bar ₵ / RP live, sidebar Orders (progress bar, turns left, reward, "ready").
-2. Done banner, turn report popover, chime and mute.
-3. Research screen and nav (Factory / Research), Research button, "you have" RP.
-4. Palette costs and locked kinds, inspector: power line, rates per minute at current power,
-   recycler / boiler / storage panels, splitter filter picker, locked recipe cards.
-5. Floor: boiler area while placing or selecting a boiler, unpowered mark on machines, the
-   locked Expansion strip ("LOCKED · research Expansion I"), floor status power + throughput.
-6. Screenshot harness: done screen and research shots; `byhand` researches Circuits first.
-7. Balance pass with `tools/day` and a replayed real day.
-8. Done check: the user plays a real work day on :8088; fix what isn't fun; README, memory, push.
+Source: Penpot 02 Screens, read again on 2026-12-19 (1 · Claude working, 2 · Claude done,
+3 · inspecting a machine, 4 · Research). Penpot wins. P3 conventions carry over: canvas for
+the floor, React DOM for everything else, pure helpers in `model.ts` files with Vitest,
+`docker compose run --rm webtest` and `test` green, one commit per task, the screenshot
+harness for checking by eye.
+
+**Done when:** a work day is fun to play through (the user plays one on :8088).
+
+### What Penpot shows (and P4b builds)
+
+- **Sidebar Orders** (between Intakes and Live feed): per order a card with the title
+  ("Ship 30 gears", "Recycle 50 slag"), "3 turns left" right-aligned, a progress bar (amber,
+  green when ready), `18 / 30` and `₵ 400 · RP 6`. A recycle order at its target gets a green
+  border and "ready" in place of turns left.
+- **Floor status:** left `Factory running · power 100% · 2 intakes open` (or
+  `1 machine short on power`), right `Throughput 32 items/min`.
+- **Floor:** a dashed frame around the floor with `LOCKED · research Expansion I` covering the
+  cells Expansion I adds (right and down; gone once researched). A lit boiler's 6×6 area is a
+  dashed amber box (always shown, brighter while placing or selecting a boiler; the ghost of a
+  boiler shows its area). A belt stuck ≥ 2 s gets a red outline, and hovering or selecting it
+  shows a small red callout ("Belt clogged · recycler full": what the front item is waiting
+  on). Unpowered machines (`powered: false`) get the amber "slowed" look.
+- **Done:** a green striped banner across the top of the floor ("Claude's done." + `machine ·
+  project finished its turn. Go read what it did.`), the floor dimmed, and the turn report
+  popover: `TURN REPORT · mm:ss`, the headline, rows per call group (count, then `+54 iron ore`
+  in the item colour; groups with 0 calls left out), a rule, `Shipped  31 gears · 6 circuits →
+  ₵ 620` (or "nothing reached a dock"), one `Order` line per order paid or progressed
+  (`Ship 30 gears · 18 → 30 · complete!`, expired ones dim), ₵ / RP gained, buttons
+  "Back to Claude Esc" (closes and blurs the window) and "Keep tidying the floor" (closes).
+- **Chime:** two short notes via Web Audio on each done; a mute toggle (🔔 / 🔕) next to the
+  status pill, remembered in localStorage. Browsers only play after a user gesture: the first
+  click anywhere unlocks the audio context.
+- **Inspector (machines):** chip `working` / `slowed` (unpowered, amber) / `waiting for input` /
+  `output blocked`; recipe cards from `catalog.recipes` (gear, circuit, lens), a locked one dim
+  with "research Circuits"; rows `Input  plates 24/min · enough` (needed per minute at the
+  current speed; "short" when the machine waits for input), `Output  12 gears/min`, `Power
+  powered · 100%` or `outside boiler range · 25%` (red) with the tip "Move it next to a boiler,
+  or build a second one."
+- **Inspector (others), in the same style:** boiler (lit/out, coal n/10, burn left, machines
+  powered in its area), recycler (slag n/10, rate, ₵ per slag, Recycler II note), storage
+  (n/50, contents by item), dock (shipped stock), splitter (three output rows left/front/right
+  with an item picker once Sorter filters is unlocked, "research Sorter filters" otherwise;
+  "blocked: no output takes X" when it holds an item no filter takes).
+- **Research screen** (nav: Factory / Research; Stats and Setup stay dim): title and line from
+  Penpot; node cards in a grid laid out by the tree (column = depth, rows as Penpot: filters →
+  circuits → lens, belts → recycler II → overflow, expansion → 4th slot, New site at the end),
+  joined by lines. Card states: unlocked (green border, `✓ unlocked`), available (amber border,
+  `RP 12` amber), locked (dim), later (dim, "later"), selected (brighter). The right panel
+  replaces the sidebar: `SELECTED`, name, text, `Cost RP 12 (you have 27)`, `Needs Faster
+  belts I ✓` (red ✗ when missing), the button `Research · RP 12` (disabled with the reason when
+  not possible), "Research is instant. No timers." Route by URL hash (`#research`) so reload
+  keeps the screen; the top bar's RP is clickable to get there.
+- **Palette:** a small `₵40` under each paid tile; a tile you can't afford is dimmed, its ghost
+  red with "₵40 needed" (the server stays the judge).
+
+### Decisions
+
+- Node layout on the Research screen is computed from `catalog.tree` (depth from `needs`), not
+  hard-coded, so P5 nodes fall in place; the row order follows the catalog order.
+- Rates are computed client-side from the recipe and `powered` (same numbers as the sim: ticks
+  per job, ×4 when unpowered); no new protocol fields.
+- Clogged-belt reasons come from what the belt faces (a full machine, a splitter whose outputs
+  are all blocked, the floor edge), computed client-side; nothing new on the wire.
+- **Run mode:** Native (user's choice, 2026-12-19), one final review on the most capable model.
+- **₵ sink** (user's choice): pricier machines and less pay for raw and in-between goods, so
+  orders bring most of the income; more RP per order so a day buys 4–5 nodes.
+- P3's "works in P4" notes and the hard-coded recipe lists / prices in `inspect/model.ts` go:
+  the catalog is the one source.
+
+## P4b · Play — tasks
+
+1. **Orders and floor status.** Sidebar Orders section (model: title, turns text, progress,
+   reward, ready), status bar power and throughput. Vitest on the order card and status
+   models (singular/plural, ready, last turn).
+2. **Done banner and turn report.** Banner, dimmed floor, report popover (model from `Report`:
+   duration, rows, shipped, order lines, gains), Esc and both buttons, a newer done replaces
+   it. Vitest on the report model (zero groups hidden, nothing shipped, expired order).
+3. **Chime and mute.** Web Audio two-note chime on done, unlock on first gesture, mute toggle
+   next to the pill in localStorage. Vitest on the mute store (default on, persisted).
+4. **Research screen.** Hash route and nav, tree layout model, cards and connector lines,
+   selected panel, `research` command with ack errors as a toast, RP in the top bar links
+   here. Vitest on layout (depths, rows) and node states.
+5. **Palette costs and recipe cards.** Costs and affordability on tiles and ghosts; assembler
+   recipe cards from the catalog with lens and locked states; drop the P3 hard-coded lists.
+6. **Machine inspector.** Chip with "slowed", rates per minute at current power, power row and
+   tip. Vitest on the rates (powered vs 25%, multi-input recipes).
+7. **Other inspectors and filters.** Boiler, recycler, storage, dock panels; splitter filter
+   picker (`filter` command, locked state, blocked text). Vitest on the panel rows.
+8. **Floor overlays.** Locked Expansion frame and label, boiler areas (and on the boiler
+   ghost), clogged-belt outline and callout, slowed look on unpowered machines. Vitest on the
+   area and clog-reason helpers; checked by eye.
+9. **Harness shots.** New shots: orders sidebar, done screen with a real report, research
+   screen (one node selected), inspector with an unpowered machine, boiler area, a filter.
+   `byhand` buys Circuits through the Research screen instead of the grant (the grant keeps
+   the ₵). Shots side by side with Penpot.
+10. **Balance pass.** Targets for `tools/day` (seed 1, 12 turns) set before tuning; change only
+    `tuning.go`; record before/after tables here.
+11. **Done check: a real work day.** Fresh dev factory (or the live one, the user's call) on
+    :8088; the user plays a day of real work; fix what isn't fun (small, one commit each);
+    README, memory, push.
 
 ## P4a · after the run
 
