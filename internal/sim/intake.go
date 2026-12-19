@@ -3,17 +3,20 @@ package sim
 // Session is a Claude Code session as the factory sees it: its intake port (an
 // Intake piece with this session id) and the items waiting to come out of it.
 type Session struct {
-	ID     string `json:"id"`
-	Open   bool   `json:"open,omitempty"`   // intake open (mirrored from the event store)
-	Ended  bool   `json:"ended,omitempty"`  // SessionEnd seen: no port until it comes back
-	Opened int64  `json:"opened,omitempty"` // World.Seq when it last opened
-	Queue  []Item `json:"queue,omitempty"`  // waiting to come out of the port, oldest first
-	Turn   Counts `json:"turn"`             // items its events gave since its intake last opened
+	ID      string `json:"id"`
+	Open    bool   `json:"open,omitempty"`     // intake open (mirrored from the event store)
+	Ended   bool   `json:"ended,omitempty"`    // SessionEnd seen: no port until it comes back
+	Opened  int64  `json:"opened,omitempty"`   // World.Seq when it last opened
+	Queue   []Item `json:"queue,omitempty"`    // waiting to come out of the port, oldest first
+	Turn    Counts `json:"turn"`               // items its events gave since its intake last opened
+	Calls   Calls  `json:"calls"`              // its tool calls since then, by group
+	StartAt int64  `json:"start_at,omitempty"` // client time (unix ms) of the prompt that opened this turn
 
 	Recent []int64 `json:"recent,omitempty"` // event times (unix ms) in the trailing minute
 	Carry  int     `json:"carry,omitempty"`  // half-rate remainder, see resources.go
 
-	fresh Counts // enqueued since the last SetOpen: events applied in the same step that opens the port
+	fresh      Counts // enqueued since the last SetOpen: events applied in the same step that opens the port
+	freshCalls Calls  // calls counted since the last SetOpen, likewise
 }
 
 // session returns the session with id, creating it if needed.
@@ -72,9 +75,11 @@ func (w *World) SetOpen(ids []string) {
 			s.Opened = w.Seq
 			s.Ended = false
 			s.Turn = s.fresh // a new turn; keeps what this step's events already gave
+			s.Calls = s.freshCalls
 		}
 		s.Open = open[s.ID]
 		s.fresh = Counts{}
+		s.freshCalls = Calls{}
 	}
 	for _, s := range w.Sessions {
 		if s.Open && w.port(s.ID) == nil {

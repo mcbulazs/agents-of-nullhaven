@@ -184,7 +184,7 @@ func TestDoneOncePerStopNotStale(t *testing.T) {
 	f.rec("A", store.HookStop, "")
 	f.step(r, 1)
 	c := sub.Take()
-	if len(c.Done) != 1 || c.Done[0] != "A" || !c.Feed || !c.World {
+	if len(c.Done) != 1 || c.Done[0].Session != "A" || c.Done[0].Report == nil || !c.Feed || !c.World {
 		t.Fatalf("change %+v", c)
 	}
 	f.step(r, 3)

@@ -36,6 +36,7 @@ type Gave struct {
 	Shipped Counts     // Stop that shipped: what left the docks
 	Ship    bool       // the event shipped (Shipped may still be empty)
 	Settled Settlement // Stop that shipped: what the turn end did to the orders
+	Report  *Report    // Stop that shipped: the session's turn report
 }
 
 // Apply feeds one event to the factory. Whether an intake is open is not decided
@@ -49,9 +50,14 @@ type Gave struct {
 func (w *World) Apply(ev Event) (g Gave) {
 	switch ev.Hook {
 	case HookUserPromptSubmit:
-		w.session(ev.Session)
+		s := w.session(ev.Session)
+		if !ev.Stale {
+			s.StartAt = ev.At
+		}
 	case HookPostToolUse:
 		s := w.session(ev.Session)
+		s.Calls.count(ev.Tool, ev.OK)
+		s.freshCalls.count(ev.Tool, ev.OK)
 		n := s.amount(ev.At)
 		it := ItemFor(ev.Tool, ev.OK)
 		g.Item = it
@@ -59,10 +65,11 @@ func (w *World) Apply(ev Event) (g Gave) {
 			g.N += w.Enqueue(ev.Session, it)
 		}
 	case HookStop:
-		w.session(ev.Session)
+		s := w.session(ev.Session)
 		if !ev.Stale {
 			g.Shipped, g.Ship = w.Ship(), true
 			g.Settled = w.settle(g.Shipped)
+			g.Report = w.report(s, ev.At, g.Shipped, g.Settled)
 		}
 	case HookSessionEnd:
 		if ev.Stale {

@@ -128,7 +128,7 @@ func (r *Runner) Step(ctx context.Context) (bool, error) {
 			r.feed = append(r.feed, fe)
 			ch.Feed = true
 			if g.Ship {
-				ch.Done = append(ch.Done, e.Session)
+				ch.Done = append(ch.Done, Done{Session: e.Session, Report: g.Report})
 			}
 		}
 	}

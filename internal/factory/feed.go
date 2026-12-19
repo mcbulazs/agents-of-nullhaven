@@ -55,10 +55,16 @@ func (r *Runner) Feed(after int64) []FeedEntry {
 
 // Change says what happened since a subscriber last took its changes.
 type Change struct {
-	World  bool     // the world changed (events applied, a tick, a command)
-	Feed   bool     // new feed entries
-	Toggle bool     // the factory started or paused
-	Done   []string // sessions whose turn finished (a Stop that shipped), each once
+	World  bool   // the world changed (events applied, a tick, a command)
+	Feed   bool   // new feed entries
+	Toggle bool   // the factory started or paused
+	Done   []Done // turns that finished (a Stop that shipped), each once
+}
+
+// Done is a finished turn: the session and its turn report.
+type Done struct {
+	Session string
+	Report  *sim.Report
 }
 
 func (c *Change) merge(o Change) {

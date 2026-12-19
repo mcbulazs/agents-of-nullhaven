@@ -40,10 +40,11 @@ type feedMsg struct {
 }
 
 type doneMsg struct {
-	Type    string `json:"type"`
-	Session string `json:"session"`
-	Machine string `json:"machine"`
-	Project string `json:"project"`
+	Type    string      `json:"type"`
+	Session string      `json:"session"`
+	Machine string      `json:"machine"`
+	Project string      `json:"project"`
+	Report  *sim.Report `json:"report,omitempty"`
 }
 
 type ackMsg struct {

@@ -124,10 +124,10 @@ func (h *Hub) Run(ctx context.Context) {
 // handle broadcasts what a Change brings. Done and feed go out at once; the world
 // goes out as a diff when forced (a command, a pause or resume) or when diffEvery has passed.
 func (h *Hub) handle(ctx context.Context, ch factory.Change, force bool) {
-	for _, id := range ch.Done {
-		h.sessions(ctx, []string{id})
-		in := h.info[id]
-		h.broadcast(msg(doneMsg{Type: "done", Session: id, Machine: in.Machine, Project: in.Project}))
+	for _, d := range ch.Done {
+		h.sessions(ctx, []string{d.Session})
+		in := h.info[d.Session]
+		h.broadcast(msg(doneMsg{Type: "done", Session: d.Session, Machine: in.Machine, Project: in.Project, Report: d.Report}))
 	}
 	if ch.Feed {
 		h.sendFeed()
