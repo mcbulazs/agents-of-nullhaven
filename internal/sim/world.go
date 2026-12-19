@@ -134,6 +134,10 @@ func (w *World) check(p *Piece, skip int) error {
 			return fmt.Errorf("%w: %s takes no recipe or session", ErrBadPiece, p.Kind)
 		}
 	}
+	// The corner first: with X near the largest int, X+width wraps and cells() is empty.
+	if p.X < 0 || p.Y < 0 || p.X >= w.W || p.Y >= w.H {
+		return ErrOutOfBounds
+	}
 	for _, c := range p.cells() {
 		if c[0] < 0 || c[1] < 0 || c[0] >= w.W || c[1] >= w.H {
 			return ErrOutOfBounds

@@ -3,6 +3,7 @@ package sim
 import (
 	"bytes"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -192,6 +193,8 @@ func TestMoveFails(t *testing.T) {
 		{"off right", sid, 15, 4, ErrOutOfBounds},
 		{"off bottom", sid, 4, 11, ErrOutOfBounds},
 		{"negative", sid, -1, 4, ErrOutOfBounds},
+		{"huge x wraps the footprint", sid, math.MaxInt, 4, ErrOutOfBounds},
+		{"huge y", sid, 4, math.MaxInt, ErrOutOfBounds},
 		{"intake", port.ID, 3, 3, ErrBadPiece},
 		{"missing", 99, 3, 3, ErrNoPiece},
 	}
@@ -205,6 +208,20 @@ func TestMoveFails(t *testing.T) {
 	}
 	if w.At(4, 4) == nil || w.At(8, 8) == nil {
 		t.Fatal("index changed")
+	}
+}
+
+func TestPlaceHugeCoordinates(t *testing.T) {
+	w := New()
+	for _, k := range []Kind{Conveyor, Smelter} {
+		for _, xy := range [][2]int{{math.MaxInt, 3}, {math.MaxInt - 1, 3}, {3, math.MaxInt}, {math.MinInt, 3}} {
+			if _, err := w.Place(k, xy[0], xy[1], N, ""); !errors.Is(err, ErrOutOfBounds) {
+				t.Errorf("%v at %v: err = %v", k, xy, err)
+			}
+		}
+	}
+	if len(w.Pieces) != 0 {
+		t.Fatalf("%d pieces", len(w.Pieces))
 	}
 }
 

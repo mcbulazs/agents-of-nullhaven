@@ -249,6 +249,11 @@ func TestBadCommandsAckErrorAndChangeNothing(t *testing.T) {
 		{"type": "place", "kind": "conveyor", "x": 5, "y": 5, "dir": "up"}, // unknown dir
 		{"type": "rotate", "id": 42},                                       // no such piece
 		{"type": "recipe", "id": 1, "recipe": "gear"},                      // not an assembler
+		{"type": "rotate", "id": -1},
+		{"type": "remove", "id": 0},
+		{"type": "move", "id": 1, "x": 9223372036854775807, "y": -9223372036854775808},
+		{"type": "place", "kind": "assembler", "x": 9223372036854775807, "y": 3, "dir": "E", "recipe": "gear"},
+		{"type": "place", "kind": "conveyor", "x": -5, "y": 3, "dir": "E"},
 	} {
 		bad["req"] = 100 + i
 		a := c.cmd(bad)
@@ -342,8 +347,10 @@ func TestSlowClientIsDroppedOthersKeepGoing(t *testing.T) {
 	}
 	c := f.dial()
 	c.get()
-	for i := 0; i < sendBuf+4; i++ {
-		if a := c.cmd(m{"type": "place", "req": i + 1, "kind": "conveyor", "x": 1 + i%10, "y": 1 + i/10, "dir": "E"}); a["ok"] != true {
+	c.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"})
+	c.until("diff")
+	for i := 0; i < sendBuf+4; i++ { // every turn is a diff
+		if a := c.cmd(m{"type": "rotate", "req": i + 2, "id": 1}); a["ok"] != true {
 			t.Fatal(a)
 		}
 		c.until("diff")
@@ -353,6 +360,53 @@ func TestSlowClientIsDroppedOthersKeepGoing(t *testing.T) {
 	case <-slow.dead:
 	default:
 		t.Fatal("slow client not dropped")
+	}
+}
+
+// A drag of placements sends a run of commands; a client that is a little behind must
+// not be dropped for it.
+func TestBurstOfCommandsDoesNotDropAClient(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	behind := newClient(nil) // nobody writes its queue
+	j := joinReq{behind, make(chan struct{})}
+	f.hub.join <- j
+	<-j.done
+	c := f.dial()
+	c.get()
+	for i := 0; i < 40; i++ {
+		if a := c.cmd(m{"type": "place", "req": i + 1, "kind": "conveyor", "x": 1 + i%10, "y": 1 + i/10, "dir": "E"}); a["ok"] != true {
+			t.Fatal(a)
+		}
+		c.until("diff")
+	}
+	select {
+	case <-behind.dead:
+		t.Fatal("client dropped by a burst of 40 diffs")
+	default:
+	}
+	if f.hub.Clients() != 2 {
+		t.Fatalf("clients %d", f.hub.Clients())
+	}
+}
+
+type countingSessions struct{ calls int }
+
+func (s *countingSessions) SessionInfo(ctx context.Context, ids []string) ([]store.Session, error) {
+	s.calls++
+	return nil, nil // knows nobody
+}
+
+// A session the store doesn't know must not be asked for again on every snapshot.
+func TestUnknownSessionIsAskedOnce(t *testing.T) {
+	cs := &countingSessions{}
+	h := New(nil, cs)
+	open := map[string]bool{"ghost": true}
+	for i := 0; i < 5; i++ {
+		h.sessions(context.Background(), []string{"ghost"}, open)
+	}
+	if cs.calls != 1 {
+		t.Fatalf("store asked %d times", cs.calls)
 	}
 }
 

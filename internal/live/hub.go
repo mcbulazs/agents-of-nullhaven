@@ -22,7 +22,7 @@ import (
 
 const (
 	diffEvery   = 200 * time.Millisecond // at most this often while running, commands excepted
-	sendBuf     = 16                     // queued messages per client before it is dropped
+	sendBuf     = 256                    // queued messages per client before it is dropped (a drag of placements is an ack and a diff each)
 	readLimit   = 4096
 	writeWithin = 10 * time.Second
 	pingEvery   = 30 * time.Second
@@ -339,12 +339,15 @@ func (h *Hub) sessions(ctx context.Context, ids []string, simOpen ...map[string]
 	if err != nil {
 		slog.Error("session info", "err", err)
 	}
-	for _, s := range got {
-		o := false
-		if len(simOpen) > 0 {
-			o = simOpen[0][s.ID]
+	open := func(id string) bool { return len(simOpen) > 0 && simOpen[0][id] }
+	now := time.Now()
+	if err == nil { // remember the ids the store doesn't know too, or each snapshot asks again
+		for _, id := range want {
+			h.info[id] = sessInfo{Session: store.Session{ID: id}, simOpen: open(id), at: now}
 		}
-		h.info[s.ID] = sessInfo{Session: s, simOpen: o, at: time.Now()}
+	}
+	for _, s := range got {
+		h.info[s.ID] = sessInfo{Session: s, simOpen: open(s.ID), at: now}
 	}
 }
 
