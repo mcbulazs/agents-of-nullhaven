@@ -26,7 +26,10 @@ func (f *files) Set(v string) error { *f = append(*f, v); return nil }
 func cardsCmd(args []string) error {
 	fs := flag.NewFlagSet("cards", flag.ExitOnError)
 	since := fs.String("since", "", "print cards of turns that ended on or after this day (YYYY-MM-DD); earlier turns still make the hero's normal")
-	db := fs.String("db", env("DB_PATH", "/data/tokenworks.db"), "database, opened read-only (use a copy); empty: none")
+	// No default: this is the operator's look at their own turns, on a copy of the dev db.
+	// It lists every connection's turns, so it must never run on a server with players
+	// (game-loop.md 7: nobody sees how much or when a colleague works).
+	db := fs.String("db", "", "database, opened read-only (use a copy); empty: none")
 	tz := fs.String("tz", "Europe/Budapest", "time zone for days and weeks")
 	var dumps files
 	fs.Var(&dumps, "reports", "work reports, one JSON a line (tw-hook --dump); repeatable")
@@ -48,6 +51,10 @@ func cardsCmd(args []string) error {
 	all, err := loadTurns(*db, dumps)
 	if err != nil {
 		return err
+	}
+	if *db == "" && len(dumps) == 0 {
+		fs.Usage()
+		os.Exit(2)
 	}
 	if len(all) == 0 {
 		return fmt.Errorf("no turns found")
@@ -259,10 +266,20 @@ func printShares(w io.Writer, r *heroRun, loc *time.Location) {
 func printPersonality(w io.Writer, r *heroRun) {
 	fmt.Fprintf(w, "\n== personality: %s (x %+.2f patient↔direct, y %+.2f deliberate↔quick)\n", r.now.Name(), r.now.X, r.now.Y)
 	fmt.Fprintf(w, "   %s\n", strings.Join(r.now.Tendencies(), ", "))
-	if n := len(r.trail); n >= 8 {
-		fmt.Fprintf(w, "   this week: %s\n", encounter.Drift(r.trail[n-8].pos, r.now))
-	} else if n >= 2 {
-		fmt.Fprintf(w, "   since %s: %s\n", r.trail[0].day.Format("01-02"), encounter.Drift(r.trail[0].pos, r.now))
+	if n := len(r.trail); n >= 2 {
+		// The last day at least a week back (days without turns have no trail point).
+		weekAgo := r.trail[n-1].day.AddDate(0, 0, -7)
+		i := 0
+		for j, d := range r.trail {
+			if !d.day.After(weekAgo) {
+				i = j
+			}
+		}
+		label := "this week"
+		if r.trail[i].day.After(weekAgo) {
+			label = "since " + r.trail[i].day.Format("01-02")
+		}
+		fmt.Fprintf(w, "   %s: %s\n", label, encounter.Drift(r.trail[i].pos, r.now))
 	}
 	fmt.Fprintln(w)
 	for _, line := range chart(r.trail) {

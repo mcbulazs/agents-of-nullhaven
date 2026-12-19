@@ -16,7 +16,9 @@ import (
 	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
-// Silence ends a turn that never got its Stop (the user interrupted the agent).
+// Silence is how long after a turn's Stop the session's tool calls still belong to it (a
+// background subagent still working), and how long after a session's last report its
+// event-log turns are still covered by the reports.
 const Silence = 10 * time.Minute
 
 // HeroOf names the hero a connection feeds: one per agent and machine.
@@ -97,17 +99,22 @@ func ReadDump(r io.Reader) ([]store.Report, error) {
 
 // FromEvents rebuilds turns from the event log (events in order of session and time, as
 // store.EventsSince gives them): a turn runs from a prompt to its Stop; one with no Stop
-// ends at SessionEnd, the next prompt or 10 minutes of silence. Subagents' calls arrive on
-// the parent session and count toward its turn. The log can't tell a reading shell call
-// from a changing one, so each shell call counts half to each side.
+// ends at SessionEnd or the next prompt (marked interrupted). Subagents' calls arrive on the
+// parent session and count toward its turn, also when a background subagent is still
+// working after the Stop (within Silence). A burst of prompts within a second is one turn.
+// A call after a long silence within an open turn is a long tool call, not a new turn.
+// The log can't tell a reading shell call from a changing one, so shell calls are split by
+// the share measured in the reports (ShellLook) and the turn is marked Guessed.
 func FromEvents(evs []store.Event) []encounter.Turn {
 	var out []encounter.Turn
 	var cur *encounter.Turn
+	prev := -1 // the session's last closed turn in out, or -1
 	var last time.Time
 	closeTurn := func(interrupted bool) {
 		if cur != nil {
 			cur.End, cur.Interrupted = last, interrupted
 			out = append(out, *cur)
+			prev = len(out) - 1
 			cur = nil
 		}
 	}
@@ -115,15 +122,16 @@ func FromEvents(evs []store.Event) []encounter.Turn {
 	for _, e := range evs {
 		if e.Session != session {
 			closeTurn(true)
-			session = e.Session
-		} else if cur != nil && e.At.Sub(last) > Silence {
-			closeTurn(true)
+			session, prev = e.Session, -1
 		}
 		open := func() {
-			cur = &encounter.Turn{Hero: HeroOf(e.Machine, "claude-code"), Session: e.Session, Start: e.At}
+			cur = &encounter.Turn{Hero: HeroOf(e.Machine, "claude-code"), Session: e.Session, Start: e.At, Guessed: true}
 		}
 		switch e.Hook {
 		case store.HookUserPromptSubmit:
+			if cur != nil && cur.Calls() == 0 && e.At.Sub(cur.Start) < burst {
+				break // the same prompt sent again, or several queued at once
+			}
 			closeTurn(true)
 			open()
 		case store.HookPostToolUse:
@@ -131,6 +139,12 @@ func FromEvents(evs []store.Event) []encounter.Turn {
 				break // a marker of the old hooks, not a call
 			}
 			if cur == nil {
+				if prev >= 0 && e.At.Sub(out[prev].End) <= Silence {
+					addCall(&out[prev], e) // a background subagent after the Stop
+					out[prev].End = e.At
+					last = e.At
+					continue
+				}
 				open() // a resumed session, or a missed prompt hook
 			}
 			addCall(cur, e)
@@ -147,6 +161,13 @@ func FromEvents(evs []store.Event) []encounter.Turn {
 	return out
 }
 
+// burst is how close prompts must come to count as one.
+const burst = time.Second
+
+// ShellLook is the share of shell calls that only read, from the work reports of the
+// laptop week (937 of 2487, Dec 12–19, 2026).
+const ShellLook = 0.38
+
 func addCall(t *encounter.Turn, e store.Event) {
 	switch e.Tool {
 	case "Read", "Grep", "Glob", "WebFetch", "WebSearch":
@@ -154,8 +175,8 @@ func addCall(t *encounter.Turn, e store.Event) {
 	case "Edit", "Write", "NotebookEdit":
 		t.Do++
 	case "Bash", "PowerShell":
-		t.Look += 0.5
-		t.Do += 0.5
+		t.Look += ShellLook
+		t.Do += 1 - ShellLook
 	case "Agent", "Task":
 		t.Other++
 		t.Subagents++
@@ -167,9 +188,11 @@ func addCall(t *encounter.Turn, e store.Event) {
 	}
 }
 
-// Merge puts reports and event turns together, in order of their end. An event turn is
-// dropped when a report of the same hero and session overlaps it (the report knows more:
-// tokens, shell look or do), and a report seen twice (the db and a dump) counts once, the copy with the later end.
+// Merge puts reports and event turns together, in order of their end. Where a session has
+// reports, they cover it: an event turn of the same hero and session is dropped when it
+// falls anywhere from the session's first report to Silence after its last (the reports
+// know more: tokens, shell look or do, background subagents). A report seen twice (the db
+// and a dump) counts once, the copy with the later end.
 func Merge(reports []store.Report, events []encounter.Turn) []encounter.Turn {
 	type key struct{ hero, session, turn string }
 	at := map[key]int{}
@@ -186,15 +209,22 @@ func Merge(reports []store.Report, events []encounter.Turn) []encounter.Turn {
 		at[k] = len(out)
 		out = append(out, t)
 	}
-	bySession := map[[2]string][]encounter.Turn{}
+	type span struct{ from, to time.Time }
+	covered := map[[2]string]span{}
 	for _, t := range out {
-		bySession[[2]string{t.Hero, t.Session}] = append(bySession[[2]string{t.Hero, t.Session}], t)
+		k := [2]string{t.Hero, t.Session}
+		sp, ok := covered[k]
+		if !ok || t.Start.Before(sp.from) {
+			sp.from = t.Start
+		}
+		if !ok || t.End.Add(Silence).After(sp.to) {
+			sp.to = t.End.Add(Silence)
+		}
+		covered[k] = sp
 	}
 	for _, e := range events {
-		covered := slices.ContainsFunc(bySession[[2]string{e.Hero, e.Session}], func(r encounter.Turn) bool {
-			return !r.Start.After(e.End) && !e.Start.After(r.End)
-		})
-		if !covered {
+		sp, ok := covered[[2]string{e.Hero, e.Session}]
+		if !ok || e.End.Before(sp.from) || e.Start.After(sp.to) {
 			out = append(out, e)
 		}
 	}

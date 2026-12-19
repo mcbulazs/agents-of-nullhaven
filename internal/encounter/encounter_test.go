@@ -100,14 +100,14 @@ func TestKind(t *testing.T) {
 func TestNormalIsTheHerosOwn(t *testing.T) {
 	// A hero that always reads: a reading turn is ordinary, an editing one stands out.
 	h := NewHero(ClaudeCode)
-	for i := range 40 {
+	for i := range 100 {
 		h.Next(turn(i, 9, 1, 0, 0, 6000))
 	}
-	c := h.Next(turn(50, 9, 1, 0, 0, 6000))
+	c := h.Next(turn(150, 9, 1, 0, 0, 6000))
 	if !strings.Contains(c.Reason, "ordinary turn") {
 		t.Errorf("usual turn: %q", c.Reason)
 	}
-	if c := h.Next(turn(51, 4, 6, 0, 0, 6000)); c.Kind != Waves {
+	if c := h.Next(turn(151, 4, 6, 0, 0, 6000)); c.Kind != Waves {
 		t.Errorf("unusual for this hero: %v %q", c.Kind, c.Reason)
 	}
 }

@@ -1,6 +1,7 @@
 package turns
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -19,36 +20,38 @@ func ev(session string, sec int, hook, tool string, ok bool) store.Event {
 func TestFromEvents(t *testing.T) {
 	const P, T, S, E = store.HookUserPromptSubmit, store.HookPostToolUse, store.HookStop, store.HookSessionEnd
 	evs := []store.Event{
-		// a normal turn: prompt, calls, Stop
+		// a normal turn: prompt, calls, Stop; a background subagent goes on after the Stop
 		ev("a", 0, P, "", true), ev("a", 5, T, "Read", true), ev("a", 6, T, "Bash", false),
 		ev("a", 7, T, "Agent", true), ev("a", 8, T, "SubagentHandback", true), ev("a", 9, T, "Edit", true),
-		ev("a", 20, S, "", true),
-		// a no-tool turn
-		ev("a", 30, P, "", true), ev("a", 40, S, "", true),
+		ev("a", 20, S, "", true), ev("a", 25, T, "Grep", true),
+		// a no-tool turn, its prompt sent three times at once
+		ev("a", 30, P, "", true), ev("a", 30, P, "", true), ev("a", 30, P, "", true), ev("a", 40, S, "", true),
 		// interrupted: no Stop, the next prompt ends it
 		ev("a", 50, P, "", true), ev("a", 55, T, "Grep", true),
+		// a long tool call (11 minutes) stays in its turn, SessionEnd ends it
 		ev("a", 60, P, "", true), ev("a", 65, T, "Write", true),
-		// 10 minutes of silence end it too; the late call starts a new turn
 		ev("a", 65+11*60, T, "Bash", true), ev("a", 65+11*60+5, E, "", true),
-		// another session
+		// another session: a call long after the last Stop starts a turn of its own
 		ev("b", 1, P, "", true), ev("b", 2, T, "mcp__x__y", true), ev("b", 3, S, "", true),
+		ev("b", 3+11*60, T, "Read", true),
 	}
 	got := FromEvents(evs)
+	const l, d = ShellLook, 1 - ShellLook
 	want := []encounter.Turn{
-		{Session: "a", Start: at(0), End: at(20), Look: 1.5, Do: 1.5, Other: 1, Failed: 1, Subagents: 1},
+		{Session: "a", Start: at(0), End: at(25), Look: 2 + l, Do: 1 + d, Other: 1, Failed: 1, Subagents: 1},
 		{Session: "a", Start: at(30), End: at(40)},
 		{Session: "a", Start: at(50), End: at(55), Look: 1, Interrupted: true},
-		{Session: "a", Start: at(60), End: at(65), Do: 1, Interrupted: true},
-		{Session: "a", Start: at(725), End: at(730), Look: 0.5, Do: 0.5, Interrupted: true},
+		{Session: "a", Start: at(60), End: at(730), Look: l, Do: 1 + d, Interrupted: true},
 		{Session: "b", Start: at(1), End: at(3), Other: 1},
+		{Session: "b", Start: at(663), End: at(663), Look: 1, Interrupted: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%d turns, want %d: %+v", len(got), len(want), got)
 	}
 	for i := range want {
-		want[i].Hero = "laptop/claude-code"
+		want[i].Hero, want[i].Guessed = "laptop/claude-code", true
 		if g, w := got[i], want[i]; g.Hero != w.Hero || g.Session != w.Session || !g.Start.Equal(w.Start) ||
-			!g.End.Equal(w.End) || g.Look != w.Look || g.Do != w.Do || g.Other != w.Other ||
+			!g.End.Equal(w.End) || math.Abs(g.Look-w.Look) > 1e-9 || math.Abs(g.Do-w.Do) > 1e-9 || !g.Guessed || g.Other != w.Other ||
 			g.Failed != w.Failed || g.Subagents != w.Subagents || g.Interrupted != w.Interrupted {
 			t.Errorf("turn %d:\n got %+v\nwant %+v", i, g, w)
 		}
@@ -88,15 +91,17 @@ func TestMerge(t *testing.T) {
 	later.Calls.Edit = 9
 	reports := append(rs, later) // the db's later copy of t1
 	events := []encounter.Turn{
-		{Hero: "laptop/claude-code", Session: "s1", Start: at(30), End: at(50)},   // overlaps t1: dropped
-		{Hero: "laptop/claude-code", Session: "s1", Start: at(120), End: at(130)}, // between: kept
-		{Hero: "laptop/claude-code", Session: "s2", Start: at(30), End: at(50)},   // other session: kept
+		{Hero: "laptop/claude-code", Session: "s1", Start: at(30), End: at(50)},     // overlaps t1: dropped
+		{Hero: "laptop/claude-code", Session: "s1", Start: at(120), End: at(130)},   // between reports: dropped
+		{Hero: "laptop/claude-code", Session: "s1", Start: at(361), End: at(400)},   // right after t2: dropped
+		{Hero: "laptop/claude-code", Session: "s1", Start: at(2000), End: at(2010)}, // long after: kept
+		{Hero: "laptop/claude-code", Session: "s2", Start: at(30), End: at(50)},     // other session: kept
 	}
 	got := Merge(reports, events)
 	if len(got) != 4 {
 		t.Fatalf("%d turns: %+v", len(got), got)
 	}
-	if got[0].Session != "s2" || got[1].ID != "t1" || got[1].Do != 14 || got[2].ID != "" || got[3].ID != "t2" {
+	if got[0].Session != "s2" || got[1].ID != "t1" || got[1].Do != 14 || got[2].ID != "t2" || !got[3].End.Equal(at(2010)) {
 		t.Errorf("merged: %+v", got)
 	}
 }

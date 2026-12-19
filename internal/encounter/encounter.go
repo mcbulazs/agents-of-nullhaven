@@ -53,6 +53,7 @@ type Turn struct {
 	Subagents   int
 	Tokens      *Tokens // nil when the agent didn't report them
 	Interrupted bool
+	Guessed     bool // Look and Do are estimates (rebuilt from the old event log)
 }
 
 // Tokens are the output tokens of a turn; Thinking is part of Out.
@@ -95,8 +96,11 @@ var ClaudeCode = Calibration{
 type Signals [NumKinds]float64
 
 // SignalsOf measures a turn. Every signal is a share of the turn, never a count, so a
-// talkative agent and a terse one are treated alike.
-func (c Calibration) SignalsOf(t Turn) Signals {
+// talkative agent and a terse one are treated alike. Small turns are pulled toward the
+// calibration's usual shares; a hero pulls them toward its own (signals).
+func (c Calibration) SignalsOf(t Turn) Signals { return c.signals(t, c.Prior.Mean) }
+
+func (c Calibration) signals(t Turn, usual [NumKinds]float64) Signals {
 	var s Signals
 	n := t.Calls()
 	if n <= 0 {
@@ -104,8 +108,9 @@ func (c Calibration) SignalsOf(t Turn) Signals {
 		return s
 	}
 	// A turn of one or two calls says little about its shape: its shares are pulled toward
-	// the agent's usual ones, as if it had smallTurn more calls of the usual kind.
-	shrink := func(x float64, k Kind) float64 { return (x + smallTurn*c.Prior.Mean[k]) / (n + smallTurn) }
+	// the usual ones, as if it had smallTurn more calls of the usual kind. Pulling toward the
+	// usual never moves a share across it, so "more than usual" stays true of the raw counts.
+	shrink := func(x float64, k Kind) float64 { return (x + smallTurn*usual[k]) / (n + smallTurn) }
 	s[Explore] = shrink(t.Look, Explore)
 	s[Waves] = shrink(t.Do, Waves)
 	s[Swarm] = math.Min(1, shrink(3*float64(t.Failed), Swarm)) // failures are rare: weighed ×3
@@ -140,7 +145,7 @@ func (c Calibration) thinking(t Turn) float64 {
 	}
 	min := t.End.Sub(t.Start).Minutes()
 	if min <= 0 {
-		return 0
+		return 0.5 // no time to measure: neither slow nor fast
 	}
 	cpm := n / min
 	return c.CallsPerMinute / (cpm + c.CallsPerMinute)
@@ -155,14 +160,15 @@ type Normal struct {
 // minSD keeps a signal that never moves from making every small change look huge.
 const minSD = 0.05
 
-// normal blends the prior with the signals of the window's turns. Turns with no tool calls
-// only count toward thinking: they have no looking, doing or failing to compare.
+// normal blends the prior with the signals of the window's turns that used tools. A turn
+// with no tool calls is all thinking by definition: it has no looking, doing or failing to
+// compare, and counting it at full thinking would make every tool turn look hasty.
 func (c Calibration) normal(window []past) Normal {
 	nw := Normal{Turns: len(window)}
 	for k := range NumKinds {
 		var xs []float64
 		for _, p := range window {
-			if p.tools || k == Boss {
+			if p.tools {
 				xs = append(xs, p.sig[k])
 			}
 		}
@@ -204,6 +210,9 @@ const (
 	floorChance = 0.5  // how often a starved kind takes a turn
 	floorCards  = 20   // the floor waits until the window has this many cards
 	maxHelpers  = 3
+	// bossWeight weighs the thinking signal down for turns that used tools: a quarter of all
+	// turns use none and are Boss by definition, so tool turns need a clearer sign.
+	bossWeight = 0.4
 	// minLeastSeen is how many cards the window needs before ordinary turns are spread.
 	minLeastSeen = 8
 )
@@ -228,8 +237,8 @@ func NewHero(cal Calibration) *Hero { return &Hero{cal: cal} }
 // Next makes the card for a turn. Turns must come in order of their end.
 func (h *Hero) Next(t Turn) Card {
 	h.forget(t.End)
-	sig := h.cal.SignalsOf(t)
 	nw := h.cal.normal(h.past)
+	sig := h.cal.signals(t, nw.Mean)
 	c := Card{Turn: t, Signals: sig, Normal: nw, Twist: None, Seed: Seed(t)}
 	for k := range NumKinds {
 		c.Z[k] = (sig[k] - nw.Mean[k]) / nw.SD[k]
@@ -237,6 +246,9 @@ func (h *Hero) Next(t Turn) Card {
 	var pick [NumKinds]float64
 	for k := range NumKinds {
 		pick[k] = c.Z[k]
+		if k == Boss {
+			pick[k] *= bossWeight
+		}
 		if !shows(t, k) {
 			pick[k] = math.Inf(-1)
 		}

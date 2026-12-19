@@ -13,7 +13,7 @@ func reason(cal Calibration, c Card, shaped Kind) string {
 	if c.Ordinary && !c.Variety {
 		fmt.Fprintf(&b, "%s: an ordinary turn, so the kind it met least lately", c.Kind)
 	} else if c.Variety {
-		fmt.Fprintf(&b, "%s for variety: no %s in a while (the turn itself: %s)", c.Kind, strings.ToLower(c.Kind.String()),
+		fmt.Fprintf(&b, "%s for variety: few %ss lately (the turn itself: %s)", c.Kind, strings.ToLower(c.Kind.String()),
 			why(cal, c, shaped))
 	} else {
 		fmt.Fprintf(&b, "%s: %s", c.Kind, why(cal, c, c.Kind))
@@ -37,9 +37,17 @@ func why(cal Calibration, c Card, k Kind) string {
 	}
 	switch k {
 	case Explore:
+		if guessed(t) {
+			return fmt.Sprintf("looked around more than usual (about %s in 10 calls, shell calls guessed; usually %s)",
+				num(math.Round(10*t.Look/n)), inTen(mean))
+		}
 		return fmt.Sprintf("looked around more than usual (%s of %s calls read or searched; usually %s)",
 			num(t.Look), num(n), inTen(mean))
 	case Waves:
+		if guessed(t) {
+			return fmt.Sprintf("did more than usual (about %s in 10 calls, shell calls guessed; usually %s)",
+				num(math.Round(10*t.Do/n)), inTen(mean))
+		}
 		return fmt.Sprintf("did more than usual (%s of %s calls changed or ran things; usually %s)",
 			num(t.Do), num(n), inTen(mean))
 	case Swarm:
@@ -53,9 +61,19 @@ func why(cal Calibration, c Card, k Kind) string {
 				round(float64(t.Tokens.Out)/n), round(cal.OutPerCall*mean/(1-mean)))
 		}
 		min := t.End.Sub(t.Start).Minutes()
+		if min < 1 {
+			return fmt.Sprintf("slow, careful calls (%s in %d seconds)", plural(int(n), "call", "calls"),
+				int(t.End.Sub(t.Start).Seconds()))
+		}
 		return fmt.Sprintf("slow, careful calls (%.1f a minute over %s)", n/min, plural(int(math.Round(min)), "minute", "minutes"))
 	}
 	return ""
+}
+
+// guessed says the turn's look and do counts are estimates (the old event log can't tell a
+// reading shell call from a changing one).
+func guessed(t Turn) bool {
+	return t.Look != math.Trunc(t.Look) || t.Do != math.Trunc(t.Do) || t.Guessed
 }
 
 var leaning = [NumKinds]string{"looking", "doing", "failures", "thinking"}
