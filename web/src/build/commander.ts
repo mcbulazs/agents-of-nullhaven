@@ -19,14 +19,22 @@ export function inverseOf(cmd: Command, ack: Ack, before?: Piece): Inverse[] {
   switch (cmd.type) {
     case "place":
       return ack.id != null ? [{ cmd: { type: "remove", id: ack.id } }] : [];
-    case "remove":
+    case "remove": {
       if (!before) return [];
+      // Undo runs an entry backwards: the place first, then the filters, aimed at the
+      // old id, which the place's ack remaps to the new piece.
+      const filters: Inverse[] = [];
+      before.filter?.forEach((item, out) => {
+        if (item) filters.push({ cmd: { type: "filter", id: cmd.id, out: out as 0 | 1 | 2, item } });
+      });
       return [
+        ...filters,
         {
           cmd: { type: "place", kind: before.kind, x: before.x, y: before.y, dir: before.dir, recipe: before.recipe },
           restores: cmd.id,
         },
       ];
+    }
     case "rotate":
       return [0, 1, 2].map(() => ({ cmd: { type: "rotate", id: cmd.id } }));
     case "move":

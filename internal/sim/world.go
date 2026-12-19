@@ -74,8 +74,8 @@ func Decode(data []byte) (*World, error) {
 	if !w.Economy { // a layout or a snapshot from before credits: pieces already there stay free
 		w.Credits, w.Economy = StartCredits, true
 	}
-	if w.Credits < 0 || w.RP < 0 {
-		return nil, fmt.Errorf("%w: negative credits or rp", ErrBadState)
+	if w.Credits < 0 || w.RP < 0 || w.NextOrder < 0 || w.Recycled < 0 || w.Docked < 0 {
+		return nil, fmt.Errorf("%w: negative credits, rp or counter", ErrBadState)
 	}
 	seenNode := map[string]bool{}
 	for _, id := range w.Unlocked {
@@ -84,10 +84,15 @@ func Decode(data []byte) (*World, error) {
 		}
 		seenNode[id] = true
 	}
+	orderIDs := map[int]bool{}
 	for _, o := range w.Orders {
 		if err := o.check(); err != nil {
 			return nil, err
 		}
+		if orderIDs[o.ID] {
+			return nil, fmt.Errorf("%w: repeated order id %d", ErrBadState, o.ID)
+		}
+		orderIDs[o.ID] = true
 		if o.ID > w.NextOrder {
 			return nil, fmt.Errorf("%w: order id past next_order", ErrBadState)
 		}
@@ -218,7 +223,7 @@ func (w *World) Place(k Kind, x, y int, d Dir, recipe string) (int, error) {
 	if k > 0 && k < numKinds && Costs[k] > w.Credits {
 		return 0, ErrNoCredits
 	}
-	id, err := w.add(&Piece{Kind: k, X: x, Y: y, Dir: d, Recipe: recipe})
+	id, err := w.add(&Piece{Kind: k, X: x, Y: y, Dir: d, Recipe: recipe, Paid: Costs[k]})
 	if err == nil {
 		w.Credits -= Costs[k]
 	}
@@ -328,7 +333,7 @@ func (w *World) Remove(id int) error {
 		return fmt.Errorf("%w: intakes are removed by the game", ErrBadPiece)
 	}
 	w.remove(p)
-	w.Credits += Costs[p.Kind]
+	w.Credits += p.Paid // pieces from before credits were free and refund nothing
 	return nil
 }
 
@@ -348,8 +353,8 @@ func (w *World) remove(p *Piece) {
 // handle (it would panic or block forever on it).
 func (p *Piece) checkState() error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrBadState, what) }
-	if p.Next < 0 {
-		return bad("negative next")
+	if p.Next < 0 || p.Paid < 0 {
+		return bad("negative next or paid")
 	}
 	if len(p.Items) > 0 && p.Kind != Conveyor || p.Hold != None && p.Kind != Splitter ||
 		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler && p.Kind != Recycler ||

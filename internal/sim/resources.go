@@ -56,8 +56,10 @@ func (w *World) Apply(ev Event) (g Gave) {
 		}
 	case HookPostToolUse:
 		s := w.session(ev.Session)
-		s.Calls.count(ev.Tool, ev.OK)
-		s.freshCalls.count(ev.Tool, ev.OK)
+		if !ev.Stale { // a late call belongs to a turn that's over
+			s.Calls.count(ev.Tool, ev.OK)
+			s.freshCalls.count(ev.Tool, ev.OK)
+		}
 		n := s.amount(ev.At)
 		it := ItemFor(ev.Tool, ev.OK)
 		g.Item = it

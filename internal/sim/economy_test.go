@@ -102,3 +102,27 @@ func TestOldSnapshotGetsStartCredits(t *testing.T) {
 		t.Fatal("negative credits decoded")
 	}
 }
+
+// Pieces from before credits existed were free: removing them refunds nothing.
+func TestOldPiecesRefundNothing(t *testing.T) {
+	w, err := Decode([]byte(p2Snapshot))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.Credits
+	if err := w.Remove(w.At(3, 2).ID); err != nil { // the smelter
+		t.Fatal(err)
+	}
+	if w.Credits != before {
+		t.Fatalf("refunded %d for a free piece", w.Credits-before)
+	}
+}
+
+func TestBadCountersDoNotDecode(t *testing.T) {
+	for _, s := range []string{`{"economy":true,"next_order":-5}`, `{"economy":true,"recycled":-1}`,
+		`{"orders":[{"id":1,"kind":"ship","item":"gear","target":5,"turns":3},{"id":1,"kind":"ship","item":"coal","target":5,"turns":3}],"next_order":2}`} {
+		if _, err := Decode([]byte(s)); err == nil {
+			t.Errorf("decoded %s", s)
+		}
+	}
+}

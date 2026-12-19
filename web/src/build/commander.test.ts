@@ -32,6 +32,18 @@ function setup() {
 const place = (x: number): Command => ({ type: "place", kind: "conveyor", x, y: 3, dir: "E" });
 
 describe("undo", () => {
+  it("undoing a remove brings a splitter's filters back", async () => {
+    const t = setup();
+    await t.c.run([{ type: "place", kind: "splitter", x: 5, y: 5, dir: "E" }]); // id 100
+    await t.c.run([{ type: "filter", id: 100, out: 0, item: "iron_ore" }]);
+    await t.c.run([{ type: "remove", id: 100 }]);
+    t.sent.length = 0;
+    await t.c.undo();
+    expect(t.sent).toEqual([
+      { type: "place", kind: "splitter", x: 5, y: 5, dir: "E", recipe: undefined },
+      { type: "filter", id: 101, out: 0, item: "iron_ore" },
+    ]);
+  });
   it("a filter goes back to the old one; research has no undo", async () => {
     const t = setup();
     await t.c.run([{ type: "place", kind: "splitter", x: 5, y: 5, dir: "E" }]); // id 100

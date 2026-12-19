@@ -112,6 +112,7 @@ type Piece struct {
 	Y       int    `json:"y"`
 	Dir     Dir    `json:"dir"`
 	Recipe  string `json:"recipe,omitempty"`  // assembler: which recipe it makes
+	Paid    int    `json:"paid,omitempty"`    // ₵ it cost when placed; removing refunds this
 	Session string `json:"session,omitempty"` // intake: the session it belongs to
 
 	Items  []BeltItem `json:"items,omitempty"`   // conveyor: front-most first

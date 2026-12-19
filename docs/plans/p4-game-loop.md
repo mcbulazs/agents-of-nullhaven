@@ -177,3 +177,10 @@ Assemblers already set to circuit in an old snapshot keep running; picking a loc
   an assembler to circuit.
 - The tests' `newPowered` world counts every machine as powered and has circuits and lens
   unlocked, for tests about machines rather than power or research.
+- Final review fixes: pieces remember what they cost (`paid`), so removing a piece from
+  before credits refunds nothing; undoing a remove restores a splitter's filters; Decode
+  rejects negative counters and repeated order ids; stale tool calls don't count in the
+  turn report.
+- For P4b: a splitter whose three outputs are all filtered holds an item that matches none
+  for good (by design, "it waits"); the inspector should show it as blocked. `grant` has no
+  guard against a running server (the grant is then silently lost on the next save).

@@ -87,7 +87,7 @@ func overflow(t *testing.T, research bool) (*World, *Piece, *Piece, *Piece) {
 		w.Unlocked = []string{FasterBelts1, Recycler2, OverflowValve}
 	}
 	belt := put(t, w, Conveyor, 5, 5, E, "")
-	far := put(t, w, Storage, 9, 9, E, "")  // nearest cell (9,9): 8 away, out of reach
+	far := put(t, w, Storage, 8, 7, E, "")  // nearest cell (8,7): 5 away, in reach
 	near := put(t, w, Storage, 2, 6, E, "") // nearest cell (3,6): 3 away
 	return w, belt, near, far
 }
@@ -112,9 +112,25 @@ func TestNoSpillWithoutResearch(t *testing.T) {
 	valid(t, w)
 }
 
+// Two storages the same distance away: the lower id gets it.
+func TestSpillTieGoesToLowerID(t *testing.T) {
+	w := New()
+	w.Unlocked = []string{FasterBelts1, Recycler2, OverflowValve}
+	belt := put(t, w, Conveyor, 5, 5, E, "")
+	first := put(t, w, Storage, 5, 7, E, "")  // (5,7): 2 away
+	second := put(t, w, Storage, 5, 2, E, "") // (5,3): 2 away
+	w.beltAccept(belt, E, Gear)
+	steps(w, 8+OverflowTicks+1)
+	if len(first.Store) != 1 || second.Store != nil {
+		t.Fatalf("first %v second %v", first.Store, second.Store)
+	}
+}
+
 func TestNoSpillOutOfReach(t *testing.T) {
-	w, belt, near, _ := overflow(t, true)
+	w, belt, near, far := overflow(t, true)
 	w.Remove(near.ID)
+	w.Remove(far.ID)
+	put(t, w, Storage, 9, 9, E, "") // (9,9): 8 away
 	w.beltAccept(belt, E, Gear)
 	steps(w, 100)
 	if len(belt.Items) != 1 {
