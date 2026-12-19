@@ -423,6 +423,18 @@ The optional reset, played for laughs.
 5. **Companion:** a creature that grows with the player (exact role open).
 6. **Leaderboard / PvP:** later, ranking what players did with their cards, never raw tokens
    or calls.
+7. **Agent plays (way later, the user's idea, 2026-12-19):** an opt-in mode in which the player
+   lets their agent play through an MCP server. It's an exception to pillar 4 (zero agent
+   tokens), so it stays fenced off:
+   - **opt-in and separate:** installed only in a dedicated project or session the player
+     starts on purpose, never in work sessions (an MCP server's tool list costs tokens on every
+     request);
+   - **its own hero and challenges** (an "agent arena": a dungeon or a weekly puzzle the agent
+     plays), never the player's main hero, so the main game stays the player's own choices;
+   - **rewards are cosmetic or arena-only,** so letting the agent play is never stronger than
+     playing yourself, and nobody is pushed to spend tokens on it;
+   - fun as a showcase ("my Claude cleared floor 12"), and a light benchmark of how agents
+     play, compared per agent and model.
 
 ---
 
