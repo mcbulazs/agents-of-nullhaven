@@ -115,4 +115,34 @@ await shot("02-running");
 for (const s of sessions) await post(s.machine, { session: s.session, hook: "Stop" });
 await sleep(2500);
 await shot("03-paused");
+
+// Palette by mouse: tool keys, ghost, drag a belt run, place, select, remove, undo.
+const box = await page.locator("canvas.floor-canvas").boundingBox();
+const cell = box.width / 16;
+const at = (x, y) => [box.x + (x + 0.5) * cell, box.y + (y + 0.5) * cell];
+const mouse = page.mouse;
+await page.keyboard.press("1");
+await mouse.move(...at(2, 10));
+await mouse.down();
+await mouse.move(...at(7, 10), { steps: 5 });
+await mouse.up(); // belt run (2..7,10) E
+await sleep(400);
+await page.keyboard.press("4");
+await mouse.move(...at(12, 5), { steps: 3 });
+await sleep(200);
+await shot("04-palette-ghost"); // green smelter ghost
+await mouse.click(...at(12, 5)); // places a smelter
+await page.keyboard.press("Escape");
+await mouse.move(...at(2, 10));
+await mouse.click(...at(2, 10)); // selects a belt
+await page.keyboard.press("r");
+await sleep(400);
+await shot("05-palette-selected");
+await page.keyboard.press("x"); // removes it
+await page.keyboard.press("z"); // undo the removal
+await sleep(600);
+await page.keyboard.press("5");
+await mouse.move(...at(8, 2), { steps: 3 }); // over the smelter: red
+await sleep(200);
+await shot("06-palette-red");
 await browser.close();

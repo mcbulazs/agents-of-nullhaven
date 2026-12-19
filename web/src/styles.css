@@ -49,3 +49,75 @@ body {
   border-radius: 4px;
   touch-action: none;
 }
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.stage .floor {
+  position: relative;
+  flex: 1;
+}
+.palette {
+  width: 72px;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.tile {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tile:hover {
+  border-color: var(--dim);
+}
+.tile.selected {
+  border: 2px solid var(--working);
+}
+.tile .key {
+  position: absolute;
+  left: 4px;
+  bottom: 2px;
+  font: 400 9px var(--font-mono);
+  color: var(--dim);
+}
+.palette-hint {
+  margin-top: auto;
+  align-self: stretch;
+  padding: 0 8px;
+  font: 400 10px/1.5 var(--font-mono);
+  color: var(--dim);
+}
+.palette-hint hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0 0 8px;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  background: rgba(242, 84, 91, 0.15);
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  color: var(--danger);
+  font: 400 12px var(--font-mono);
+  pointer-events: none;
+}
