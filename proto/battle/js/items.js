@@ -14,7 +14,7 @@ const STATS = {
 };
 
 export const EPICS = {
-  opener: { name: "Opener", kind: "effect", say: "first hit of a fight deals triple damage" },
+  opener: { name: "Opener", kind: "effect", say: "first hit of a fight deals double damage" },
   secondwind: { name: "Second wind", kind: "effect", say: "once a fight, heals 15% when HP drops below 25%" },
   steady: { name: "Steady hand", kind: "trait", say: "below 30% HP the hero turns patient: takes 20% less damage, drinks sooner" },
 };

@@ -4,14 +4,17 @@
 //   docker compose run --rm protocheck node check.js items  # what stances and epics are worth
 //   N=400 ... to change fights per cell (default 1000)
 // Must hold for every class × personality corner, Steady stance, first region:
-//   good > Resolve ≥ careless (Boss and Swarm), and Boss vs Swarm Resolve within ±5 points.
+//   good > Resolve > careless (Boss and Swarm); Boss vs Swarm within ±5 points on Resolve
+//   (good play past ±10 is printed as a warning). The check plays other seeds than the tuner.
 import { CLASSES, CORNERS, POLICIES, TUNE, simulate } from "./js/engine.js";
 
 const N = Number(process.env.N || 1000);
 const KINDS = (process.env.KINDS || "boss,swarm").split(",");
 const POL = ["good", "resolve", "careless"];
+// the check plays seeds the tuner never saw (tune passes seed0 = 1)
+const CHECK_SEED = 1_000_001;
 
-function rate(kind, cls, corner, pol, n = N, seed0 = 1) {
+function rate(kind, cls, corner, pol, n = N, seed0 = CHECK_SEED) {
   let wins = 0;
   let t = 0;
   for (let i = 0; i < n; i++) {
@@ -30,7 +33,7 @@ if (process.argv[2] === "tune") {
   // quick knobs so opposite corners win equally; each class's damage taken so it sits at the
   // mean. Prints the TUNE object to paste into js/engine.js.
   const TN = Number(process.env.N || 300);
-  const mean = (kind, cells) => cells.reduce((a, [c, k]) => a + rate(kind, c, k, "resolve", TN).win, 0) / cells.length;
+  const mean = (kind, cells) => cells.reduce((a, [c, k]) => a + rate(kind, c, k, "resolve", TN, 1).win, 0) / cells.length;
   const cells = (f) => Object.keys(CLASSES).flatMap((c) => Object.keys(CORNERS).filter((k) => f(c, k)).map((k) => [c, k]));
   const all = cells(() => true);
   const bisect = (set, lo, hi, f, it = 10) => { // f(x) decreasing in x; find f = 0
@@ -87,6 +90,7 @@ if (process.argv[2] === "items") {
 
 const res = {};
 let fails = 0;
+let warns = 0;
 console.log(`fights per cell: ${N}; TUNE ${JSON.stringify(TUNE)}\n`);
 for (const kind of KINDS) {
   console.log(`== ${kind.toUpperCase()} ==   good  resolve careless   (mean fight length, Resolve)`);
@@ -95,7 +99,7 @@ for (const kind of KINDS) {
       const row = {};
       for (const p of POL) row[p] = rate(kind, cls, corner, p);
       res[`${kind}/${cls}/${corner}`] = row;
-      const ok = row.good.win > row.resolve.win && row.resolve.win >= row.careless.win - 0.02;
+      const ok = row.good.win > row.resolve.win && row.resolve.win > row.careless.win;
       if (!ok) fails++;
       console.log(`${(CLASSES[cls].name + " " + corner).padEnd(18)} ${pct(row.good.win)}   ${pct(row.resolve.win)}   ${pct(row.careless.win)}` +
         `      ${row.resolve.t.toFixed(0)}s ${ok ? "" : " ✗ order"}`);
@@ -110,15 +114,20 @@ for (const kind of KINDS) {
 }
 
 if (KINDS.length === 2) {
-  console.log("== BOSS vs SWARM (Resolve, then good, then careless; ±5 points) ==");
+  console.log("== SWARM minus BOSS (Resolve: must be ±5; good: warns past ±10; careless: shown) ==");
   for (const cls in CLASSES) {
     for (const corner in CORNERS) {
       const d = ["resolve", "good", "careless"].map((p) => res[`swarm/${cls}/${corner}`][p].win - res[`boss/${cls}/${corner}`][p].win);
+      // Resolve within ±5 (the plan's check). With good play the gap is a warning: a player
+      // who plays the choices well should not get more from one kind (rule check: no turn
+      // shape pays more), but today the Boss's choice adds more than the Swarm's.
       const bad = Math.abs(d[0]) > 0.05;
+      const warn = Math.abs(d[1]) > 0.1;
       if (bad) fails++;
-      console.log(`${(CLASSES[cls].name + " " + corner).padEnd(18)} ${d.map((v) => (v >= 0 ? "+" : "") + (100 * v).toFixed(1)).join("  ")}${bad ? "  ✗" : ""}`);
+      if (warn) warns++;
+      console.log(`${(CLASSES[cls].name + " " + corner).padEnd(18)} ${d.map((v) => (v >= 0 ? "+" : "") + (100 * v).toFixed(1)).join("  ")}${bad ? "  ✗" : warn ? "  ⚠ good" : ""}`);
     }
   }
 }
-console.log(fails ? `\n${fails} check(s) failed` : "\nall checks hold");
+console.log((fails ? `\n${fails} check(s) failed` : "\nall checks hold") + (warns ? ` (${warns} good-play warning(s))` : ""));
 process.exit(fails ? 1 : 0);

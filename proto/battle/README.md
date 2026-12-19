@@ -29,14 +29,15 @@ docker compose run --rm protocheck node check.js tune    # refit the TUNE knobs 
   charges faster and drinks earlier; a deliberate one waits for the moment.
 - **Boss**: 1–3 blows, then a telegraphed **wind-up** (slam), then **exposed**; sometimes a
   **shield** after that. The player's one choice is when to fire the class ability: into the
-  wind-up it interrupts the slam, into the exposed boss it hits ×2.6, into the shield it's
+  wind-up it interrupts the slam (a 2 s opening, no slam), into the exposed boss it hits ×2.6, into the shield it's
   wasted, otherwise ×0.75. Below 30% the boss enrages.
-- **Swarm**: a trickle, an announced pack, another trickle, then an announced horde of 10–13.
+- **Swarm**: a trickle, an announced pack of 5–7, another trickle, then an announced horde of
+  8–11 (the page shows both sizes).
   Only the front 4 can strike. The class ability fires by itself (front three); the player's
   one choice is the single-use **Nova**, which hits everything on the field.
 - **Resolve** plays the rest with the hero's own default (its personality): never into a
-  shield, waits for the exposed boss for up to 6 s if deliberate; Nova at a group of 6
-  (quick) to 8 (deliberate).
+  shield, waits 1.5 s (quick) to 6 s (deliberate) for the exposed boss; Nova at a group of 6
+  (quick) to 8 (deliberate), so an impatient hero may spend it on the pack.
 
 ## Balance
 
@@ -44,13 +45,17 @@ docker compose run --rm protocheck node check.js tune    # refit the TUNE knobs 
 policies: **good** (interrupts wind-ups, saves the Nova for the horde), **Resolve** (the
 hero's default) and **careless** (presses the move the moment it lights up). It checks:
 
-1. good > Resolve ≥ careless in every cell, both kinds;
+1. good > Resolve > careless in every cell, both kinds;
 2. Boss vs Swarm win rate on Resolve within ±5 points in every cell.
+
+It plays other seeds than the tuner. It also prints Boss vs Swarm with good play and warns
+past ±10: today the Boss's choice adds about 19 points over Resolve and the Swarm's about 6,
+so a player who plays well gets more out of Boss cards (open; see game-loop.md 12).
 
 The `TUNE` table in `engine.js` makes 2 hold: per kind a difficulty, and per class a damage
 factor plus three personality knobs (direct, quick, centre) that even out how much each
 temperament gets from each kind. `node check.js tune` refits them by bisection (Resolve at
-65% in every cell). Re-run it after any change to the fight rules.
+65% in every cell; it runs on seeds 1…, the check on 1000001…). Re-run it after any change to the fight rules.
 
 Lessons from tuning (they apply to the real game):
 - Outcomes were cliffs at first (a cell at 0% or 100%). Three things made win rates smooth:

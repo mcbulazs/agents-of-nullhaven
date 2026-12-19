@@ -87,12 +87,12 @@ export function tendencies(x, y) {
 //   centre: per class, how much more damage a hero near the middle takes (middling heroes
 //           can get the most out of a kind's default timing)
 export const TUNE = {
-  boss: { dmg: 1.672, cls: { blade: 1.002, bow: 0.996, spark: 0.95 },
-    direct: { blade: 0.067, bow: 0.029, spark: 0.071 }, quick: { blade: -0.079, bow: 0.015, spark: 0.071 },
-    centre: { blade: -0.009, bow: 0.096, spark: 0.084 } },
-  swarm: { dmg: 6.064, cls: { blade: 0.948, bow: 1.289, spark: 0.905 },
-    direct: { blade: 0.318, bow: 0.224, spark: 0.437 }, quick: { blade: 0.28, bow: 0.282, spark: 0.203 },
-    centre: { blade: -0.038, bow: -0.088, spark: 0.008 } },
+  boss: { dmg: 1.687, cls: { blade: 1.002, bow: 1.034, spark: 0.952 },
+    direct: { blade: 0.057, bow: 0.05, spark: 0.055 }, quick: { blade: -0.128, bow: -0.079, spark: 0.057 },
+    centre: { blade: -0.029, bow: 0.05, spark: 0.051 } },
+  swarm: { dmg: 4.823, cls: { blade: 0.965, bow: 1.295, spark: 0.895 },
+    direct: { blade: 0.24, bow: 0.243, spark: 0.301 }, quick: { blade: -0.006, bow: 0.025, spark: -0.027 },
+    centre: { blade: -0.008, bow: -0.035, spark: -0.043 } },
 };
 
 // ---------- hero ----------
@@ -211,6 +211,7 @@ export function step(state, fire) {
 }
 
 function end(state, win, why) {
+  if (state.over) return;
   state.over = true;
   state.win = win;
   state.events.push({ type: "end", win, why });
@@ -222,6 +223,7 @@ function roll(state, lo, hi) {
 
 function heroAttack(state) {
   const h = state.hero;
+  if (state.over) return; // the move may have just won the fight
   h.atk -= DT;
   if (h.drinkCd > 0) h.drinkCd -= DT;
   if (h.atk > 0) return;
@@ -238,7 +240,7 @@ function heroAttack(state) {
     dmg *= 1.8;
     crit = true;
   }
-  if (h.firstHit && h.effects.has("opener")) dmg *= 3;
+  if (h.firstHit && h.effects.has("opener")) dmg *= 2;
   h.firstHit = false;
   dealDamage(state, target, dmg, { crit, open });
   // carry the remainder: resetting to the full interval would round it up to whole ticks
@@ -273,7 +275,7 @@ function heal(state, frac, why) {
 
 function potions(state) {
   const h = state.hero;
-  if (h.potions <= 0 || h.drinkCd > 0 || h.hp <= 0) return;
+  if (state.over || h.potions <= 0 || h.drinkCd > 0 || h.hp <= 0) return;
   let at = h.potionAt;
   if (h.effects.has("steady") && h.hp < 0.3 * h.maxHp) at += 0.1;
   if (h.hp < at * h.maxHp) {
@@ -390,7 +392,7 @@ function bossAbility(state) {
   let tag = "";
   if (b.phase === "windup") {
     tag = "Interrupted!";
-    setPhase(state, "exposed", BOSS.exposed + 0.4);
+    setPhase(state, "exposed", 2); // staggered: a shorter opening, and no slam
   } else if (b.phase === "exposed") {
     dmg *= 2.6;
     tag = "Exposed!";
@@ -415,8 +417,8 @@ function makeSwarm(state) {
   const r = state.rng;
   const spawns = [];
   const add = (t, surge) => spawns.push({ t: Math.max(0.5, t), surge });
-  const n1 = 5 + Math.floor(r() * 3), p1 = 4 + Math.floor(r() * 2);
-  const n2 = 4 + Math.floor(r() * 3), p2 = 10 + Math.floor(r() * 4);
+  const n1 = 5 + Math.floor(r() * 3), p1 = 5 + Math.floor(r() * 3);
+  const n2 = 4 + Math.floor(r() * 3), p2 = 8 + Math.floor(r() * 4);
   for (let i = 0; i < n1; i++) add(2 + i * 3 + (r() - 0.5) * 1.6, 0);
   const s1 = 20 + r() * 6;
   for (let i = 0; i < p1; i++) add(s1 + i * 0.05, 1);
@@ -529,7 +531,7 @@ export const POLICIES = {
       const b = state.boss;
       if (b.phase === "shield") return false;
       if (b.phase === "exposed") return true;
-      return h.readyFor >= (1 - quick) * 6;
+      return h.readyFor >= 1.5 + (1 - quick) * 4.5;
     }
     const n = alive(state);
     if (h.hp < 0.3 * h.maxHp && n >= 3) return true;

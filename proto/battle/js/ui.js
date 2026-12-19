@@ -12,7 +12,7 @@ const RESOLVE_SPEED = 12; // Resolve plays the rest out in a few seconds
 
 // ---------- setup ----------
 
-const hero = { cls: "blade", stance: "steady", x: 0.56, y: -0.53, level: 1, items: [] };
+const hero = { cls: "blade", stance: "steady", x: 0.56, y: -0.53, level: 1, xp: 0, items: [] };
 
 function choiceButtons(el, table, key, extra) {
   el.innerHTML = "";
@@ -93,6 +93,7 @@ function show(...ids) {
 
 $("start").onclick = () => {
   hero.level = 1;
+  hero.xp = 0;
   hero.items = [];
   run = { seed: Number($("seed").value) || 1, index: 0, results: [] };
   showCards();
@@ -184,8 +185,14 @@ $("speed").onclick = () => {
   speed = speed === 1 ? 2 : 1;
   $("speed").textContent = `Speed ${speed}×`;
 };
+// HUD buttons never keep focus, so Space only ever means "fire"
+for (const id of ["move", "resolve", "speed"]) {
+  $(id).tabIndex = -1;
+  $(id).addEventListener("mouseup", () => $(id).blur());
+}
 document.addEventListener("keydown", (e) => {
   if (!fight || fight.over || $("fight").classList.contains("hidden")) return;
+  if (e.repeat) return;
   if (e.code === "Space") {
     e.preventDefault();
     pendingFire = true;
@@ -358,11 +365,14 @@ function draw(now) {
     const sw = fight.swarm;
     const left = sw.spawns.length - sw.next + alive(fight);
     g.fillText(`${left} enemies left`, 12, 38);
+    const size = (k) => sw.spawns.filter((p) => p.surge === k).length;
     const s = nextSurge(fight);
+    const pack = fight.t < sw.surges[0];
+    g.fillText(s === null ? "the horde is here" : `still to come: ${pack ? `a pack of ${size(1)}, then ` : ""}a horde of ${size(2)}`, 12, 56);
     if (s !== null && s < 8) {
       g.fillStyle = "#f0b429";
       g.font = "bold 15px system-ui";
-      g.fillText(`${sw.surges.length === 2 && fight.t < sw.surges[0] ? "Pack" : "Horde"} in ${Math.ceil(s)}s`, 12, 58);
+      g.fillText(`${pack ? "Pack" : "Horde"} in ${Math.ceil(s)}s`, 12, 76);
     }
   }
 }
@@ -424,6 +434,8 @@ function drawBoss(now) {
     g.textAlign = "center";
     g.fillText("!", BX, y - 20);
     bar(BX - 60, y - 14, 120, 6, k, "#ff8c42");
+    g.font = "12px system-ui";
+    g.fillText("fire now to interrupt?", BX, y - 64);
   } else if (b.phase === "shield") {
     g.strokeStyle = "rgba(79,195,217,0.9)";
     g.beginPath();
@@ -478,8 +490,9 @@ function afterFight() {
   $("loot").innerHTML = "";
   $("next").classList.add("hidden");
   const last = run.index + 1 >= RUN_LEN;
+  hero.xp += f.win ? 1 : 0.5; // a loss gives half XP
+  hero.level = 1 + Math.floor(hero.xp);
   if (f.win) {
-    hero.level++;
     $("aftertext").textContent = `Won in ${f.t.toFixed(0)}s, level ${hero.level}. Pick one item to keep:`;
     const choices = itemChoices(run.seed * 7919 + run.index, hero.cls, hero.level);
     for (const it of choices) {
@@ -495,7 +508,7 @@ function afterFight() {
       $("loot").appendChild(b);
     }
   } else {
-    $("aftertext").textContent = "The card is spent: half XP, no loot. Nothing else is lost.";
+    $("aftertext").textContent = `The card is spent: half XP (level ${hero.level}), no loot. Nothing else is lost.`;
     $("next").textContent = last ? "See the run" : "Next card";
     $("next").classList.remove("hidden");
     $("next").onclick = () => nextCard(last);
@@ -517,6 +530,7 @@ function nextCard(last) {
   $("next").onclick = () => {
     run = null;
     $("runinfo").textContent = "";
+    renderSetup();
     show("setup");
   };
   show("after");
