@@ -28,12 +28,17 @@ front output (4,3) (5,3) → smelter (6,2) → (8,3) (9,3) → assembler (10,2) 
   inspector says "works in P4".
 - **Move and undo:** `sim.Move` (keeps the piece's state, fails like Place) and a client-side
   undo stack of inverse commands (undoing a remove places a fresh piece; items on it are gone).
+- **Snapshots stay version 1:** new kinds are stored by name and new fields are optional, so a
+  P2 snapshot decodes unchanged (tested). Intakes stay out of the player's reach: `sim`
+  already refuses to place, rotate or remove them, and `Move` and `SetRecipe` refuse too.
 - **Run mode:** subagent-driven (user's choice): a Sonnet builder and reviewer per task, one
   final review on the most capable model.
 - **Frontend:** `web/`: Vite + React + TypeScript, no UI kit. Fonts from 01: Chakra Petch 700,
   Inter 400/600, JetBrains Mono, self-hosted (no CDN behind Access). Colours from 01 as CSS
   variables. Built in a `node` stage of the Dockerfile and embedded in the Go binary
-  (`internal/web`, `go:embed`), served at `/` with `/debug` kept. Dev: a compose `web` service
+  (`internal/web`, `go:embed`), served at `/` with `/debug` kept. Vite builds into `internal/web/dist`, which is
+  git-ignored except a committed placeholder `index.html`, so `go test` works without a web
+  build. Dev: a compose `web` service
   runs the Vite dev server on :5173 and proxies `/ws` and `/api` to `app`; `webtest` runs
   `tsc --noEmit` and Vitest. No Node on the host.
 - **Canvas:** one `<canvas>` for the floor (grid, pieces, items, ghost, selection), DPR-aware,
@@ -41,7 +46,7 @@ front output (4,3) (5,3) → smelter (6,2) → (8,3) (9,3) → assembler (10,2) 
   items are drawn in code after the 01 components (no image assets). Belt items are interpolated
   between diffs using `BeltSpeed`, so 5 diffs/s look smooth at 60 fps.
 - **WebSocket** `GET /ws`, `github.com/coder/websocket`, JSON text frames, same origin (Access
-  covers it in P6). The server's 10 s write timeout is cleared on the hijacked connection.
+  covers it in P6; the Vite proxy uses `changeOrigin` so the origin check passes in dev). The server's 10 s write timeout is cleared on the hijacked connection.
   - Server → client: `hello` (full state), `diff` (header + pieces whose JSON changed + removed
     ids + sessions), `feed` (new events: tool, ok, item, amount, session), `done` (a session's
     turn finished: session, machine, project), `ack` (per command: `req`, ok, error, new id).
@@ -63,7 +68,7 @@ front output (4,3) (5,3) → smelter (6,2) → (8,3) (9,3) → assembler (10,2) 
   (queues + floor + buffers), ₵ and RP from the world (0 until P4). Nav: Factory active;
   Research, Stats, Setup shown dim (P4/P5).
 - **Sidebar:** Intakes (`machine · project`, working mm:ss or idle, turn tally; machine and
-  project joined from the `sessions` table), Live feed (last 7, fading). Orders is P4, so the
+  project joined from the `sessions` table by a new `Store.SessionInfo(ids)` query, cached in the hub), Live feed (last 7, fading). Orders is P4, so the
   section is left out.
 - **Floor status:** `Factory running · n intakes open` / `Factory paused · waiting for your next
   prompt`. Power and throughput are P4. The done banner, turn report and chime are P4; P3 only
@@ -85,7 +90,7 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`, and
 1. **Sim edits.** `SetRecipe`, recycler / boiler / storage kinds, `Move`,
    `Apply` returns what it gave, per-session turn tally. Tests: recipe change keeps buffers
    valid, move keeps state and fails on overlap, new kinds refuse items, tally resets on open,
-   snapshot round-trip.
+   snapshot round-trip, a P2 snapshot still decodes.
 2. **Runner commands and feed.** `Do` through the run loop, feed ring, subscribe/notify, done
    signal on a shipping Stop. Tests on the fake ticker: a command while paused saves, a command
    while running lands between ticks, feed order, done fires once per turn.
@@ -93,7 +98,7 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`, and
    `web` and `webtest`, Dockerfile node stage, `internal/web` embed with SPA fallback, `/`
    serves the app instead of redirecting. Test: server serves `index.html` and an asset.
 4. **WebSocket hub.** `/ws`, protocol types in Go, hello / diff / feed / done / ack, commands to
-   `runner.Do`, write deadline, slow-client drop. Tests over httptest with a real WS client:
+   `runner.Do`, `Store.SessionInfo`, write deadline, slow-client drop. Tests over httptest with a real WS client:
    hello matches the world, a place command acks and the diff carries the piece, a bad place
    acks an error and changes nothing.
 5. **Client state.** WS client with reconnect and backoff, protocol types in TS, a reducer
