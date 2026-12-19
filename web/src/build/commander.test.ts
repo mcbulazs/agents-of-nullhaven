@@ -63,6 +63,14 @@ describe("undo", () => {
     await t.c.undo();
     expect(t.sent).toEqual([1, 2, 3].map(() => ({ type: "rotate", id: 100 })));
   });
+  it("a move onto its own cell or the same recipe again leaves no undo step", async () => {
+    const t = setup();
+    await t.c.run([{ type: "place", kind: "assembler", x: 5, y: 5, dir: "N", recipe: "gear" }]);
+    const depth = t.c.depth();
+    await t.c.run([{ type: "move", id: 100, x: 5, y: 5 }]);
+    await t.c.run([{ type: "recipe", id: 100, recipe: "gear" }]);
+    expect(t.c.depth()).toBe(depth);
+  });
   it("move and recipe go back", async () => {
     const t = setup();
     await t.c.run([{ type: "place", kind: "assembler", x: 5, y: 5, dir: "N", recipe: "gear" }]);

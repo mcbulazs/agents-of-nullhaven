@@ -30,9 +30,12 @@ export function inverseOf(cmd: Command, ack: Ack, before?: Piece): Inverse[] {
     case "rotate":
       return [0, 1, 2].map(() => ({ cmd: { type: "rotate", id: cmd.id } }));
     case "move":
-      return before ? [{ cmd: { type: "move", id: cmd.id, x: before.x, y: before.y } }] : [];
+      // dropping a piece on its own cell changes nothing: no undo step
+      if (!before || (before.x === cmd.x && before.y === cmd.y)) return [];
+      return [{ cmd: { type: "move", id: cmd.id, x: before.x, y: before.y } }];
     case "recipe":
-      return before?.recipe ? [{ cmd: { type: "recipe", id: cmd.id, recipe: before.recipe } }] : [];
+      // the same recipe again (a double click) changes nothing: no undo step
+      return before?.recipe && before.recipe !== cmd.recipe ? [{ cmd: { type: "recipe", id: cmd.id, recipe: before.recipe } }] : [];
   }
 }
 

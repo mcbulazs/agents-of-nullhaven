@@ -80,6 +80,13 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
   const gw = useFactory((s) => s.w);
   const gh = useFactory((s) => s.h);
   const ref = useRef<HTMLDivElement>(null);
+  // a double click must not send the same switch twice before the diff shows the first
+  const pending = useRef<string | null>(null);
+  const pick = (recipe: string) => {
+    if (pending.current === recipe) return;
+    pending.current = recipe;
+    void commander.run([{ type: "recipe", id, recipe }]).finally(() => (pending.current = null));
+  };
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   const key = piece ? `${piece.kind}${piece.x},${piece.y}${piece.dir}` : "";
@@ -130,7 +137,7 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
                 r={r}
                 price
                 active={piece.recipe === r.name}
-                onPick={piece.recipe === r.name ? undefined : () => void commander.run([{ type: "recipe", id: piece.id, recipe: r.name }])}
+                onPick={piece.recipe === r.name ? undefined : () => pick(r.name)}
               />
             ))}
           </div>
