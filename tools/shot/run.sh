@@ -10,7 +10,8 @@ docker compose --profile tools build preview
 TW_TOKEN_LAPTOP=$(docker compose --profile tools run --rm preview token add laptop)
 TW_TOKEN_PC=$(docker compose --profile tools run --rm preview token add pc)
 export TW_TOKEN_LAPTOP TW_TOKEN_PC
-# The 02 factory costs more than a new factory's ₵, and its assembler switches to circuit.
-docker compose --profile tools run --rm preview grant -credits 1000 -research sorter_filters,circuits
+# The 02 factory costs more than a new factory's ₵; the harness buys Circuits itself on the
+# Research screen (byhand's assembler switches to circuit), so it gets RP and the parent node.
+docker compose --profile tools run --rm preview grant -credits 1000 -rp 27 -research sorter_filters
 docker compose --profile tools up -d preview
 docker compose --profile tools run --rm -e TW_TOKEN_LAPTOP -e TW_TOKEN_PC -e MODE="${1:-shot}" shot

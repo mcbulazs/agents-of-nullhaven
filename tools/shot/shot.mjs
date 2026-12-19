@@ -1,10 +1,12 @@
 // Screenshot harness: drives the preview server (http://preview:8080) with a headless browser.
 // Env: TW_TOKEN_LAPTOP, TW_TOKEN_PC (machine tokens), BASE (default http://preview:8080), OUT (default /src/.cache/shots).
 // Shots: 00-empty, 01-built (intakes open, factory built, belts empty), 02-running (items on belts),
-// 03-paused (both turns stopped), 04..06 palette, 07/08 inspector (assembler, smelter), 09/10 move mode, 11 at 1280x800.
+// 03-paused (both turns stopped: banner and turn report), 04..06 palette, 07/08 inspector (assembler, smelter),
+// 09/10 move mode, 12 boiler (inspector and area), 13 splitter filters, 14 clogged belt, 15/16 research, 11 at 1280x800.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import { factory } from "./factory.mjs";
+import { factoryScreen, research } from "./ui.mjs";
 
 const BASE = process.env.BASE ?? "http://preview:8080";
 const OUT = process.env.OUT ?? "/src/.cache/shots";
@@ -86,10 +88,20 @@ for (let i = 0; i < tools.length; i++) {
 }
 await sleep(2000);
 await shot("02-running");
+{
+  // the belt into the boiler clogs on whatever isn't coal; hovering it says why
+  const b = await page.locator("canvas.floor-canvas").boundingBox();
+  const c = b.width / 16;
+  await page.mouse.move(b.x + 3.5 * c, b.y + 5.5 * c);
+  await sleep(3000);
+  await shot("14-clog");
+}
 
 for (const s of sessions) await post(s.machine, { session: s.session, hook: "Stop" });
 await sleep(2500);
 await shot("03-paused");
+await page.keyboard.press("Escape"); // close the turn report
+await sleep(300);
 
 // Palette by mouse: tool keys, ghost, drag a belt run, place, select, remove, undo.
 const box = await page.locator("canvas.floor-canvas").boundingBox();
@@ -140,6 +152,26 @@ await shot("09-move-ghost");
 await mouse.click(...at(12, 9));
 await sleep(500);
 await shot("10-moved");
+await page.keyboard.press("Escape");
+await mouse.click(...at(3, 6)); // the boiler
+await mouse.move(...at(1, 11));
+await sleep(500);
+await shot("12-boiler");
+await page.keyboard.press("Escape");
+await mouse.click(...at(3, 3)); // the splitter
+await sleep(300);
+await page.locator(".filter-pick").nth(2).selectOption("coal"); // right output: coal only
+await sleep(600);
+await shot("13-splitter");
+await research(page, "Circuits");
+await page.locator(".rs-card", { hasText: "Recycler II" }).click();
+await sleep(300);
+await shot("15-research");
+await page.locator(".rs-card", { hasText: "Faster belts I" }).click();
+await page.locator(".rs-buy").click();
+await sleep(600);
+await shot("16-research-bought");
+await factoryScreen(page);
 // 1280x800: sidebar 340 + palette 72 leave the floor ~836px; it must scale down without overlap.
 await page.keyboard.press("Escape");
 await page.setViewportSize({ width: 1280, height: 800 });

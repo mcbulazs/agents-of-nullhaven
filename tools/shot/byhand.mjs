@@ -3,6 +3,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import { factory } from "./factory.mjs";
+import { factoryScreen, research } from "./ui.mjs";
 
 const BASE = process.env.BASE ?? "http://preview:8080";
 const OUT = process.env.OUT ?? "/src/.cache/shots";
@@ -42,6 +43,9 @@ const shot = async (name) => {
   await page.screenshot({ path: `${OUT}/${name}.png` });
   console.log("saved", `${OUT}/${name}.png`);
 };
+// The assembler switches to circuit later: buy Circuits on the Research screen first.
+await research(page, "Circuits");
+await factoryScreen(page);
 
 // A separate page that only reads the world: hello over a fresh WebSocket.
 const reader = await browser.newPage();
