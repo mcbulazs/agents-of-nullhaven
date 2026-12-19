@@ -37,6 +37,8 @@ Web UI (no Node on the host; `node_modules` is created in `web/` by the containe
 docker compose --profile web up -d web   # Vite dev server on :5173, proxies /ws /api /debug to app
 docker compose run --rm webtest          # tsc --noEmit + vitest
 docker compose run --rm webbuild         # build into internal/web/dist/app; rebuild app to embed it
+tools/shot/run.sh                        # screenshots of the UI with the 02 factory built: .cache/shots/*.png
+                                         # (own throwaway server `preview` + headless Chromium; the dev app is untouched)
 ```
 
 The release image builds the UI in a `node` stage of the Dockerfile and embeds it in the Go

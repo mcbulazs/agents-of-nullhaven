@@ -1,0 +1,14 @@
+#!/bin/sh
+# Screenshot harness: fresh preview server (own data in .cache/preview), headless Chromium, shots in .cache/shots.
+# Needs Docker and a .env. Never touches the dev `app` service or ./data.
+set -e
+cd "$(dirname "$0")/../.."
+rm -rf .cache/preview
+mkdir -p .cache/preview .cache/shots
+trap 'docker compose --profile tools rm -sf preview >/dev/null 2>&1 || true' EXIT
+docker compose --profile tools build preview
+TW_TOKEN_LAPTOP=$(docker compose --profile tools run --rm preview token add laptop)
+TW_TOKEN_PC=$(docker compose --profile tools run --rm preview token add pc)
+export TW_TOKEN_LAPTOP TW_TOKEN_PC
+docker compose --profile tools up -d preview
+docker compose --profile tools run --rm -e TW_TOKEN_LAPTOP -e TW_TOKEN_PC shot "$@"

@@ -71,3 +71,30 @@ services:
       - .:/src
     command: ["sh", "-c", "npm ci && npm run build"]
     profiles: ["tools"]
+
+  # Screenshot harness (tools/shot/run.sh): a throwaway server built from the current tree
+  # with its own data, and a headless browser that builds the 02 factory and saves PNGs.
+  preview:
+    build: .
+    user: "1000:1000"
+    env_file:
+      - .env
+    environment:
+      DB_PATH: /preview/tokenworks.db
+    volumes:
+      - ./.cache/preview:/preview
+    profiles: ["tools"]
+
+  shot:
+    image: mcr.microsoft.com/playwright:v1.65.0-noble
+    working_dir: /src/tools/shot
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+      npm_config_cache: /src/.cache/npm
+    volumes:
+      - .:/src
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && node shot.mjs"]
+    depends_on:
+      - preview
+    profiles: ["tools"]
