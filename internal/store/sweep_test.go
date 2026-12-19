@@ -54,3 +54,14 @@ func TestQueries(t *testing.T) {
 		t.Fatalf("recent: %+v %v", evs, err)
 	}
 }
+
+func TestEventsSince(t *testing.T) {
+	f := newFixture(t)
+	f.rec(0, HookUserPromptSubmit, "", "")
+	f.rec(5, HookPostToolUse, "Read", "toolu_1")
+	f.rec(9, HookStop, "", "")
+	evs, err := f.s.EventsSince(context.Background(), f.t0.Add(time.Second))
+	if err != nil || len(evs) != 2 || evs[0].Tool != "Read" || evs[0].Machine != "laptop" || evs[1].Hook != HookStop {
+		t.Fatalf("events since: %+v %v", evs, err)
+	}
+}

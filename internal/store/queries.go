@@ -149,3 +149,28 @@ func (s *Store) SessionInfo(ctx context.Context, ids []string) ([]Session, error
 	}
 	return out, rows.Err()
 }
+
+// EventsSince lists the events at or after since (client time), with their machine, in
+// order of session and time: the old per-tool-call log, read to rebuild turns.
+func (s *Store) EventsSince(ctx context.Context, since time.Time) ([]Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT e.id, m.id, m.name, e.session_id, e.hook, coalesce(e.tool, ''),
+			e.ok, e.at, e.stale
+		FROM events e JOIN sessions se ON se.id = e.session_id JOIN machines m ON m.id = se.machine_id
+		WHERE e.at >= ? ORDER BY e.session_id, e.at, e.id`, since.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Event
+	for rows.Next() {
+		var e Event
+		var at int64
+		if err := rows.Scan(&e.ID, &e.MachineID, &e.Machine, &e.Session, &e.Hook, &e.Tool, &e.OK, &at,
+			&e.Stale); err != nil {
+			return nil, err
+		}
+		e.At = time.UnixMilli(at).UTC()
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
