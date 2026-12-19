@@ -73,8 +73,15 @@ export function BuildView() {
       }
     };
     window.addEventListener("keydown", onKey);
+    // losing the window mid-drag must not leave a half-laid run waiting for a pointerup that never comes
+    const onBlur = () => {
+      const b = buildStore.get();
+      if (b.drag) buildStore.set({ ...b, drag: null });
+    };
+    window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", onBlur);
       u1();
       u2();
     };
@@ -109,6 +116,7 @@ export function BuildView() {
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return; // another button's release must not lay the run
     const b = buildStore.get();
     if (!b.drag || !b.tool) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
@@ -129,6 +137,10 @@ export function BuildView() {
           onPointerMove={onPointerMove}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            const b = buildStore.get();
+            if (b.drag) buildStore.set({ ...b, drag: null });
+          }}
           onPointerLeave={() => {
             if (!buildStore.get().drag) {
               hover.current = null;

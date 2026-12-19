@@ -19,6 +19,7 @@ interface Props {
   onPointerMove?: React.PointerEventHandler<HTMLCanvasElement>;
   onPointerUp?: React.PointerEventHandler<HTMLCanvasElement>;
   onPointerLeave?: React.PointerEventHandler<HTMLCanvasElement>;
+  onPointerCancel?: React.PointerEventHandler<HTMLCanvasElement>;
   onContextMenu?: React.MouseEventHandler<HTMLCanvasElement>;
 }
 
