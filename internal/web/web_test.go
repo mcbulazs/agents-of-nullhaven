@@ -33,7 +33,7 @@ func TestHandler(t *testing.T) {
 	if w := get(h, "/favicon.svg"); w.Code != 200 || w.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("favicon: %d %v", w.Code, w.Header())
 	}
-	for _, p := range []string{"/assets/missing.js", "/nope.png"} {
+	for _, p := range []string{"/assets/missing.js", "/nope.png", "/assets", "/assets/", "/api/unknown", "/ws/x"} {
 		if w := get(h, p); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}
@@ -44,5 +44,19 @@ func TestFilesAlwaysHasIndex(t *testing.T) {
 	// Built or placeholder, a clean checkout must serve something.
 	if w := get(Handler(), "/"); w.Code != 200 || !strings.Contains(w.Body.String(), "<") {
 		t.Fatalf("%d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestHeadAndMethods(t *testing.T) {
+	h := handler(fstest.MapFS{"index.html": {Data: []byte("<html>app</html>")}})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("HEAD", "/research", nil))
+	if w.Code != 200 || w.Body.Len() != 0 {
+		t.Errorf("HEAD: %d %q", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/", nil))
+	if w.Code != 405 || w.Header().Get("Allow") == "" {
+		t.Errorf("POST: %d", w.Code)
 	}
 }

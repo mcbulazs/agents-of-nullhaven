@@ -44,6 +44,12 @@ func handler(files fs.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		// Backend namespaces and the assets directory never fall back to the SPA page:
+		// an unknown /api/x must not answer 200 with HTML.
+		if name == "assets" || name == "api" || name == "ws" || strings.HasPrefix(name, "api/") || strings.HasPrefix(name, "ws/") {
+			http.NotFound(w, r)
+			return
+		}
 		if name != "" {
 			if st, err := fs.Stat(files, name); err == nil && !st.IsDir() {
 				if strings.HasPrefix(name, "assets/") {
