@@ -584,7 +584,18 @@ from the checked values, not the raw body. Known gaps: a background subagent tha
 more than two prompts later is only partly counted; PowerShell skips a record whose keys
 differ only by case (bash takes it).
 
-**PC:** pending (the user runs the dump on the PC).
+**PC** (Windows PowerShell 5.1, 7 days): only 3 turns in 1 session of its own; the user's
+agent work runs on the laptop and the PC follows it through the desktop app. The 3 turns have
+every field (tokens, failures; no subagents used, so linking on Windows is untested). Three
+Windows lessons, all fixed: 5.1 parsed the 233 MB of tool output in a week's transcripts very
+slowly (it now skips records it doesn't need and blanks long strings in big lines); scratch
+workspace folders pass Windows' 260-character path limit (files are opened through `\\?\`
+paths); and the desktop app keeps copies of the laptop's sessions on the PC, so the dump (and
+the history import in step 4) reads only this machine's own project folders (`C--Users-…` on
+Windows, `-home-…` on Linux). Live reports were never affected: hooks fire only where the agent
+runs. Note for colleagues: Windows PowerShell's `>` writes UTF-16.
+
+**Step 1 done** (2026-12-19).
 
 **Plugin check** (Claude Code docs, 2026-12-19): a plugin can ship our hooks (Stop,
 UserPromptSubmit, SessionEnd, `async: true`, script path via `${CLAUDE_PLUGIN_ROOT}`). One
