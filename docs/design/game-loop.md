@@ -115,12 +115,39 @@ What the player decides:
 |---|---|
 | picking a card | which encounter kind to play now |
 | picking a region | risk vs reward: harder regions drop better loot |
-| during the encounter | the few moves that matter (see open question 1) |
+| during the encounter | the 1–3 choices that matter (see 4.1) |
 | after | which loot to keep, how to build around the personality, what to upgrade |
 | any time | base, dungeons, guild, market (as those modes arrive) |
 
 Session shapes: **30 s** (collect loot, equip, back to the agent), **2–3 min** (play one card),
 **15 min** (a few cards, the base, a dungeon run). All are fine and none is punished.
+
+### 4.1 How an encounter plays: auto-battle with key choices (user's pick, 2026-12-19)
+
+The hero fights by itself, acting on its personality (3.2). The player's part:
+
+- **Before:** gear, consumables (a potion or two) and a **stance** ("careful", "all-in", …).
+- **During:** 1–3 real choices, never constant input. About 1–2 minutes at normal speed.
+- **Resolve:** a button plays the rest out in a few seconds with the default choices, for a 30 s
+  visit or when the agent finishes mid-fight. Resolving is never worse than a careless
+  player, and a good player playing the choices does better.
+
+Each encounter kind asks for a different skill:
+
+| Kind | The hero does | The player's choices |
+|---|---|---|
+| Explore | walks a small map of rooms by itself | which way at the forks (treasure, shortcut, a rest room…) |
+| Waves | fights wave after wave | between waves, pick one of three buffs: build the run as it goes |
+| Swarm | fights many weak enemies | when to use the one area attack (too early and the second half overwhelms) |
+| Boss | fights one strong enemy that shows its pattern | when to fire the hero's big ability against the pattern |
+| + helpers | same, with temporary allies | what the helpers focus on |
+
+Personality shows in every fight: a reckless hero charges the boss early, a cautious one waits
+and drinks potions sooner. Players build gear and skills to cover its weak side.
+
+Why this one: it's the only option where personality really works, it fits every visit length,
+it survives being interrupted, and it's the Shakes & Fidget lineage. Runner-up if it plays too
+passive: a small card fight (turn-based, gear = deck).
 
 ---
 
@@ -162,11 +189,9 @@ Every feature, before it's built, answers these with "no":
 
 ## 8 · Open questions
 
-1. **How an encounter plays** (the biggest one). Options: auto-battle with preparation and a
-   few key choices (Shakes & Fidget-like, glanceable), short turn-based tactics (more depth,
-   more attention), or cards (a small deck per encounter). Decide with a paper or throwaway
-   prototype of each kind of encounter.
-2. **Attention level:** mostly glance (30 s) or mostly play (2–3 min)?
+1. ~~How an encounter plays~~: decided, auto-battle with key choices (4.1).
+2. **Attention level:** mostly glance (30 s) or mostly play (2–3 min)? Auto-battle supports
+   both; the prototype shows which one feels better as the default.
 3. **Setting and theme**, and the game's name.
 4. **Cap size** (10?) and rested size (+5?).
 5. **Client:** web only (as now) or also a desktop or terminal companion?
@@ -188,7 +213,8 @@ Shelved: the factory sim (`internal/sim`), the floor/palette/inspector UI, `tool
 2. **Encounter generator, text only:** a tool that turns a week of real work reports into
    encounter cards and prints them, to see if the kinds feel varied and fair (counts per kind,
    per agent, per day against the cap).
-3. **Encounter play prototypes:** throwaway prototypes of the options in open question 1, played
-   by the user, to choose one.
+3. **Auto-battle prototype:** a throwaway, setting-free prototype (plain shapes) of one
+   encounter kind (the boss) with stance, personality and the ability timing, plus "resolve";
+   played by the user to check it isn't too passive. Then the other three kinds.
 4. **Setting:** pick the theme once the loop feels right, then Penpot screens.
 5. Then plan the Adventure mode properly (phases, tasks), and the side modes after it.
