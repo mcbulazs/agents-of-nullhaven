@@ -1,6 +1,7 @@
 // Canvas drawing for the floor. Maths lives in layout.ts; everything here takes a ctx, state and time.
 import type { Piece } from "../proto";
-import { size } from "../geometry";
+import { boilerArea, size } from "../geometry";
+import { clogged, clogText } from "./overlays";
 import type { FactoryState } from "../state";
 import { beltItemPositions, TicksPerSecond, TileLen, ticksSince } from "../state";
 import { ui } from "../theme";
@@ -35,12 +36,18 @@ export function draw(ctx: CanvasRenderingContext2D, s: FactoryState, now: number
 
   const animate = isAnimating(s);
   const pieces = [...s.pieces.values()];
+  // boiler areas under everything: lit ones always, any boiler being placed or selected brighter
+  const sel = overlay.selected != null ? s.pieces.get(overlay.selected) : undefined;
+  for (const p of pieces) if (p.kind === "boiler" && (p.fuel?.lit || p === sel)) drawArea(ctx, p, s, p === sel);
+  for (const g of overlay.ghost ?? []) if (g.kind === "boiler") drawArea(ctx, g, s, true);
   // belts first so machines and their labels sit above
   for (const p of pieces) if (p.kind === "conveyor") drawConveyor(ctx, p, now, animate, s.beltSpeed);
   for (const p of pieces) if (p.kind !== "conveyor") drawPiece(ctx, p, s, now);
   const dt = ticksSince(s, now);
   for (const p of pieces) drawPieceItems(ctx, p, dt, s.beltSpeed);
   for (const p of pieces) if (p.kind === "intake") drawIntakeLabel(ctx, p, s);
+  for (const p of pieces) if (p.powered === false) drawSlowBadge(ctx, p);
+  for (const p of pieces) if (clogged(p)) outline(ctx, p.kind, p.x, p.y, p.dir, ui.danger, 2);
 
   if (overlay.hover) drawCellHighlight(ctx, overlay.hover.x, overlay.hover.y);
   if (overlay.selected != null) {
@@ -58,6 +65,10 @@ export function draw(ctx: CanvasRenderingContext2D, s: FactoryState, now: number
     }
   }
   for (const g of overlay.ghost ?? []) drawGhost(ctx, g);
+  // the clogged belt under the pointer (or selected) says why
+  const hov = overlay.hover ? s.pieces.get(s.cellIndex.get(overlay.hover.y * s.w + overlay.hover.x) ?? -1) : undefined;
+  const why = [hov, sel].find((p) => p && clogged(p));
+  if (why) drawCallout(ctx, why, clogText(why, s), s);
 
   if (!s.running || !s.connected) {
     ctx.fillStyle = "rgba(15,17,21,0.55)";
@@ -70,6 +81,69 @@ export function draw(ctx: CanvasRenderingContext2D, s: FactoryState, now: number
     ctx.textBaseline = "middle";
     ctx.fillText(s.loaded ? "reconnecting…" : "connecting…", W / 2, H / 2);
   }
+}
+
+function drawArea(ctx: CanvasRenderingContext2D, p: { kind: Piece["kind"]; x: number; y: number; dir: Piece["dir"] }, s: FactoryState, bright: boolean) {
+  const a = boilerArea(p);
+  const x0 = Math.max(0, a.x);
+  const y0 = Math.max(0, a.y);
+  const x1 = Math.min(s.w, a.x + a.w);
+  const y1 = Math.min(s.h, a.y + a.h);
+  if (x1 <= x0 || y1 <= y0) return;
+  ctx.save();
+  ctx.fillStyle = bright ? "rgba(255,181,71,0.08)" : "rgba(255,181,71,0.045)";
+  ctx.strokeStyle = ui.working;
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.roundRect(x0 * CELL + 2, y0 * CELL + 2, (x1 - x0) * CELL - 4, (y1 - y0) * CELL - 4, 8);
+  ctx.fill();
+  ctx.globalAlpha = bright ? 0.9 : 0.5;
+  ctx.setLineDash([10, 8]);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** "25%" tag on the top-right corner of a machine without power. */
+function drawSlowBadge(ctx: CanvasRenderingContext2D, p: Piece) {
+  const [w] = size(p.kind, p.dir);
+  const x = (p.x + w) * CELL - INSET - 4;
+  const y = p.y * CELL + INSET + 4;
+  ctx.save();
+  ctx.font = "600 9px 'JetBrains Mono', monospace";
+  const tw = ctx.measureText("25%").width + 8;
+  ctx.fillStyle = "rgba(255,181,71,0.18)";
+  ctx.beginPath();
+  ctx.roundRect(x - tw, y, tw, 13, 3);
+  ctx.fill();
+  ctx.fillStyle = ui.working;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText("25%", x - 4, y + 7);
+  ctx.restore();
+}
+
+function drawCallout(ctx: CanvasRenderingContext2D, p: Piece, text: string, s: FactoryState) {
+  ctx.save();
+  ctx.font = "500 12px Inter, system-ui, sans-serif";
+  const tw = ctx.measureText(text).width + 20;
+  const th = 28;
+  let x = p.x * CELL + CELL / 2 - tw / 2;
+  let y = (p.y + 1) * CELL + 8;
+  x = Math.max(4, Math.min(x, s.w * CELL - tw - 4));
+  if (y + th > s.h * CELL - 4) y = p.y * CELL - th - 8;
+  ctx.fillStyle = "rgba(60,20,24,0.95)";
+  ctx.strokeStyle = ui.danger;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x, y, tw, th, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FFD7D9";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + 10, y + th / 2 + 0.5);
+  ctx.restore();
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number) {

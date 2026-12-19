@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from
 import { factoryStore, useFactory } from "../store";
 import { draw, isAnimating, type Overlay } from "./draw";
 import { CELL, cellAt as cellAtRect } from "./layout";
+import { viewSize } from "./overlays";
 
 export interface FloorHandle {
   /** Grid cell under a client point (accounts for CSS scaling), or null outside the floor. */
@@ -26,6 +27,8 @@ interface Props {
 export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers }: Props) {
   const w = useFactory((s) => s.w);
   const h = useFactory((s) => s.h);
+  const research = useFactory((s) => s.research);
+  const view = viewSize({ w, h, research });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ownOverlay = useRef<Overlay>({});
   const ov = overlay ?? ownOverlay;
@@ -84,11 +87,11 @@ export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers
     };
   }, [w, h, ov]);
 
-  return (
+  const canvas = (
     <canvas
       ref={canvasRef}
       className="floor-canvas"
-      style={{ aspectRatio: `${w} / ${h}`, maxWidth: w * CELL }}
+      style={view.locked ? { aspectRatio: `${w} / ${h}` } : { aspectRatio: `${w} / ${h}`, maxWidth: w * CELL }}
       onPointerMove={(e) => {
         const c = canvasRef.current;
         ov.current.hover = c ? cellAtRect(c.getBoundingClientRect(), e.clientX, e.clientY, w, h) : null;
@@ -102,5 +105,13 @@ export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers
       }}
       {...handlers}
     />
+  );
+  if (!view.locked) return canvas;
+  // While Expansion I is locked, a one-cell dashed margin around the floor (Penpot screen 1).
+  return (
+    <div className="floor-frame" style={{ maxWidth: (w + 2) * CELL, padding: `${100 / (w + 2)}%` }}>
+      {canvas}
+      <div className="locked-label">LOCKED · research Expansion I</div>
+    </div>
   );
 }

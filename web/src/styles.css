@@ -832,3 +832,22 @@ button.rp.link {
 .insp-tip.danger {
   color: var(--danger);
 }
+.floor-frame {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+}
+.floor-frame .floor-canvas {
+  width: 100%;
+}
+.locked-label {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  font: 400 10px var(--font-mono);
+  letter-spacing: 0.15em;
+  color: var(--dim);
+  pointer-events: none;
+}
