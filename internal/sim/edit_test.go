@@ -225,7 +225,9 @@ func TestPlaceHugeCoordinates(t *testing.T) {
 	}
 }
 
-func TestInertKinds(t *testing.T) {
+// Recycler, boiler and storage are 2×2. Fed coal, each backs up its belt: the recycler
+// refuses it, the boiler and storage once full.
+func TestTwoByTwoKinds(t *testing.T) {
 	for _, k := range []Kind{Recycler, Boiler, Storage} {
 		t.Run(k.String(), func(t *testing.T) {
 			w := New()
@@ -249,7 +251,7 @@ func TestInertKinds(t *testing.T) {
 			}
 			// a belt line pointing into it, and a feeding intake
 			w.SetOpen([]string{"A"})
-			for i := 0; i < 40; i++ {
+			for i := 0; i < StorageMax+30; i++ {
 				w.Enqueue("A", Coal)
 			}
 			for x := 1; x <= 5; x++ { // the intake's belt runs into the piece
@@ -257,10 +259,10 @@ func TestInertKinds(t *testing.T) {
 			}
 			w.Move(id, 6, 2)
 			w.Move(id, 6, 0)
-			steps(w, 400)
+			steps(w, 5*(StorageMax+30))
 			p := w.Piece(id)
 			if p.M != nil || p.Stock != nil || len(p.Items) != 0 || p.Hold != None {
-				t.Fatalf("inert piece has state: %+v", p)
+				t.Fatalf("piece has state for another kind: %+v", p)
 			}
 			if len(w.At(5, 0).Items) == 0 {
 				t.Fatal("belt into it should back up with items")

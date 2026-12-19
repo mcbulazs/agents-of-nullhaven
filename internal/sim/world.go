@@ -38,6 +38,8 @@ type World struct {
 	RP      int  `json:"rp"`                // research points: orders pay
 	Economy bool `json:"economy,omitempty"` // credits exist; false in snapshots from before P4
 
+	Recycled int `json:"recycled,omitempty"` // slag ever recycled
+
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
 	order []*Piece       // update order, nil = recompute
@@ -321,8 +323,9 @@ func (p *Piece) checkState() error {
 		return bad("negative next")
 	}
 	if len(p.Items) > 0 && p.Kind != Conveyor || p.Hold != None && p.Kind != Splitter ||
-		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler ||
-		p.Stock != nil && p.Kind != Dock || p.Fuel != nil && p.Kind != Boiler {
+		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler && p.Kind != Recycler ||
+		p.Stock != nil && p.Kind != Dock || p.Fuel != nil && p.Kind != Boiler ||
+		p.Store != nil && p.Kind != Storage {
 		return bad("state for another kind of piece")
 	}
 	last := TileLen + BeltSpacing
@@ -349,6 +352,14 @@ func (p *Piece) checkState() error {
 	}
 	if p.Stock != nil && negative(*p.Stock) {
 		return bad("negative dock stock")
+	}
+	if len(p.Store) > StorageMax {
+		return bad("storage over its size")
+	}
+	for _, it := range p.Store {
+		if it == None {
+			return bad("empty item in storage")
+		}
 	}
 	if f := p.Fuel; f != nil && (f.Coal < 0 || f.Coal > BoilerCoalMax || f.Burn < 0 || f.Burn > BoilerBurnTicks) {
 		return bad("boiler fuel out of range")
@@ -386,6 +397,9 @@ func (w *World) Contents() (floor, dock Counts) {
 		}
 		if p.Fuel != nil {
 			floor[Coal] += p.Fuel.Coal
+		}
+		for _, it := range p.Store {
+			floor[it]++
 		}
 	}
 	floor[None] = 0

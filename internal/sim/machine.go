@@ -1,6 +1,6 @@
 package sim
 
-// Machine is the state of a smelter or assembler.
+// Machine is the state of a smelter, assembler or recycler.
 type Machine struct {
 	In      Counts `json:"in"`                 // input buffer
 	Out     Counts `json:"out"`                // finished goods waiting to leave
@@ -20,6 +20,8 @@ func (p *Piece) recipes() []Recipe {
 		if r, ok := assemblerRecipe(p.Recipe); ok {
 			return []Recipe{r}
 		}
+	case Recycler:
+		return RecyclerRecipes
 	}
 	return nil
 }
@@ -38,7 +40,11 @@ func (w *World) machineAccept(p *Piece, it Item) bool {
 	for _, r := range p.recipes() {
 		if need := r.In[it]; need > 0 {
 			m := p.machine()
-			if m.In[it] < 2*need {
+			limit := 2 * need
+			if p.Kind == Recycler {
+				limit = RecyclerBuffer
+			}
+			if m.In[it] < limit {
 				m.In[it]++
 				return true
 			}
@@ -63,6 +69,9 @@ func (w *World) updateMachine(p *Piece) {
 				if r.Name == m.Job {
 					m.Out.Add(r.Out)
 				}
+			}
+			if p.Kind == Recycler {
+				w.recycled(p)
 			}
 			m.Job, m.Left = "", 0
 		}

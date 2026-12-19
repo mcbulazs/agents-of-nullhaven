@@ -101,3 +101,17 @@ const (
 	// UnpoweredEvery: a machine without power works one tick in this many (25%).
 	UnpoweredEvery = 4
 )
+
+const (
+	// RecyclerBuffer is how much slag a recycler holds waiting.
+	RecyclerBuffer = 10
+	// RecycleCredits is what one recycled slag pays, at once.
+	RecycleCredits = 1
+	// StorageMax is how many items a storage holds.
+	StorageMax = 50
+)
+
+// RecyclerRecipes: a recycler takes slag in and pays for it (see World.recycled).
+var RecyclerRecipes = []Recipe{
+	{Name: "recycle", In: counts(Slag, 1), Ticks: 1 * TicksPerSecond},
+}

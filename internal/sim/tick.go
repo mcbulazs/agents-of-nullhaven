@@ -12,8 +12,10 @@ func (w *World) Step() {
 			w.updateSplitter(p)
 		case Merger:
 			w.updateMerger(p)
-		case Smelter, Assembler:
+		case Smelter, Assembler, Recycler:
 			w.updateMachine(p)
+		case Storage:
+			w.updateStorage(p)
 		case Intake:
 			w.updateIntake(p)
 		}
@@ -34,8 +36,10 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 		return w.splitterAccept(p, d, it)
 	case Merger:
 		return w.mergerAccept(p, d, it)
-	case Smelter, Assembler:
+	case Smelter, Assembler, Recycler:
 		return w.machineAccept(p, it)
+	case Storage:
+		return w.storageAccept(p, it)
 	case Dock:
 		return w.dockAccept(p, it)
 	case Boiler:
@@ -47,7 +51,7 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 // outputs lists the cells a piece hands items into, with the direction they travel.
 func (p *Piece) outputs() (cells [][2]int, dirs []Dir) {
 	switch p.Kind {
-	case Dock, Recycler, Boiler, Storage:
+	case Dock, Boiler:
 		return nil, nil
 	case Splitter:
 		for _, d := range []Dir{p.Dir.Left(), p.Dir, p.Dir.Right()} {

@@ -121,6 +121,7 @@ type Piece struct {
 	M     *Machine   `json:"machine,omitempty"` // smelter, assembler
 	Stock *Counts    `json:"stock,omitempty"`   // dock: goods waiting for the next shipment
 	Fuel  *Fuel      `json:"fuel,omitempty"`    // boiler
+	Store []Item     `json:"store,omitempty"`   // storage: oldest first
 }
 
 // BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).
