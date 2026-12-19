@@ -643,8 +643,9 @@ every connection's turns: rule check 7).
 | Dec 12–13 | 37 | 24% | 27% | 27% | 22% | 3% |
 | Dec 14–19 | 287 | 22% | 24% | 20% | 34% | 3% |
 
-Every kind lands within 15–35%. Boss is at the top edge (83 no-tool turns + 15 long-thinking
-tool turns); of 70 Swarm cards, 41 come from failures and the rest from ordinary turns.
+Every kind lands within 15–35%. Boss is at the top edge (105 cards: 80 no-tool turns, 15
+long-thinking tool turns, 10 ordinary turns); of 67 Swarm cards, 40 come from failures and 27
+from ordinary turns (77 ordinary turns in all).
 Reading the db alone (`-since 2026-12-18`, event log, no tokens) gives 134 cards, also within
 the band (22/27/18/33%).
 
