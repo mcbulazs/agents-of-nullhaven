@@ -1,70 +1,277 @@
-# tokenworks hook for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
+# Agents of Nullhaven hook for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
 #
-# Reads the hook's JSON from stdin and POSTs only metadata to tokenworks: hook name,
-# tool name, success, session id, tool_use_id, the working folder's name and the time.
-# Never prompts, paths, commands, file contents or tool output.
+# Sends one work report per finished agent turn: counts and kinds only (schema:
+# docs/design/work-report.md). Never prompts, answers, paths, commands, tool names or output.
+# The report is built from the session's transcript, the file Claude Code keeps on this disk.
+# Same rules as tw-hook.sh; both pass the same golden file (hooks/hooks_test.go).
 #
 # Config: %APPDATA%\tokenworks\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=pc
-#   TW_SEND_PROJECT=1     # 0 = don't send the folder name
 #
-# Register it with "async": true in Claude Code's settings so it never blocks Claude.
-# The request itself gives up after 1 s, and the script always exits 0 silently.
+# Usage:
+#   tw-hook.ps1                   hook mode: Claude Code's hook JSON on stdin; silent. Register it
+#                                 with "async": true so Claude Code never waits for it.
+#   tw-hook.ps1 -DryRun           same input, prints what it would send instead
+#   tw-hook.ps1 -Report FILE [-Turns N]  prints the reports of a transcript's last N turns (1)
+#   tw-hook.ps1 -Dump [-Days N]   prints a report for every turn of the last N days (7) of every
+#                                 local transcript; sends nothing
+param([switch]$DryRun, [string]$Report = '', [int]$Turns = 1, [switch]$Dump, [int]$Days = 7)
 
 $ErrorActionPreference = 'Stop'
-try {
-    $conf = $env:TW_CONFIG
-    if (-not $conf) { $conf = Join-Path $env:APPDATA 'tokenworks\hook.env' }
-    if (-not (Test-Path -LiteralPath $conf)) { exit 0 }
+$reTime = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$'
+$reId = '^[A-Za-z0-9-]{1,64}$'
 
-    $cfg = @{ TW_URL = ''; TW_TOKEN = ''; TW_MACHINE = ''; TW_SEND_PROJECT = '1' }
-    foreach ($line in [IO.File]::ReadAllLines($conf)) {
-        $k, $v = $line -split '=', 2
-        if ($null -ne $v -and $cfg.ContainsKey($k.Trim())) { $cfg[$k.Trim()] = $v.Trim() }
+function Read-Lines($path, [int]$from = 0) {
+    # Claude Code may be writing the file: open it shared.
+    $fs = New-Object IO.FileStream $path, 'Open', 'Read', 'ReadWrite'
+    $sr = New-Object IO.StreamReader $fs, (New-Object Text.UTF8Encoding $false)
+    try {
+        $lines = New-Object Collections.Generic.List[string]
+        while ($null -ne ($l = $sr.ReadLine())) { $lines.Add($l) }
+        return , $lines
+    } finally { $sr.Dispose() }
+}
+
+function ConvertFrom-Lines($lines, [int]$from = 0) {
+    $out = New-Object Collections.Generic.List[object]
+    for ($i = $from; $i -lt $lines.Count; $i++) {
+        try { $o = $lines[$i] | ConvertFrom-Json } catch { continue }
+        if ($o -is [Management.Automation.PSCustomObject]) { $out.Add($o) }
+    }
+    return , $out
+}
+
+function Get-Str($v) {
+    # PowerShell 7 turns ISO time strings into dates; turn them back.
+    if ($v -is [DateTime]) { return $v.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture) }
+    if ($v -is [string]) { return $v }
+    return $null
+}
+
+function Get-Group([string]$name) {
+    switch -CaseSensitive ($name) {
+        { $_ -in 'Read', 'NotebookRead' } { return 'read' }
+        { $_ -in 'Grep', 'Glob', 'LS' } { return 'search' }
+        { $_ -in 'WebFetch', 'WebSearch' } { return 'web' }
+        { $_ -in 'Edit', 'Write', 'MultiEdit', 'NotebookEdit' } { return 'edit' }
+        { $_ -in 'Bash', 'PowerShell' } { return 'shell' }
+        { $_ -in 'Agent', 'Task' } { return 'agent' }
+    }
+    return 'other'
+}
+
+# A shell command only looks if every part of it starts with a reading command and none writes
+# to a file. Runs here; the command is never sent.
+function Test-Looks([string]$cmd) {
+    $cmd = $cmd -creplace "'[^']*'", "''" -creplace '"([^"\\]|\\.)*"', '""'
+    foreach ($seg in ($cmd -csplit '&&|\|\||;|\||\n')) {
+        $seg = $seg.Trim() -creplace '^((do|then|else|time|sudo|nice|env|timeout\s+\S+|[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)+', ''
+        if ($seg -eq '' -or $seg -cmatch '^([A-Za-z_][A-Za-z0-9_]*=\S*|(cd|for|while|if|done|fi|esac|set|export|true|[{}])(\s.*)?)$') { continue }
+        if ($seg -cmatch '>>?\s*[^&\s]' -and $seg -cnotmatch '>>?\s*/dev/null') { return $false }
+        $w = @($seg -csplit '\s+' | Where-Object { $_ -ne '' })
+        $c = $w[0]
+        $look = ($c -cmatch '^(cat|head|tail|less|more|grep|egrep|rg|find|fd|ls|tree|wc|jq|yq|awk|diff|file|stat|du|df|ps|pwd|which|type|echo|printf|sort|uniq|cut|tr|column|nl|date|sleep|basename|dirname|realpath|test|md5sum|sha256sum|xxd|od|Get-Content|Get-ChildItem|Select-String|Test-Path|gc|gci|dir|type)$') -or
+            ($c -ceq 'sed' -and -not ($w | Where-Object { $_.StartsWith('-i') })) -or
+            ($c -ceq 'git' -and $w.Count -gt 1 -and $w[1] -cmatch '^(log|status|diff|show|blame|branch|remote|rev-parse|ls-files|grep)$')
+        if (-not $look) { return $false }
+    }
+    return $true
+}
+
+function Get-Content-Blocks($rec) {
+    $c = $rec.message.content
+    if ($c -is [array]) { return $c }
+    return @()
+}
+
+function Get-Uses($recs) {
+    foreach ($r in $recs) {
+        if ($r.type -ceq 'assistant') {
+            foreach ($b in (Get-Content-Blocks $r)) {
+                if ($b -is [Management.Automation.PSCustomObject] -and $b.type -ceq 'tool_use') { $b }
+            }
+        }
+    }
+}
+
+function Get-Tokens($recs) {
+    $seen = @{}; $sum = [ordered]@{ in = [long]0; out = [long]0; thinking = [long]0 }; $any = $false
+    foreach ($r in $recs) {
+        if ($r.type -cne 'assistant' -or $r.message.usage -isnot [Management.Automation.PSCustomObject]) { continue }
+        $id = Get-Str $r.message.id; if (-not $id) { $id = Get-Str $r.uuid }
+        if ($seen.ContainsKey([string]$id)) { continue }
+        $seen[[string]$id] = $true
+        $u = $r.message.usage; $any = $true
+        $vals = @($u.input_tokens, $u.cache_creation_input_tokens, $u.cache_read_input_tokens, $u.output_tokens)
+        $th = $null; if ($u.output_tokens_details) { $th = $u.output_tokens_details.thinking_tokens }
+        foreach ($v in ($vals + , $th)) {
+            if ($null -ne $v -and -not ($v -is [int] -or $v -is [long] -or $v -is [double] -or $v -is [decimal])) { return $null }
+        }
+        $sum.in += [long]$u.input_tokens + [long]$u.cache_creation_input_tokens + [long]$u.cache_read_input_tokens
+        $sum.out += [long]$u.output_tokens
+        $sum.thinking += [long]$th
+    }
+    if (-not $any) { return $null }
+    return $sum
+}
+
+function Get-Text($rec) {
+    $c = $rec.message.content
+    if ($c -is [string]) { return $c }
+    return (@(Get-Content-Blocks $rec | Where-Object { $_ -is [Management.Automation.PSCustomObject] -and $_.type -ceq 'text' -and $_.text -is [string] } | ForEach-Object { $_.text }) -join '')
+}
+
+# Reports for the turns in $recs (all records of a transcript, or its tail), in order.
+function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string]$since) {
+    if ($session -cnotmatch $reId) { return }
+    $byTurn = [ordered]@{}; $cur = $null
+    foreach ($r in $recs) {
+        if ($r.isSidechain -eq $true) { continue }
+        if ($r.promptId -is [string]) { $cur = $r.promptId }
+        if ($null -eq $cur) { continue }
+        if (-not $byTurn.Contains($cur)) { $byTurn[$cur] = New-Object Collections.Generic.List[object] }
+        $byTurn[$cur].Add($r)
+    }
+    foreach ($turn in $byTurn.Keys) {
+        $t = $byTurn[$turn]
+        if (-not ($t | Where-Object { $_.type -ceq 'assistant' })) { continue }
+        if ($turn -cnotmatch $reId) { continue }
+        $runs = @(Get-Uses $t | Where-Object { $_.name -ceq 'Agent' -or $_.name -ceq 'Task' } |
+            ForEach-Object { Get-Str $_.id } | Where-Object { $_ -and $subs.ContainsKey($_) } | ForEach-Object { , $subs[$_] })
+        $rs = New-Object Collections.Generic.List[object]
+        $rs.AddRange($t); foreach ($run in $runs) { $rs.AddRange($run) }
+
+        $times = @($t | Where-Object { $_.type -ceq 'user' -or $_.type -ceq 'assistant' } | ForEach-Object { Get-Str $_.timestamp } |
+            Where-Object { $_ } | Sort-Object -CaseSensitive)
+        if ($times.Count -eq 0) { continue }
+        $start = [string]$times[0]; $end = [string]$times[-1]
+        if ($start -cnotmatch $reTime -or $end -cnotmatch $reTime) { continue }
+        if ($since -and [string]::CompareOrdinal($start, $since) -lt 0) { continue }
+
+        $calls = [ordered]@{ read = 0; search = 0; web = 0; edit = 0; shell_look = 0; shell_do = 0; agent = 0; other = 0 }
+        foreach ($u in (Get-Uses $rs)) {
+            if ($u.name -isnot [string]) { continue }
+            $g = Get-Group $u.name
+            if ($g -eq 'shell') {
+                $cmd = ''; if ($u.input -and $u.input.command -is [string]) { $cmd = $u.input.command }
+                if (Test-Looks $cmd) { $g = 'shell_look' } else { $g = 'shell_do' }
+            }
+            $calls[$g]++
+        }
+        $failed = 0
+        foreach ($r in $rs) {
+            if ($r.type -ceq 'user') {
+                foreach ($b in (Get-Content-Blocks $r)) {
+                    if ($b -is [Management.Automation.PSCustomObject] -and $b.type -ceq 'tool_result' -and $b.is_error -eq $true) { $failed++ }
+                }
+            }
+        }
+        $interrupted = $false
+        foreach ($r in $t) {
+            if ($r.type -ceq 'user' -and (Get-Text $r).StartsWith('[Request interrupted', [StringComparison]::Ordinal)) { $interrupted = $true }
+        }
+        $out = [ordered]@{ v = 1; agent = 'claude-code'; machine = $machine; session = $session; turn = $turn
+            start = $start; end = $end; calls = $calls; failed = $failed; subagents = $runs.Count }
+        $tok = Get-Tokens $rs
+        if ($tok) { $out.tokens = $tok }
+        $out.interrupted = $interrupted
+        $out | ConvertTo-Json -Compress -Depth 5
+    }
+}
+
+# Reports for a transcript. $all = every turn, else the last two (the hook's case: the one
+# that just ended, and the one before it in case it was interrupted).
+function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all, [string]$machine) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
+    $lines = Read-Lines $file
+    $from = 0
+    if (-not $all) {
+        $first = [ordered]@{}
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $m = [regex]::Match($lines[$i], '"promptId": *"([A-Za-z0-9-]*)"')
+            if ($m.Success -and -not $first.Contains($m.Groups[1].Value)) { $first[$m.Groups[1].Value] = $i }
+        }
+        if ($first.Count -eq 0) { return }
+        $starts = @($first.Values)
+        $from = $starts[[Math]::Max(0, $starts.Count - 2)]
+    }
+    $recs = ConvertFrom-Lines $lines $from
+
+    $subs = @{}
+    $dir = Join-Path ($file -replace '\.jsonl$', '') 'subagents'
+    if (Test-Path -LiteralPath $dir -PathType Container) {
+        foreach ($meta in (Get-ChildItem -LiteralPath $dir -Filter '*.meta.json' -File)) {
+            try { $tu = Get-Str (([IO.File]::ReadAllText($meta.FullName)) | ConvertFrom-Json).toolUseId } catch { continue }
+            if (-not $tu -or $tu -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { continue }
+            $sub = $meta.FullName -replace '\.meta\.json$', '.jsonl'
+            if (-not (Test-Path -LiteralPath $sub -PathType Leaf)) { continue }
+            $subs[$tu] = ConvertFrom-Lines (Read-Lines $sub)
+        }
+    }
+    Build-Reports $recs $subs $machine $session $since
+}
+
+function Get-SessionId([string]$file) { return [IO.Path]::GetFileNameWithoutExtension($file) }
+
+try {
+    $cfg = @{ TW_URL = ''; TW_TOKEN = ''; TW_MACHINE = '' }
+    $conf = $env:TW_CONFIG
+    if (-not $conf -and $env:APPDATA) { $conf = Join-Path $env:APPDATA 'tokenworks\hook.env' }
+    if ($conf -and (Test-Path -LiteralPath $conf -PathType Leaf)) {
+        foreach ($line in [IO.File]::ReadAllLines($conf)) {
+            $k, $v = $line -split '=', 2
+            if ($null -ne $v -and $cfg.ContainsKey($k.Trim())) { $cfg[$k.Trim()] = $v.Trim() }
+        }
+    }
+    $machine = $cfg.TW_MACHINE; if (-not $machine) { $machine = 'local' }
+
+    if ($Report) {
+        @(Get-Reports $Report (Get-SessionId $Report) '' $true $machine) | Select-Object -Last $Turns |
+            ForEach-Object { [Console]::Out.WriteLine($_) }
+        exit 0
+    }
+    if ($Dump) {
+        $home_ = $env:USERPROFILE; if (-not $home_) { $home_ = $env:HOME }
+        $root = Join-Path (Join-Path $home_ '.claude') 'projects'
+        $since = [DateTime]::UtcNow.AddDays(-$Days).ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+        $cut = [DateTime]::Now.AddDays( - ($Days + 1))
+        if (Test-Path -LiteralPath $root) {
+            foreach ($d in (Get-ChildItem -LiteralPath $root -Directory)) {
+                foreach ($f in (Get-ChildItem -LiteralPath $d.FullName -Filter '*.jsonl' -File | Where-Object { $_.LastWriteTime -gt $cut })) {
+                    Get-Reports $f.FullName (Get-SessionId $f.FullName) $since $true $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
+                }
+            }
+        }
+        exit 0
+    }
+
+    # Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd.
+    # Read stdin as UTF-8 without touching the console's code page (works with no console too).
+    $reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Object Text.UTF8Encoding $false)
+    $in = $reader.ReadToEnd() | ConvertFrom-Json
+    if ([string]$in.hook_event_name -cnotin 'Stop', 'UserPromptSubmit', 'SessionEnd') { exit 0 }
+    $session = Get-Str $in.session_id; $file = Get-Str $in.transcript_path
+    if (-not $session -or $session -cnotmatch $reId -or -not $file -or -not $file.EndsWith('.jsonl')) { exit 0 }
+
+    if ($DryRun) {
+        Get-Reports $file $session '' $false $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
+        exit 0
     }
     if (-not ($cfg.TW_URL -and $cfg.TW_TOKEN -and $cfg.TW_MACHINE)) { exit 0 }
 
-    # Read stdin as UTF-8 without touching the console's code page (works with no console too).
-    $reader = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), (New-Object System.Text.UTF8Encoding $false)
-    $in = $reader.ReadToEnd() | ConvertFrom-Json
-
-    function Test-Str($value, $pattern) {
-        return ($value -is [string]) -and ($value -cmatch $pattern)
-    }
-
-    # Build a fresh object from an allow-list; nothing from the input passes through unchecked.
-    $out = [ordered]@{}
-    switch -CaseSensitive ([string]$in.hook_event_name) {
-        'UserPromptSubmit'   { $out.hook = 'UserPromptSubmit' }
-        'PostToolUse'        { $out.hook = 'PostToolUse'; $out.ok = $true }
-        'PostToolUseFailure' { $out.hook = 'PostToolUse'; $out.ok = $false }
-        'Stop'               { $out.hook = 'Stop' }
-        'SessionEnd'         { $out.hook = 'SessionEnd' }
-        default              { exit 0 }
-    }
-    $out.machine = $cfg.TW_MACHINE
-    $out.at = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
-    if (-not (Test-Str $in.session_id '^[A-Za-z0-9-]{1,64}$')) { exit 0 }
-    $out.session = $in.session_id
-    if ($out.hook -eq 'PostToolUse') {
-        if (-not (Test-Str $in.tool_name '^[A-Za-z0-9_:.-]{1,64}$')) { exit 0 }
-        $out.tool = $in.tool_name
-        if (Test-Str $in.tool_use_id '^[A-Za-z0-9_-]{1,64}$') { $out.id = $in.tool_use_id }
-    }
-    if ($cfg.TW_SEND_PROJECT -ne '0' -and ($in.cwd -is [string])) {
-        $name = ($in.cwd.TrimEnd('/', '\') -split '[/\\]')[-1]
-        if (Test-Str $name '^[^/\\\x00-\x1f\x7f]{1,64}$') { $out.project = $name }
-    }
-    $json = $out | ConvertTo-Json -Compress
-
+    $reports = @(Get-Reports $file $session '' $false $machine)
+    if ($reports.Count -eq 0) { exit 0 }
     Add-Type -AssemblyName System.Net.Http
     $client = New-Object System.Net.Http.HttpClient
-    $client.Timeout = [TimeSpan]::FromSeconds(1)
-    $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + '/api/events')
-    $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $cfg.TW_TOKEN
-    $req.Content = New-Object System.Net.Http.StringContent $json, ([Text.Encoding]::UTF8), 'application/json'
-    try { [void]$client.SendAsync($req).Wait(1000) } catch {}
+    $client.Timeout = [TimeSpan]::FromSeconds(2)
+    $tasks = foreach ($r in $reports) {
+        $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + '/api/reports')
+        $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $cfg.TW_TOKEN
+        $req.Content = New-Object System.Net.Http.StringContent $r, ([Text.Encoding]::UTF8), 'application/json'
+        $client.SendAsync($req)
+    }
+    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($tasks), 2000) } catch {}
 } catch {}
 exit 0
