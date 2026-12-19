@@ -11,4 +11,4 @@ TW_TOKEN_LAPTOP=$(docker compose --profile tools run --rm preview token add lapt
 TW_TOKEN_PC=$(docker compose --profile tools run --rm preview token add pc)
 export TW_TOKEN_LAPTOP TW_TOKEN_PC
 docker compose --profile tools up -d preview
-docker compose --profile tools run --rm -e TW_TOKEN_LAPTOP -e TW_TOKEN_PC shot "$@"
+docker compose --profile tools run --rm -e TW_TOKEN_LAPTOP -e TW_TOKEN_PC -e MODE="${1:-shot}" shot

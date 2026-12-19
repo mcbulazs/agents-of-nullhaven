@@ -4,37 +4,12 @@
 // 03-paused (both turns stopped), 04..06 palette, 07/08 inspector (assembler, smelter), 09/10 move mode, 11 at 1280x800.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
+import { factory } from "./factory.mjs";
 
 const BASE = process.env.BASE ?? "http://preview:8080";
 const OUT = process.env.OUT ?? "/src/.cache/shots";
 const tokens = { laptop: process.env.TW_TOKEN_LAPTOP, pc: process.env.TW_TOKEN_PC };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// The 02 Screens factory: [kind, x, y, dir]. Ports (0,2) and (0,7) are the game's; whatever it picks stays.
-const R = (kind, x, y, dir) => ({ kind, x, y, dir });
-const belts = (xs, y, dir) => xs.map((x) => R("conveyor", x, y, dir));
-const factory = [
-  ...belts([1, 2], 3, "E"),
-  R("splitter", 3, 3, "E"),
-  R("conveyor", 3, 2, "N"),
-  R("conveyor", 3, 1, "E"), // the corner turns E (N would point off the floor)
-  ...belts([4, 5], 3, "E"),
-  ...belts([4, 5, 6, 7, 8, 9], 1, "E"),
-  R("conveyor", 10, 1, "S"),
-  R("smelter", 6, 2, "E"),
-  ...belts([8, 9], 3, "E"),
-  { ...R("assembler", 10, 2, "E"), recipe: "gear" },
-  R("conveyor", 12, 3, "E"),
-  R("dock", 13, 2, "N"),
-  R("conveyor", 3, 4, "S"),
-  R("conveyor", 3, 5, "S"),
-  R("boiler", 3, 6, "N"),
-  ...belts([1, 2, 3, 4, 5], 8, "E"),
-  R("recycler", 6, 7, "E"),
-  ...belts([8, 9], 8, "E"),
-  R("storage", 10, 7, "E"),
-  R("conveyor", 12, 8, "E"),
-];
 
 async function post(machine, body) {
   const res = await fetch(`${BASE}/api/events`, {

@@ -94,7 +94,7 @@ services:
       npm_config_cache: /src/.cache/npm
     volumes:
       - .:/src
-    command: ["sh", "-c", "npm ci --no-audit --no-fund && node shot.mjs"]
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && node $${MODE:-shot}.mjs"]
     depends_on:
       - preview
     profiles: ["tools"]

@@ -117,3 +117,17 @@ Each task ends with tests passing in Docker (`docker compose run --rm test`, and
 10. **Done check.** On the dev server, with the replayer feeding two sessions, build the 02
     factory by hand in the browser, watch items flow to the dock and the top line ship on Stop;
     screenshot next to the Penpot screen. Then README, project memory, push.
+
+## Done check
+
+`tools/shot/run.sh byhand` builds the whole 02 factory in the real UI with Playwright keyboard and
+mouse events only (tool keys, R, Esc, Z, X, M, drags for the straight belt runs, clicks for single
+pieces, inspector recipe cards), no WebSocket commands. It also does a mistaken smelter fixed with
+Z, a storage moved with M, the assembler switched to circuit and back, and the boiler removed
+with X then restored with Z. A hello from a second page must list exactly the 33 expected pieces
+(same layout as the screenshot harness) plus two intakes (they land at (0,0) and (0,2)). Then the
+session whose port touches row 3 gets 16 iron-ore events (Edit), and after Stop the /debug page's
+shipped total must contain a gear. Result: layout PASS (33/33), 1 gear shipped. Copper events are
+left out on purpose: copper wire would jam the gear assembler. Differences from Penpot: the ports
+sit at rows 0-1 and 2-3 instead of 2 and 7, the dock is placed with key 9 (Penpot's palette has none),
+and the corner at (3,1) faces E.
