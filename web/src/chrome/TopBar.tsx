@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from "react";
 import { useFactory } from "../store";
+import { mute } from "./chime";
 import { ui } from "../theme";
 import { useNow } from "./clock";
 import { ItemIcon } from "./ItemIcon";
@@ -12,6 +14,21 @@ function Pill() {
     <span className={`pill ${pill.kind}`}>
       <i>●</i> {pill.text}
     </span>
+  );
+}
+
+function MuteToggle() {
+  const muted = useSyncExternalStore(mute.subscribe, mute.get);
+  return (
+    <button
+      type="button"
+      className="mute"
+      aria-pressed={muted}
+      title={muted ? "Chime off: click to turn on" : "Chime on: click to mute"}
+      onClick={() => mute.set(!muted)}
+    >
+      {muted ? "🔕" : "🔔"}
+    </button>
   );
 }
 
@@ -36,6 +53,7 @@ export function TopBar() {
     <header className="topbar">
       <span className="wordmark">tokenworks</span>
       <Pill />
+      <MuteToggle />
       <Counts />
       <span className="divider" />
       <span className="credits">₵ {fmtNum(credits)}</span>

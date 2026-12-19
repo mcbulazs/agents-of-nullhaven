@@ -607,3 +607,21 @@ button.recipe-card:hover {
   margin-left: 6px;
   font: inherit;
 }
+.mute {
+  margin-left: -12px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.mute:hover {
+  background: var(--panel2);
+  opacity: 1;
+}
+.mute[aria-pressed="true"] {
+  opacity: 0.45;
+}
