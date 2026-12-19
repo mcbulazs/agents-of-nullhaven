@@ -261,6 +261,8 @@ try {
     }
     if (-not ($cfg.TW_URL -and $cfg.TW_TOKEN -and $cfg.TW_MACHINE)) { exit 0 }
 
+    # Claude Code writes the transcript a little after the hook fires: give it a moment.
+    Start-Sleep -Milliseconds 1500
     $reports = @(Get-Reports $file $session '' $false $machine)
     if ($reports.Count -eq 0) { exit 0 }
     Add-Type -AssemblyName System.Net.Http

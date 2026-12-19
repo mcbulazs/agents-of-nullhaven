@@ -327,10 +327,11 @@ func TestDoesNotWaitForServer(t *testing.T) {
 				t.Fatal("warm-up sent nothing")
 			}
 			// bash hands everything to a background job. pwsh (registered async, so Claude Code
-			// doesn't wait for it either) builds the report, then gives the requests at most 2 s.
+			// doesn't wait for it either) waits 1.5 s for the transcript, builds the report, then
+			// gives the requests at most 2 s.
 			limit := 500 * time.Millisecond
 			if s.name == "pwsh" {
-				limit = 4*time.Second + pwshStartup(t)
+				limit = 5500*time.Millisecond + pwshStartup(t)
 			}
 			if _, d := run(t, s, conf, hookInput(t, "Stop")); d > limit {
 				t.Fatalf("took %v with a hanging server (limit %v)", d, limit)

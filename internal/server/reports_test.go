@@ -56,7 +56,7 @@ func TestReportStored(t *testing.T) {
 		t.Errorf("stored %+v", r)
 	}
 
-	// The hook sends a turn again at the next prompt: the first copy stays.
+	// The hook sends a turn again at the next prompt: a copy with the same end changes nothing.
 	rec = e.postReport(e.tokens["laptop"], with("interrupted", "true"))
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"duplicate":true`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -64,13 +64,22 @@ func TestReportStored(t *testing.T) {
 	if rs, _ := e.st.Reports(context.Background(), 0, time.Time{}); len(rs) != 1 || rs[0].Interrupted {
 		t.Errorf("after repeat: %+v", rs)
 	}
+	// A copy with a later end (written after more of the transcript was flushed) replaces it.
+	later := strings.Replace(with("interrupted", "true"), "13:05:00", "13:06:00", 1)
+	if rec := e.postReport(e.tokens["laptop"], later); !strings.Contains(rec.Body.String(), `"duplicate":false`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rs, _ := e.st.Reports(context.Background(), 0, time.Time{}); len(rs) != 1 || !rs[0].Interrupted || rs[0].Body != later {
+		t.Errorf("after a later copy: %+v", rs)
+	}
 	// Tokens are optional.
 	rec = e.postReport(e.tokens["laptop"], strings.Replace(with("tokens", ""), `"p-1"`, `"p-2"`, 1))
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if rs, _ := e.st.Reports(context.Background(), 0, time.Time{}); len(rs) != 2 || rs[1].Tokens != nil {
-		t.Errorf("without tokens: %+v", rs[1])
+	rs, _ = e.st.Reports(context.Background(), 0, time.Time{})
+	if len(rs) != 2 || rs[0].Turn != "p-2" || rs[0].Tokens != nil {
+		t.Errorf("without tokens: %+v", rs)
 	}
 }
 

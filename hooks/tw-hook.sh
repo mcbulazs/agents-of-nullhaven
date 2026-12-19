@@ -181,7 +181,9 @@ command -v curl >/dev/null || exit 0
 
 # Build and send in the background so Claude Code never waits; the token goes in a header
 # read from a file descriptor, so it never shows in `ps`.
+# Claude Code writes the transcript a little after the hook fires: give it a moment.
 (
+	sleep 2
 	reports "$file" "$session" "" | while IFS= read -r report; do
 		curl -s -o /dev/null --max-time 2 -X POST \
 			-H @<(printf 'Authorization: Bearer %s\n' "$TW_TOKEN") \

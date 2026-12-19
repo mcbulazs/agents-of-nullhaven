@@ -11,8 +11,9 @@ Claude Code runs the hook, silently and in the background, at three moments:
 
 - **Stop** (the agent finished a turn): the report for that turn.
 - **UserPromptSubmit** and **SessionEnd**: the report for the last finished turn again, so a
-  turn the user interrupted (no Stop) still counts. The server keeps the first copy of each
-  turn and ignores repeats.
+  turn the user interrupted (no Stop) still counts. Claude Code writes its transcript a little
+  late, so the hook waits a moment before reading it, and of several copies of a turn the
+  server keeps the one with the latest end.
 
 The hook builds the report from the session's transcript, the file Claude Code itself keeps on
 your disk (`~/.claude/projects/…/<session>.jsonl`). It reads only the records of that one turn

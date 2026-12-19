@@ -39,9 +39,10 @@ type Report struct {
 	ReceivedAt  time.Time
 }
 
-// RecordReport stores a report unless the machine already sent this turn (hooks send a turn
-// again at the next prompt, in case it was interrupted): then it keeps the first copy and
-// returns duplicate = true.
+// RecordReport stores a report. Hooks send a turn again at the next prompt (in case it was
+// interrupted), and Claude Code writes its transcript a little late, so an early copy can
+// miss the turn's last records: of several copies of a turn the one with the latest end
+// stays. A copy that changes nothing returns duplicate = true.
 func (s *Store) RecordReport(ctx context.Context, r Report) (duplicate bool, err error) {
 	err = s.tx(ctx, func(tx *sql.Tx) error {
 		var tin, tout, tth any
@@ -53,7 +54,15 @@ func (s *Store) RecordReport(ctx context.Context, r Report) (duplicate bool, err
 				c_read, c_search, c_web, c_edit, c_shell_look, c_shell_do, c_agent, c_other, failed, subagents,
 				tokens_in, tokens_out, tokens_thinking, interrupted, body, received_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (machine_id, session, turn) DO NOTHING`,
+			ON CONFLICT (machine_id, session, turn) DO UPDATE SET
+				start_at = excluded.start_at, end_at = excluded.end_at, c_read = excluded.c_read,
+				c_search = excluded.c_search, c_web = excluded.c_web, c_edit = excluded.c_edit,
+				c_shell_look = excluded.c_shell_look, c_shell_do = excluded.c_shell_do, c_agent = excluded.c_agent,
+				c_other = excluded.c_other, failed = excluded.failed, subagents = excluded.subagents,
+				tokens_in = excluded.tokens_in, tokens_out = excluded.tokens_out,
+				tokens_thinking = excluded.tokens_thinking, interrupted = excluded.interrupted,
+				body = excluded.body, received_at = excluded.received_at
+			WHERE excluded.end_at > reports.end_at`,
 			r.MachineID, r.Session, r.Turn, r.V, r.Agent, r.Start.UnixMilli(), r.End.UnixMilli(),
 			c.Read, c.Search, c.Web, c.Edit, c.ShellLook, c.ShellDo, c.Agent, c.Other, r.Failed, r.Subagents,
 			tin, tout, tth, r.Interrupted, r.Body, r.ReceivedAt.UnixMilli())
