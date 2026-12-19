@@ -412,7 +412,8 @@ Every feature, before it's built, answers these with "no":
 
 Keeps: hooks (silent, async), ingest with machine tokens, event log, Go server, SQLite store,
 WebSocket hub, React client shell, Docker setup, deploy plan, screenshot harness.
-Shelved: the factory sim (`internal/sim`), the floor/palette/inspector UI, `tools/day`.
+Shelved: the factory sim (`internal/sim`), the floor/palette/inspector UI, `tools/day`, and the
+Penpot pages (renamed "[SHELVED] …" with a banner on 2026-12-19).
 
 ## 10 · Next steps (small, each ends with something to look at)
 
