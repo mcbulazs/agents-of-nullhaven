@@ -36,10 +36,23 @@ function Read-Lines($path, [int]$from = 0) {
 
 # Known gap: ConvertFrom-Json rejects a record whose keys differ only by case (jq takes it), so
 # such a record (rare: tool input with both "id" and "ID") is skipped here.
+# Only user and assistant records matter, and parsing JSON is slow in Windows PowerShell 5.1:
+# other lines are skipped unread, and in a very long line (a big tool output) long strings
+# are blanked before parsing. Only the start of short texts is ever read (the interrupt
+# marker), and an assistant record (its shell commands count) is always parsed whole.
+$reLong = New-Object Text.RegularExpressions.Regex '"(?:[^"\\]|\\.){1000,}"'
 function ConvertFrom-Lines($lines, [int]$from = 0) {
     $out = New-Object Collections.Generic.List[object]
     for ($i = $from; $i -lt $lines.Count; $i++) {
-        try { $o = $lines[$i] | ConvertFrom-Json } catch { continue }
+        $l = $lines[$i]
+        if (-not ($l.Contains('"type":"user"') -or $l.Contains('"type":"assistant"') -or
+                $l.Contains('"type": "user"') -or $l.Contains('"type": "assistant"'))) { continue }
+        $o = $null
+        if ($l.Length -gt 20000) {
+            try { $o = $reLong.Replace($l, '""') | ConvertFrom-Json } catch { $o = $null }
+            if ($null -ne $o -and $o.type -ceq 'assistant') { $o = $null }
+        }
+        if ($null -eq $o) { try { $o = $l | ConvertFrom-Json } catch { continue } }
         if ($o -is [Management.Automation.PSCustomObject]) { $out.Add($o) }
     }
     return , $out
