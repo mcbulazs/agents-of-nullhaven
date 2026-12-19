@@ -5,6 +5,8 @@ import type { Counts, FeedEntry, Piece, ServerMsg, Session } from "./proto";
 export const TileLen = 1000;
 export const BeltSpeed = 125; // progress per tick
 export const TicksPerSecond = 10;
+export const BeltSpacing = 250; // minimum gap between belt items
+export const MaxLeadTicks = 2.5; // never draw further ahead of the last diff than this
 export const FeedKeep = 50;
 
 export interface DoneSignal {
@@ -113,17 +115,34 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
       return { ...s, feed: mergeFeed(s.feed, msg.entries) };
     case "done":
       return { ...s, done: { session: msg.session, machine: msg.machine, project: msg.project, at: now } };
-    case "ack":
-      return s;
+    default:
+      return s; // acks, and message types this client doesn't know
   }
 }
 
-/** Belt item progress to draw, `ticksSince` ticks (may be fractional) after the diff it came in. */
+/** Belt item progress to draw, `ticksSince` ticks (may be fractional) after the diff it came in. Ignores items ahead; see beltItemPositions. */
 export function beltItemPos(pos: number, ticksSince: number): number {
   return Math.min(pos + BeltSpeed * Math.max(0, ticksSince), TileLen);
 }
 
-/** Ticks elapsed since the last diff at wall time `now` (ms), for interpolation. */
+/**
+ * Positions to draw for a belt's items (front-most first), `ticksSince` after the diff.
+ * Each item moves at BeltSpeed but stops BeltSpacing behind the one ahead, as in sim's
+ * updateBelt, so a stalled belt stays put instead of sliding together and snapping back.
+ */
+export function beltItemPositions(items: readonly { pos: number }[], ticksSince: number): number[] {
+  const out: number[] = [];
+  let limit = TileLen;
+  for (const it of items) {
+    const p = Math.max(it.pos, Math.min(beltItemPos(it.pos, ticksSince), limit));
+    out.push(p);
+    limit = p - BeltSpacing;
+  }
+  return out;
+}
+
+/** Ticks elapsed since the last diff at wall time `now` (ms), for interpolation: none while paused or disconnected, at most MaxLeadTicks. */
 export function ticksSince(s: FactoryState, now: number): number {
-  return s.running ? ((now - s.receivedAt) * TicksPerSecond) / 1000 : 0;
+  if (!s.running || !s.connected) return 0;
+  return Math.min(Math.max(0, ((now - s.receivedAt) * TicksPerSecond) / 1000), MaxLeadTicks);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Diff, FeedEntry, Hello, Piece } from "./proto";
-import { apply, beltItemPos, initialState, ticksSince, TileLen } from "./state";
+import { apply, beltItemPos, beltItemPositions, initialState, ticksSince, TileLen } from "./state";
 
 const belt = (id: number, x: number, y: number, pos = 0): Piece => ({
   id, kind: "conveyor", x, y, dir: "E", items: [{ item: "iron_ore", pos }],
@@ -73,7 +73,27 @@ describe("interpolation", () => {
   });
   it("counts ticks since the diff, none while paused", () => {
     const s = apply(initialState, hello(), 1000);
-    expect(ticksSince(s, 1500)).toBe(5);
-    expect(ticksSince({ ...s, running: false }, 1500)).toBe(0);
+    expect(ticksSince(s, 1200)).toBe(2);
+    expect(ticksSince({ ...s, running: false }, 1200)).toBe(0);
+  });
+  it("caps the lead after a late diff and freezes while disconnected", () => {
+    const s = apply(initialState, hello(), 1000);
+    expect(ticksSince(s, 5000)).toBe(2.5);
+    expect(ticksSince(apply(s, { type: "connection", connected: false }, 1100), 1200)).toBe(0);
+    expect(ticksSince(s, 900)).toBe(0);
+  });
+  it("keeps belt items BeltSpacing apart and still on a stalled belt", () => {
+    // blocked: front at the end, followers bunched at spacing
+    const stalled = [{ pos: 1000 }, { pos: 750 }, { pos: 500 }];
+    expect(beltItemPositions(stalled, 2.5)).toEqual([1000, 750, 500]);
+    // free-running belt: everyone moves
+    expect(beltItemPositions([{ pos: 600 }, { pos: 100 }], 2)).toEqual([850, 350]);
+    // front stops at the tile end, follower stops one spacing behind it
+    expect(beltItemPositions([{ pos: 900 }, { pos: 650 }], 2)).toEqual([1000, 750]);
+    expect(beltItemPositions([], 1)).toEqual([]);
+  });
+  it("ignores unknown message types", () => {
+    const s = apply(initialState, hello(), 0);
+    expect(apply(s, { type: "error" } as never, 1)).toBe(s);
   });
 });

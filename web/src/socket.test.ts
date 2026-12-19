@@ -117,6 +117,21 @@ describe("FactorySocket", () => {
     expect(FakeWS.all).toHaveLength(n + 1);
   });
 
+  it("survives non-object json and restarts with a fresh backoff", () => {
+    const { sock, msgs, ws } = make();
+    ws().onmessage?.({ data: "null" });
+    ws().onmessage?.({ data: "7" });
+    expect(msgs).toEqual([]);
+    ws().drop();
+    vi.advanceTimersByTime(500);
+    ws().drop(); // backoff now 1000
+    sock.stop();
+    sock.start();
+    ws().drop();
+    vi.advanceTimersByTime(500);
+    expect(FakeWS.all).toHaveLength(4);
+  });
+
   it("stop closes, fails pending and does not reconnect", async () => {
     const { sock, ws } = make();
     const w = ws();

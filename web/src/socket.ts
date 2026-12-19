@@ -52,6 +52,7 @@ export class FactorySocket {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    this.backoff = this.o.minBackoffMs;
     this.connect();
   }
 
@@ -98,6 +99,7 @@ export class FactorySocket {
       let msg: ServerMsg;
       try {
         msg = JSON.parse(ev.data) as ServerMsg;
+        if (msg === null || typeof msg !== "object") return;
       } catch {
         return;
       }
