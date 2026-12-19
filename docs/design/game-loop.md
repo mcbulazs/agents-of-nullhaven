@@ -194,6 +194,31 @@ passive: a small card fight (turn-based, gear = deck).
 - **Currencies (first guess):** XP, gold (loot sales, encounter rewards), materials (base
   upgrades). Nothing bought with real money.
 
+### 5.1 Loot (first draft, 2026-12-19; may change)
+
+- **What drops never depends on the encounter kind** (that would reward working differently):
+  slot, rarity and item level come from the region and luck only.
+- **Drops always fit the hero that won them** (no trading between heroes, 3.2); weapons are
+  locked to the class, the rest suits anyone.
+- **Winning shows 3 items, the player keeps 1,** plus gold.
+- **5 slots:** weapon, armour, helmet, boots, trinket.
+- **Stats:** Power (damage), Guard (damage taken), Speed (who strikes first, how often), Focus
+  (ability charge, crits). HP from level and Guard.
+- **Rarity:**
+  - common and rare: stats only (the everyday upgrades, judged in seconds);
+  - epic: stats + one property, either a **fight effect** (Thorns, Opener: double first hit,
+    Second wind: one heal at low HP, Chain: area attack hits twice) or a **behaviour trait**
+    that changes how the personality acts (Steady hand: a reckless hero backs off below 30% HP;
+    Patience: a cautious hero fires its ability sooner);
+  - legendary: a unique, named effect builds are planned around (The Hourglass: every third
+    turn the hero acts twice; Mirror of Rage: the lower its HP, the harder it hits).
+  Traits can cover the personality's weak side or lean into it; both are valid builds.
+- **Item level:** every item has an item level from the region it dropped in, and the same
+  named item (same effect) can drop again at a higher item level, scaled up. That's how a
+  favourite effect stays useful as the hero grows, instead of upgrading the old copy.
+- **Upgrading** with gold: undecided. If it comes, it has a low fixed maximum (e.g. +5), so it
+  never replaces finding the item at a higher level.
+
 ---
 
 ## 6 · Side modes, in order
