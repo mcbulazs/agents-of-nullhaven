@@ -246,6 +246,17 @@ harness for checking by eye.
    the ₵). Shots side by side with Penpot.
 10. **Balance pass.** Targets for `tools/day` (seed 1, 12 turns) set before tuning; change only
     `tuning.go`; record before/after tables here.
+    Targets (seed 1, 12 turns, the fixed work-day layout and its simple player): ₵ earned
+    over the day ≈ ₵1,000–1,500 (10–15 machines at the new costs, so a day fills the 16×12
+    floor about once), orders ≥ about half of it, about 5–7 RP per paid order so a player who
+    chases orders (6–8 paid) buys 4–5 nodes.
+    Result: starting ₵300 → 400; machines about ×2 (smelter 80, assembler 120, dock 150,
+    recycler 100, boiler 80, storage 60); shipping pays ore/coal ₵0, crystal 2, plate and wire 1,
+    gear 5, circuit 25, lens 80; orders pay 400% of their goods' price, RP 4 + 1 per ₵25 of goods.
+    Day before: ₵300 → 2,866, 3 orders paid, 5 RP (sorter filters only), orders ~10% of income.
+    After: ₵400 → 1,840 (earned ~1,440: shipping ~710, orders ~730), 3 orders paid for 18 RP
+    (sorter filters, circuits). The simple player never chases orders, so a real day should
+    see more of them paid.
 11. **Done check: a real work day.** Fresh dev factory (or the live one, the user's call) on
     :8088; the user plays a day of real work; fix what isn't fun (small, one commit each);
     README, memory, push.

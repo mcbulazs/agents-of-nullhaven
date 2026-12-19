@@ -81,15 +81,15 @@ func assemblerRecipe(name string) (Recipe, bool) {
 }
 
 // StartCredits is what a new factory (or one saved before credits existed) starts with.
-const StartCredits = 300
+const StartCredits = 400
 
 // Costs is what placing a piece costs; removing it refunds the same. Belts, splitters
 // and mergers are free. Intakes are the game's.
-var Costs = [numKinds]int{Smelter: 40, Assembler: 60, Dock: 80, Recycler: 50, Boiler: 50, Storage: 30}
+var Costs = [numKinds]int{Smelter: 80, Assembler: 120, Dock: 150, Recycler: 100, Boiler: 80, Storage: 60}
 
 // Prices is what one shipped item pays.
-var Prices = counts(IronOre, 1, CopperOre, 1, Coal, 1, Crystal, 10,
-	IronPlate, 3, CopperWire, 3, Gear, 20, Circuit, 90, Lens, 250)
+var Prices = counts(IronOre, 0, CopperOre, 0, Coal, 0, Crystal, 2,
+	IronPlate, 1, CopperWire, 1, Gear, 5, Circuit, 25, Lens, 80)
 
 const (
 	// BoilerCoalMax is how much coal a boiler holds.
@@ -148,10 +148,10 @@ const (
 	OrderMinTurns, OrderMaxTurns = 3, 6
 	// OrderBonusPct: a ship order pays this share of its goods' price on top of
 	// the shipping pay itself.
-	OrderBonusPct = 50
+	OrderBonusPct = 400
 	// OrderMinRP plus one RP per OrderValuePerRP ₵ of goods.
-	OrderMinRP      = 2
-	OrderValuePerRP = 100
+	OrderMinRP      = 4
+	OrderValuePerRP = 25
 	// Recycle orders pay OrderSlagCredits ₵ per slag and one RP per OrderSlagPerRP.
 	OrderSlagCredits = 3
 	OrderSlagPerRP   = 20
