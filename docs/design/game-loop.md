@@ -607,3 +607,66 @@ Open: hooks.json has no per-OS switch (only a per-hook `shell`: bash, or PowerSh
 without Git Bash), so Windows needs a try. The history question (default no) still needs a
 small installer step, since the plugin can't ask yes/no on install. Decided at A4.1.
 
+
+### Step 2 · Encounter generator, text only (2026-12-19)
+
+**Built:** `internal/encounter` (pure: turn → four signal shares → compared with the hero's
+own last 14 days → kind, blend twist, helpers, one-line reason; personality on the two axes),
+`internal/turns` (reports, `--dump` files, and turns rebuilt from the old event log) and
+`tokenworks cards -db COPY -reports DUMP… -since DAY` (every card with its reason, kinds per
+week with the 15–35% check, personality chart with the daily trail). The db is opened
+read-only; `cards` has no default db and must never run on a server with players (it lists
+every connection's turns: rule check 7).
+
+**How a card is picked** (tuned once on the laptop week, 2026-12-19):
+- looking, doing and failing (×3) are shares of the turn's calls; thinking is output tokens
+  per call against 600 (the week's median), or calls a minute against 7.5 without tokens; a
+  turn with no tools is all thinking.
+- A small turn's shares are pulled toward the hero's own usual (as if it had 3 more usual
+  calls), so a 1-call turn rarely decides anything and "more than usual" is always true of
+  the raw counts.
+- The normal (mean and spread over 14 days, a new hero starting from Claude Code's usual)
+  comes from turns that used tools; no-tool turns are Boss by definition.
+- The kind is the signal furthest above normal, among those the turn shows (no Swarm without
+  a failure, no Explore without a look). Thinking counts ×0.4 for tool turns: a quarter of all
+  turns use no tools and are Boss already.
+- Second signal ≥ 1 spread above normal: a twist room. Subagents: up to 3 helpers.
+- **Ordinary turns** (nothing ≥ 0.5 spread above normal, about a quarter) go to the kind the
+  hero met least in the window, and say so. This is what lifts Swarm into the band.
+- Variety floor (a kind under 10% of the window's cards takes a turn half the time) never
+  fired on the real week: the ordinary-turn rule already keeps the mix.
+
+**The week** (laptop, Dec 12–19: dump plus the db's later reports; 324 cards; PC 4 cards):
+
+| | cards | Explore | Waves | Swarm | Boss | twist |
+|---|---|---|---|---|---|---|
+| Dec 12–13 | 37 | 24% | 27% | 27% | 22% | 3% |
+| Dec 14–19 | 287 | 22% | 24% | 20% | 34% | 3% |
+
+Every kind lands within 15–35%. Boss is at the top edge (83 no-tool turns + 15 long-thinking
+tool turns); of 70 Swarm cards, 41 come from failures and the rest from ordinary turns.
+Reading the db alone (`-since 2026-12-18`, event log, no tokens) gives 134 cards, also within
+the band (22/27/18/33%).
+
+**Personality:** the laptop hero is a **Brawler** (x +0.56 direct, y −0.53 deliberate):
+"tends to attack at once, save its ability for the right moment, drink potions late"; over the
+week it "grew more deliberate". The deliberate lean comes mostly from no-tool turns (each
+counts as fully deliberate). Calibration is from one user, so the centre of the chart is a
+guess until colleagues' data comes in.
+
+**Learned:**
+- The old event log needs care: background subagents keep calling tools after Stop, prompts
+  arrive in bursts, and a long tool call looks like silence. Rebuilt turns absorb all three,
+  and where a session has reports, the reports cover it whole. Shell calls in the log are
+  split by the reports' measured 38% look (reasons then say "shell calls guessed").
+- One report spans 50.8 h (a session resumed two days later: the turn's start is its first
+  record). Harmless for cards with tokens; the server already rejects turns over 24 h.
+- Dumps and the server must use the same machine name, or Merge counts turns twice.
+- The `manual-test` session from step 1 testing still makes one card on Dec 18.
+
+**Final review** (Opus 5.5; Fable needed usage credits): fixed what it found (extra event-log
+cards from background subagents and prompt bursts, the half/half shell split leaning Explore
+and saying untrue counts, an inflated thinking normal, small turns pulled toward the default
+instead of the hero's own usual, the weekly drift line, `cards` reading the live db by default).
+
+**User's verdict on a day of cards (Dec 18):** _pending_.
