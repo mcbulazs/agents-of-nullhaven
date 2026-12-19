@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 
 	"github.com/mcbulazs/tokenworks/internal/factory"
 	"github.com/mcbulazs/tokenworks/internal/sim"
@@ -24,6 +25,8 @@ const (
 	diffEvery   = 200 * time.Millisecond // at most this often while running, commands excepted
 	sendBuf     = 256                    // queued messages per client before it is dropped (a drag of placements is an ack and a diff each)
 	readLimit   = 4096
+	cmdRate     = 30 // commands per second per client, sustained (Hub.cmdRate)
+	cmdBurst    = 60 // a dragged belt run (at most 15) and its undo fit easily
 	writeWithin = 10 * time.Second
 	pingEvery   = 30 * time.Second
 	helloFeed   = 20 // feed entries in hello
@@ -58,6 +61,7 @@ type Hub struct {
 	kick    chan struct{} // a command succeeded: send its diff now
 	stopped chan struct{} // closed when Run returns
 	nclient atomic.Int64
+	cmdRate rate.Limit // per client; tests raise it
 
 	// Below: the hub goroutine only.
 	clients  map[*client]struct{}
@@ -80,7 +84,7 @@ type sessInfo struct {
 func New(r Runner, st Sessions) *Hub {
 	return &Hub{r: r, st: st, join: make(chan joinReq), leave: make(chan *client), kick: make(chan struct{}, 1),
 		stopped: make(chan struct{}), clients: map[*client]struct{}{}, sent: map[int][]byte{},
-		info: map[string]sessInfo{}}
+		info: map[string]sessInfo{}, cmdRate: cmdRate}
 }
 
 // Clients is the number of connected clients.

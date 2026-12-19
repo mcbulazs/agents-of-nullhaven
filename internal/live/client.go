@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 
 	"github.com/mcbulazs/tokenworks/internal/sim"
 )
@@ -79,11 +80,17 @@ func (c *client) write() {
 	}
 }
 
-// read handles the client's commands until the connection ends.
+// read handles the client's commands until the connection ends. Each command (a paused
+// factory saves after every one) is throttled per client: past the burst the reader
+// waits, so a flooding client slows down instead of keeping the runner and disk busy.
 func (h *Hub) read(c *client) {
+	lim := rate.NewLimiter(h.cmdRate, cmdBurst)
 	for {
 		typ, data, err := c.conn.Read(context.Background())
 		if err != nil {
+			return
+		}
+		if err := lim.Wait(context.Background()); err != nil {
 			return
 		}
 		var ack ackMsg

@@ -125,6 +125,7 @@ await mouse.click(...at(10, 2)); // the assembler
 await mouse.move(...at(1, 11));
 await sleep(500);
 await shot("07-inspector");
+await page.keyboard.press("Escape"); // the popover covers the smelter: a click there would land on it
 await mouse.click(...at(6, 2)); // the smelter
 await mouse.move(...at(1, 11));
 await sleep(500);

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 
 	"github.com/mcbulazs/tokenworks/internal/factory"
 	"github.com/mcbulazs/tokenworks/internal/sim"
@@ -337,6 +338,7 @@ func TestFeedAndDone(t *testing.T) {
 
 func TestSlowClientIsDroppedOthersKeepGoing(t *testing.T) {
 	f := newFixture(t, 0)
+	f.hub.cmdRate = rate.Inf // 260 commands; the limiter has its own test
 	f.run()
 	slow := newClient(nil) // nobody writes its queue
 	j := joinReq{slow, make(chan struct{})}
@@ -476,4 +478,34 @@ func waitFor(t *testing.T, ok func() bool) {
 		}
 	}
 	t.Fatal("timed out")
+}
+
+// A client that floods commands is slowed to cmdRate after cmdBurst; it still gets
+// every ack.
+func TestCommandFloodIsThrottled(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	n := cmdBurst + cmdRate // about one second past the burst
+	start := time.Now()
+	for i := 0; i < n; i++ {
+		c.send(m{"type": "nope", "req": i + 1})
+	}
+	for i := 0; i < n; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, b, err := c.c.Read(ctx)
+		cancel()
+		if err != nil {
+			t.Fatalf("ack %d: %v", i, err)
+		}
+		var a m
+		json.Unmarshal(b, &a)
+		if a["type"] != "ack" || a["ok"] != false {
+			t.Fatalf("got %s", b)
+		}
+	}
+	if d := time.Since(start); d < 700*time.Millisecond {
+		t.Fatalf("%d commands answered in %v: not throttled", n, d)
+	}
 }

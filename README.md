@@ -36,7 +36,7 @@ Web UI (no Node on the host; `node_modules` is created in `web/` by the containe
 ```sh
 docker compose --profile web up -d web   # Vite dev server on :5173, proxies /ws /api /debug to app
 docker compose run --rm webtest          # tsc --noEmit + vitest
-docker compose run --rm webbuild         # build into internal/web/dist/app; rebuild app to embed it
+docker compose run --rm webbuild         # build into internal/web/dist/app (a local `go build` embeds it; the image builds its own)
 tools/shot/run.sh byhand                 # done check: builds the 02 factory with real keys and mouse only, checks the world, ships gears (exit 1 on failure)
 tools/shot/run.sh                        # screenshots of the UI with the 02 factory built: .cache/shots/*.png
                                          # (own throwaway server `preview` + headless Chromium; the dev app is untouched)
