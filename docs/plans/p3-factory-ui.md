@@ -15,10 +15,12 @@ Edits go through the runner's goroutine.
 ## The 02 Screens factory (what the done check builds)
 
 16×12 floor. Ports at (0,2) and (0,7) come from two sessions. Top line: belts (1,3) (2,3) →
-splitter (3,3) E; left output up (3,2) (3,1) N, then (4..9,1) E, (10,1) S into the assembler;
+splitter (3,3) E; left output up (3,2) N, (3,1) E (a belt facing N there would point off the floor), (4..9,1) E, (10,1) S into the assembler;
 front output (4,3) (5,3) → smelter (6,2) → (8,3) (9,3) → assembler (10,2) → (12,3) → dock
 (13,2); right output down (3,4) (3,5) S → boiler (3,6). Bottom line: (1..5,8) E → recycler
-(6,7) → (8,8) (9,8) → storage (10,7) → (12,8).
+(6,7) → (8,8) (9,8) → storage (10,7) → (12,8). The game places intake ports itself at the
+first free 2-row slots of column 0 (rows 0–1 and 2–3 for the first two sessions), so the
+check accepts ports where they land rather than at Penpot's rows 2 and 7.
 
 ## Decisions (made while planning, change freely)
 

@@ -218,8 +218,9 @@ function drawIntakeLabel(ctx: CanvasRenderingContext2D, p: Piece, s: FactoryStat
 
 function drawPiece(ctx: CanvasRenderingContext2D, p: Piece, s: FactoryState, now: number) {
   const [w, h] = size(p.kind, p.dir);
-  // intakes are drawn upright whatever their dir; everything else is drawn facing N and rotated
-  const upright = p.kind === "intake";
+  // Big pieces are drawn upright whatever their dir, as in Penpot (only the front notch
+  // shows where the output goes); splitters and mergers are drawn facing N and rotated.
+  const upright = p.kind !== "splitter" && p.kind !== "merger";
   const [bw, bh] = upright ? [w, h] : size(p.kind, "N");
   const angle = upright ? 0 : dirAngle(p.dir);
   const lw = bw * CELL - INSET * 2;
@@ -319,16 +320,18 @@ function drawPiece(ctx: CanvasRenderingContext2D, p: Piece, s: FactoryState, now
   }
   ctx.restore();
 
-  // front notch, drawn unclipped on the front edge of the big pieces
-  if (bw * bh > 1 && !upright) {
+  // front notch, drawn unclipped on the output edge of the machines (docks and intakes
+  // have no output to show)
+  if (bw * bh > 1 && p.kind !== "dock" && p.kind !== "intake") {
+    const half = ((p.dir === "N" || p.dir === "S" ? h : w) * CELL) / 2; // centre to front edge
     ctx.save();
     ctx.translate((p.x + w / 2) * CELL, (p.y + h / 2) * CELL);
     ctx.rotate(dirAngle(p.dir));
-    ctx.fillStyle = p.kind === "dock" ? ui.done : ui.dim;
+    ctx.fillStyle = ui.dim;
     ctx.beginPath();
-    ctx.moveTo(-6, -lh / 2 - INSET + 1);
-    ctx.lineTo(6, -lh / 2 - INSET + 1);
-    ctx.lineTo(0, -lh / 2 - INSET - 4);
+    ctx.moveTo(-6, -half + 1);
+    ctx.lineTo(6, -half + 1);
+    ctx.lineTo(0, -half - 4);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
