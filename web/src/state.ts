@@ -1,0 +1,129 @@
+import { cells } from "./geometry";
+import type { Counts, FeedEntry, Piece, ServerMsg, Session } from "./proto";
+
+// Copied from internal/sim/tuning.go.
+export const TileLen = 1000;
+export const BeltSpeed = 125; // progress per tick
+export const TicksPerSecond = 10;
+export const FeedKeep = 50;
+
+export interface DoneSignal {
+  session: string;
+  machine: string;
+  project: string;
+  at: number; // ms, client clock
+}
+
+export interface FactoryState {
+  connected: boolean;
+  loaded: boolean; // a hello has arrived
+  w: number;
+  h: number;
+  pieces: ReadonlyMap<number, Piece>;
+  cellIndex: ReadonlyMap<number, number>; // y*w+x -> piece id
+  sessions: Session[];
+  counts: Counts;
+  credits: number;
+  rp: number;
+  running: boolean;
+  tick: number;
+  receivedAt: number; // ms, client clock, when `tick` arrived
+  feed: FeedEntry[];
+  done: DoneSignal | null;
+}
+
+export type Action = ServerMsg | { type: "connection"; connected: boolean };
+
+export const initialState: FactoryState = {
+  connected: false,
+  loaded: false,
+  w: 16,
+  h: 12,
+  pieces: new Map(),
+  cellIndex: new Map(),
+  sessions: [],
+  counts: {},
+  credits: 0,
+  rp: 0,
+  running: false,
+  tick: 0,
+  receivedAt: 0,
+  feed: [],
+  done: null,
+};
+
+function indexCells(pieces: ReadonlyMap<number, Piece>, w: number): Map<number, number> {
+  const idx = new Map<number, number>();
+  for (const p of pieces.values()) for (const [x, y] of cells(p)) idx.set(y * w + x, p.id);
+  return idx;
+}
+
+function mergeFeed(old: FeedEntry[], add: FeedEntry[]): FeedEntry[] {
+  const seen = new Set(old.map((e) => e.id));
+  const out = old.slice();
+  for (const e of add) {
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
+    out.push(e);
+  }
+  return out.length > FeedKeep ? out.slice(out.length - FeedKeep) : out;
+}
+
+/** Pure reducer; `now` (ms) stamps tick arrival for belt interpolation. Acks are handled by the socket. */
+export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
+  switch (msg.type) {
+    case "connection":
+      return s.connected === msg.connected ? s : { ...s, connected: msg.connected };
+    case "hello": {
+      const pieces = new Map(msg.pieces.map((p) => [p.id, p]));
+      return {
+        ...s,
+        connected: true,
+        loaded: true,
+        w: msg.w,
+        h: msg.h,
+        pieces,
+        cellIndex: indexCells(pieces, msg.w),
+        sessions: msg.sessions,
+        counts: msg.counts,
+        credits: msg.credits,
+        rp: msg.rp,
+        running: msg.running,
+        tick: msg.tick,
+        receivedAt: now,
+        feed: mergeFeed([], msg.feed),
+      };
+    }
+    case "diff": {
+      const pieces = new Map(s.pieces);
+      for (const id of msg.removed) pieces.delete(id);
+      for (const p of msg.pieces) pieces.set(p.id, p);
+      return {
+        ...s,
+        pieces,
+        cellIndex: indexCells(pieces, s.w),
+        sessions: msg.sessions,
+        counts: msg.counts,
+        running: msg.running,
+        tick: msg.tick,
+        receivedAt: now,
+      };
+    }
+    case "feed":
+      return { ...s, feed: mergeFeed(s.feed, msg.entries) };
+    case "done":
+      return { ...s, done: { session: msg.session, machine: msg.machine, project: msg.project, at: now } };
+    case "ack":
+      return s;
+  }
+}
+
+/** Belt item progress to draw, `ticksSince` ticks (may be fractional) after the diff it came in. */
+export function beltItemPos(pos: number, ticksSince: number): number {
+  return Math.min(pos + BeltSpeed * Math.max(0, ticksSince), TileLen);
+}
+
+/** Ticks elapsed since the last diff at wall time `now` (ms), for interpolation. */
+export function ticksSince(s: FactoryState, now: number): number {
+  return s.running ? ((now - s.receivedAt) * TicksPerSecond) / 1000 : 0;
+}
