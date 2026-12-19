@@ -1,9 +1,9 @@
 import { cells } from "./geometry";
-import type { Counts, FeedEntry, Piece, ServerMsg, Session } from "./proto";
+import type { Catalog, Counts, FeedEntry, Game, Order, Piece, Report, ServerMsg, Session } from "./proto";
 
 // Copied from internal/sim/tuning.go.
 export const TileLen = 1000;
-export const BeltSpeed = 125; // progress per tick
+export const BeltSpeed = 125; // progress per tick without research; the server sends the live one
 export const TicksPerSecond = 10;
 export const BeltSpacing = 250; // minimum gap between belt items
 export const MaxLeadTicks = 2.5; // never draw further ahead of the last diff than this
@@ -13,6 +13,7 @@ export interface DoneSignal {
   session: string;
   machine: string;
   project: string;
+  report: Report | null;
   at: number; // ms, client clock
 }
 
@@ -27,6 +28,12 @@ export interface FactoryState {
   counts: Counts;
   credits: number;
   rp: number;
+  orders: Order[];
+  research: string[]; // unlocked node ids
+  beltSpeed: number;
+  power: { powered: number; total: number };
+  throughput: number;
+  catalog: Catalog;
   running: boolean;
   tick: number;
   receivedAt: number; // ms, client clock, when `tick` arrived
@@ -48,6 +55,12 @@ export const initialState: FactoryState = {
   counts: {},
   credits: 0,
   rp: 0,
+  orders: [],
+  research: [],
+  beltSpeed: BeltSpeed,
+  power: { powered: 0, total: 0 },
+  throughput: 0,
+  catalog: { costs: {}, prices: {}, tree: [], recipes: [] },
   running: false,
   tick: 0,
   receivedAt: 0,
@@ -79,6 +92,21 @@ function pruneDone(doneAt: ReadonlyMap<string, number>, prev: readonly Session[]
   return out ?? doneAt;
 }
 
+/** The game fields hello and diff share, as state. */
+function game(g: Game) {
+  return {
+    w: g.w,
+    h: g.h,
+    credits: g.credits,
+    rp: g.rp,
+    orders: g.orders ?? [],
+    research: g.research ?? [],
+    beltSpeed: g.belt_speed || BeltSpeed,
+    power: g.power ?? { powered: 0, total: 0 },
+    throughput: g.throughput ?? 0,
+  };
+}
+
 function mergeFeed(old: FeedEntry[], add: FeedEntry[]): FeedEntry[] {
   const seen = new Set(old.map((e) => e.id));
   const out = old.slice();
@@ -101,14 +129,12 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
         ...s,
         connected: true,
         loaded: true,
-        w: msg.w,
-        h: msg.h,
+        ...game(msg),
+        catalog: msg.catalog,
         pieces,
         cellIndex: indexCells(pieces, msg.w),
         sessions: msg.sessions,
         counts: msg.counts,
-        credits: msg.credits,
-        rp: msg.rp,
         running: msg.running,
         tick: msg.tick,
         receivedAt: now,
@@ -120,10 +146,12 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
       const pieces = new Map(s.pieces);
       for (const id of msg.removed) pieces.delete(id);
       for (const p of msg.pieces) pieces.set(p.id, p);
+      const g = game(msg);
       return {
         ...s,
+        ...g,
         pieces,
-        cellIndex: indexCells(pieces, s.w),
+        cellIndex: indexCells(pieces, g.w),
         sessions: msg.sessions,
         counts: msg.counts,
         running: msg.running,
@@ -137,7 +165,7 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
     case "done":
       return {
         ...s,
-        done: { session: msg.session, machine: msg.machine, project: msg.project, at: now },
+        done: { session: msg.session, machine: msg.machine, project: msg.project, report: msg.report ?? null, at: now },
         doneAt: new Map(s.doneAt).set(msg.session, now),
       };
     default:
@@ -146,8 +174,8 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
 }
 
 /** Belt item progress to draw, `ticksSince` ticks (may be fractional) after the diff it came in. Ignores items ahead; see beltItemPositions. */
-export function beltItemPos(pos: number, ticksSince: number): number {
-  return Math.min(pos + BeltSpeed * Math.max(0, ticksSince), TileLen);
+export function beltItemPos(pos: number, ticksSince: number, speed = BeltSpeed): number {
+  return Math.min(pos + speed * Math.max(0, ticksSince), TileLen);
 }
 
 /**
@@ -155,11 +183,11 @@ export function beltItemPos(pos: number, ticksSince: number): number {
  * Each item moves at BeltSpeed but stops BeltSpacing behind the one ahead, as in sim's
  * updateBelt, so a stalled belt stays put instead of sliding together and snapping back.
  */
-export function beltItemPositions(items: readonly { pos: number }[], ticksSince: number): number[] {
+export function beltItemPositions(items: readonly { pos: number }[], ticksSince: number, speed = BeltSpeed): number[] {
   const out: number[] = [];
   let limit = TileLen;
   for (const it of items) {
-    const p = Math.max(it.pos, Math.min(beltItemPos(it.pos, ticksSince), limit));
+    const p = Math.max(it.pos, Math.min(beltItemPos(it.pos, ticksSince, speed), limit));
     out.push(p);
     limit = p - BeltSpacing;
   }

@@ -42,6 +42,9 @@ export function drawItem(ctx: CanvasRenderingContext2D, item: ItemName, cx: numb
     case "circuit":
       ctx.roundRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6, 2);
       break;
+    case "lens":
+      ctx.ellipse(0, 0, r * 0.95, r * 0.6, 0, 0, Math.PI * 2);
+      break;
   }
   ctx.fill();
   ctx.stroke();

@@ -54,6 +54,9 @@ var Tree = []Node{
 // recipeNeeds is the research an assembler recipe needs.
 var recipeNeeds = map[string]string{"circuit": Circuits, "lens": CrystalLens}
 
+// RecipeNeeds is the research node an assembler recipe needs, or "".
+func RecipeNeeds(recipe string) string { return recipeNeeds[recipe] }
+
 func node(id string) (Node, bool) {
 	for _, n := range Tree {
 		if n.ID == id {

@@ -210,8 +210,77 @@ func TestHelloMatchesWorld(t *testing.T) {
 	if n := h["counts"].(map[string]any); len(n) == 0 {
 		t.Fatalf("counts %v: the queued ore should be counted", n)
 	}
-	if h["credits"] != 0.0 || h["rp"] != 0.0 || len(h["feed"].([]any)) != 1 {
+	if h["credits"] != float64(sim.StartCredits) || h["rp"] != 0.0 || len(h["feed"].([]any)) != 1 ||
+		len(h["orders"].([]any)) != 3 || h["belt_speed"] != float64(sim.BeltSpeed) || h["w"] != 16.0 {
 		t.Fatalf("hello %v", h)
+	}
+	cat := h["catalog"].(map[string]any)
+	if cat["costs"].(map[string]any)["smelter"] != float64(sim.Costs[sim.Smelter]) ||
+		len(cat["tree"].([]any)) != len(sim.Tree) || len(cat["recipes"].([]any)) != len(sim.AssemblerRecipes) {
+		t.Fatalf("catalog %v", cat)
+	}
+}
+
+// research and filter commands: errors ack and change nothing, successes show in the diff.
+func TestResearchAndFilterCommands(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	c.cmd(m{"type": "place", "req": 1, "kind": "splitter", "x": 3, "y": 3, "dir": "E"})
+	c.until("diff")
+	if a := c.cmd(m{"type": "filter", "req": 2, "id": 1, "out": 0, "item": "iron_ore"}); a["ok"] != false || a["error"] != sim.ErrLocked.Error() {
+		t.Fatalf("filter before research: %v", a)
+	}
+	if a := c.cmd(m{"type": "research", "req": 3, "node": sim.SorterFilters}); a["ok"] != false || a["error"] != sim.ErrNoRP.Error() {
+		t.Fatalf("research without RP: %v", a)
+	}
+	f.r.Do(f.ctx, func(w *sim.World) error { w.RP = 50; return nil })
+	if a := c.cmd(m{"type": "research", "req": 4, "node": sim.SorterFilters}); a["ok"] != true {
+		t.Fatalf("research: %v", a)
+	}
+	d := c.until("diff")
+	if r := d["research"].([]any); len(r) != 1 || r[0] != sim.SorterFilters || d["rp"] != float64(50-sim.CostSorterFilters) {
+		t.Fatalf("diff after research %v", d)
+	}
+	if a := c.cmd(m{"type": "filter", "req": 5, "id": 1, "out": 2, "item": "copper_ore"}); a["ok"] != true {
+		t.Fatalf("filter: %v", a)
+	}
+	d = c.until("diff")
+	if fl := pieceByID(d, 1)["filter"].([]any); len(fl) != 3 || fl[0] != "" || fl[2] != "copper_ore" {
+		t.Fatalf("filter in diff %v", d)
+	}
+}
+
+func TestPlaceWithoutCreditsAcksError(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	f.r.Do(f.ctx, func(w *sim.World) error { w.Credits = 10; return nil })
+	if a := c.cmd(m{"type": "place", "req": 1, "kind": "dock", "x": 3, "y": 3, "dir": "E"}); a["ok"] != false || a["error"] != "not enough ₵" {
+		t.Fatalf("ack %v", a)
+	}
+	var n int
+	f.r.View(func(w *sim.World, _ bool) { n = len(w.Pieces) })
+	if n != 0 {
+		t.Fatal("failed place changed the world")
+	}
+}
+
+// Machines carry whether they have power.
+func TestMachinesCarryPower(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	c.cmd(m{"type": "place", "req": 1, "kind": "smelter", "x": 3, "y": 3, "dir": "E"})
+	d := c.until("diff")
+	if p := pieceByID(d, 1); p["powered"] != false {
+		t.Fatalf("smelter %v", p)
+	}
+	if pw := d["power"].(map[string]any); pw["powered"] != 0.0 || pw["total"] != 1.0 {
+		t.Fatalf("power %v", pw)
 	}
 }
 
@@ -516,5 +585,21 @@ func TestCommandFloodIsThrottled(t *testing.T) {
 	}
 	if d := time.Since(start); d < 700*time.Millisecond {
 		t.Fatalf("%d commands answered in %v: not throttled", n, d)
+	}
+}
+
+func TestThroughputWindow(t *testing.T) {
+	h := New(nil, nil)
+	const min = 60 * sim.TicksPerSecond
+	steps := []struct {
+		tick, docked int64
+		want         int
+	}{
+		{0, 0, 0}, {100, 10, 10}, {min, 30, 30}, {min + 100, 40, 30}, {3 * min, 40, 0}, {10, 0, 0},
+	}
+	for _, s := range steps {
+		if got := h.throughput(s.tick, s.docked); got != s.want {
+			t.Fatalf("tick %d docked %d: %d, want %d", s.tick, s.docked, got, s.want)
+		}
 	}
 }

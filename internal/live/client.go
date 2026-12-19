@@ -140,6 +140,10 @@ func (h *Hub) command(data []byte) ackMsg {
 		fn = func(w *sim.World) error { return w.Move(cmd.ID, cmd.X, cmd.Y) }
 	case "recipe":
 		fn = func(w *sim.World) error { return w.SetRecipe(cmd.ID, cmd.Recipe) }
+	case "research":
+		fn = func(w *sim.World) error { return w.Research(cmd.Node) }
+	case "filter":
+		fn = func(w *sim.World) error { return w.SetFilter(cmd.ID, cmd.Out, cmd.Item) }
 	default:
 		ack.Error = fmt.Sprintf("unknown message type %q", cmd.Type)
 		return ack

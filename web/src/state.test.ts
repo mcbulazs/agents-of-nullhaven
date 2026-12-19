@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Diff, FeedEntry, Hello, Piece } from "./proto";
+import type { Catalog, Diff, FeedEntry, Game, Hello, Piece } from "./proto";
 import { apply, beltItemPos, beltItemPositions, initialState, ticksSince, TileLen } from "./state";
 
 const belt = (id: number, x: number, y: number, pos = 0): Piece => ({
@@ -8,13 +8,18 @@ const belt = (id: number, x: number, y: number, pos = 0): Piece => ({
 const entry = (id: number): FeedEntry => ({
   id, at: "2026-01-01T00:00:00Z", session: "s", hook: "PostToolUse", ok: true, item: "coal", n: 2, shipped: {},
 });
+const game: Game = {
+  w: 16, h: 12, credits: 300, rp: 0, orders: [], research: [], belt_speed: 125,
+  power: { powered: 0, total: 0 }, throughput: 0,
+};
+const catalog: Catalog = { costs: { smelter: 40 }, prices: { gear: 20 }, tree: [], recipes: [] };
 const hello = (over: Partial<Hello> = {}): Hello => ({
-  type: "hello", w: 16, h: 12, tick: 10, running: true,
+  type: "hello", ...game, tick: 10, running: true,
   pieces: [belt(1, 1, 3), { id: 2, kind: "dock", x: 13, y: 2, dir: "N" }],
-  sessions: [], counts: { coal: 1 }, credits: 0, rp: 0, feed: [entry(1)], ...over,
+  sessions: [], counts: { coal: 1 }, catalog, feed: [entry(1)], ...over,
 });
 const diff = (over: Partial<Diff> = {}): Diff => ({
-  type: "diff", tick: 12, running: true, pieces: [], removed: [], sessions: [], counts: {}, ...over,
+  type: "diff", ...game, tick: 12, running: true, pieces: [], removed: [], sessions: [], counts: {}, ...over,
 });
 
 describe("reducer", () => {
@@ -57,11 +62,28 @@ describe("reducer", () => {
   it("done sets the signal; ack and connection don't disturb the world", () => {
     let s = apply(initialState, hello(), 0);
     s = apply(s, { type: "done", session: "a", machine: "pc", project: "tokenworks" }, 777);
-    expect(s.done).toEqual({ session: "a", machine: "pc", project: "tokenworks", at: 777 });
+    expect(s.done).toEqual({ session: "a", machine: "pc", project: "tokenworks", report: null, at: 777 });
     expect(apply(s, { type: "ack", req: 1, ok: true }, 5)).toBe(s);
     const off = apply(s, { type: "connection", connected: false }, 6);
     expect(off.connected).toBe(false);
     expect(off.pieces).toBe(s.pieces);
+  });
+});
+
+describe("game state", () => {
+  it("hello and diff carry credits, orders, research, belt speed and floor size", () => {
+    const order = { id: 1, kind: "ship" as const, item: "gear" as const, target: 15, progress: 0, turns: 3, credits: 150, rp: 5 };
+    let s = apply(initialState, hello({ orders: [order] }), 0);
+    expect(s.credits).toBe(300);
+    expect(s.orders).toEqual([order]);
+    expect(s.catalog.costs.smelter).toBe(40);
+    s = apply(s, diff({ w: 20, h: 16, credits: 120, rp: 4, research: ["expansion_1"], belt_speed: 188, orders: [] }), 5);
+    expect([s.w, s.h, s.credits, s.rp, s.beltSpeed]).toEqual([20, 16, 120, 4, 188]);
+    expect(s.research).toEqual(["expansion_1"]);
+    expect(s.cellIndex.get(3 * 20 + 1)).toBe(1); // reindexed at the new width
+  });
+  it("belt items move at the given speed", () => {
+    expect(beltItemPos(0, 2, 188)).toBe(376);
   });
 });
 

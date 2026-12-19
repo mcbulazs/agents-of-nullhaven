@@ -15,6 +15,7 @@ export const ITEM_LABEL: Record<ItemName, string> = {
   copper_wire: "copper wire",
   gear: "gear",
   circuit: "circuit",
+  lens: "lens",
 };
 
 /** Short names for the turn tally. */

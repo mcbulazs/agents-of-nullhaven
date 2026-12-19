@@ -11,17 +11,62 @@ import (
 // Server to client.
 
 type helloMsg struct {
-	Type     string              `json:"type"`
-	W        int                 `json:"w"`
-	H        int                 `json:"h"`
-	Tick     int64               `json:"tick"`
-	Running  bool                `json:"running"`
-	Pieces   []json.RawMessage   `json:"pieces"`
-	Sessions []sessionMsg        `json:"sessions"`
-	Counts   sim.Counts          `json:"counts"`
-	Credits  int                 `json:"credits"` // 0 until P4
-	RP       int                 `json:"rp"`      // 0 until P4
-	Feed     []factory.FeedEntry `json:"feed"`
+	Type     string            `json:"type"`
+	Tick     int64             `json:"tick"`
+	Running  bool              `json:"running"`
+	Pieces   []json.RawMessage `json:"pieces"`
+	Sessions []sessionMsg      `json:"sessions"`
+	Counts   sim.Counts        `json:"counts"`
+	gameMsg
+	Catalog catalog             `json:"catalog"`
+	Feed    []factory.FeedEntry `json:"feed"`
+}
+
+// gameMsg is the game state hello and diff carry besides the floor.
+type gameMsg struct {
+	W          int          `json:"w"`
+	H          int          `json:"h"`
+	Credits    int          `json:"credits"`
+	RP         int          `json:"rp"`
+	Orders     []*sim.Order `json:"orders"`
+	Research   []string     `json:"research"` // unlocked node ids
+	BeltSpeed  int          `json:"belt_speed"`
+	Power      powerMsg     `json:"power"`
+	Throughput int          `json:"throughput"` // items into docks in the last minute of factory time
+}
+
+type powerMsg struct {
+	Powered int `json:"powered"`
+	Total   int `json:"total"`
+}
+
+// catalog is the game's fixed data, so the client has one source of truth.
+type catalog struct {
+	Costs   map[string]int `json:"costs"` // by kind; free kinds left out
+	Prices  sim.Counts     `json:"prices"`
+	Tree    []sim.Node     `json:"tree"`
+	Recipes []recipeMsg    `json:"recipes"` // assembler recipes
+}
+
+type recipeMsg struct {
+	Name  string     `json:"name"`
+	In    sim.Counts `json:"in"`
+	Out   sim.Counts `json:"out"`
+	Ticks int        `json:"ticks"`
+	Needs string     `json:"needs,omitempty"` // research node
+}
+
+func newCatalog() catalog {
+	c := catalog{Costs: map[string]int{}, Prices: sim.Prices, Tree: sim.Tree}
+	for k, cost := range sim.Costs {
+		if cost > 0 {
+			c.Costs[sim.Kind(k).String()] = cost
+		}
+	}
+	for _, r := range sim.AssemblerRecipes {
+		c.Recipes = append(c.Recipes, recipeMsg{Name: r.Name, In: r.In, Out: r.Out, Ticks: r.Ticks, Needs: sim.RecipeNeeds(r.Name)})
+	}
+	return c
 }
 
 type diffMsg struct {
@@ -32,6 +77,7 @@ type diffMsg struct {
 	Removed  []int             `json:"removed"`
 	Sessions []sessionMsg      `json:"sessions"`
 	Counts   sim.Counts        `json:"counts"`
+	gameMsg
 }
 
 type feedMsg struct {
@@ -74,4 +120,7 @@ type command struct {
 	Dir    sim.Dir         `json:"dir"`
 	Recipe string          `json:"recipe"`
 	ID     int             `json:"id"`
+	Node   string          `json:"node"` // research
+	Out    int             `json:"out"`  // filter: 0 left, 1 front, 2 right
+	Item   sim.Item        `json:"item"` // filter: "" = any
 }

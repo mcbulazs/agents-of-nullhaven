@@ -9,6 +9,7 @@ func (w *World) dockAccept(p *Piece, it Item) bool {
 		p.Stock = &Counts{}
 	}
 	p.Stock[it]++
+	w.Docked++
 	return true
 }
 

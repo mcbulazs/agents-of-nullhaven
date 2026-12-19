@@ -72,6 +72,8 @@ type Hub struct {
 	lastDiff time.Time
 	lastFeed int64
 	info     map[string]sessInfo
+	docked   []dockSample // dock counter samples over the last minute of factory time
+	catalog  catalog
 }
 
 type sessInfo struct {
@@ -84,7 +86,7 @@ type sessInfo struct {
 func New(r Runner, st Sessions) *Hub {
 	return &Hub{r: r, st: st, join: make(chan joinReq), leave: make(chan *client), kick: make(chan struct{}, 1),
 		stopped: make(chan struct{}), clients: map[*client]struct{}{}, sent: map[int][]byte{},
-		info: map[string]sessInfo{}, cmdRate: cmdRate}
+		info: map[string]sessInfo{}, cmdRate: cmdRate, catalog: newCatalog()}
 }
 
 // Clients is the number of connected clients.
@@ -171,8 +173,8 @@ func (h *Hub) add(ctx context.Context, c *client) {
 	}
 	h.dirty = false
 	h.lastDiff = time.Now()
-	hello := helloMsg{Type: "hello", W: snap.w, H: snap.h, Tick: snap.tick, Running: snap.running,
-		Pieces: snap.rawPieces(), Sessions: snap.sessions, Counts: snap.counts, Feed: []factory.FeedEntry{}}
+	hello := helloMsg{Type: "hello", Tick: snap.tick, Running: snap.running, Pieces: snap.rawPieces(),
+		Sessions: snap.sessions, Counts: snap.counts, gameMsg: snap.game, Catalog: h.catalog, Feed: []factory.FeedEntry{}}
 	es := h.r.Feed(0)
 	for _, e := range es {
 		if e.ID <= h.lastFeed {
@@ -253,7 +255,7 @@ type sessionMsg struct {
 }
 
 type snapshot struct {
-	w, h     int
+	game     gameMsg
 	tick     int64
 	running  bool
 	ids      []int
@@ -275,9 +277,13 @@ func (h *Hub) snapshot(ctx context.Context) *snapshot {
 	s := &snapshot{pieces: map[int][]byte{}, sessions: []sessionMsg{}}
 	var simOpen map[string]bool
 	h.r.View(func(w *sim.World, running bool) {
-		s.w, s.h, s.tick, s.running = w.W, w.H, w.Tick, running
+		s.tick, s.running = w.Tick, running
+		powered, total := w.Power()
+		s.game = gameMsg{W: w.W, H: w.H, Credits: w.Credits, RP: w.RP, Orders: copyOrders(w.Orders),
+			Research: append([]string{}, w.Unlocked...), BeltSpeed: w.BeltSpeed(),
+			Power: powerMsg{Powered: powered, Total: total}, Throughput: h.throughput(w.Tick, w.Docked)}
 		for _, p := range w.Pieces {
-			b, err := json.Marshal(p)
+			b, err := json.Marshal(pieceOf(w, p))
 			if err != nil {
 				slog.Error("encode piece", "id", p.ID, "err", err)
 				continue
@@ -310,6 +316,49 @@ func (h *Hub) snapshot(ctx context.Context) *snapshot {
 	}
 	return s
 }
+
+// pieceMsg is a piece as the client sees it: its state plus, for machines that need
+// power, whether they have it.
+type pieceMsg struct {
+	*sim.Piece
+	Powered *bool `json:"powered,omitempty"`
+}
+
+func pieceOf(w *sim.World, p *sim.Piece) pieceMsg {
+	m := pieceMsg{Piece: p}
+	if sim.NeedsPower(p.Kind) {
+		on := w.Powered(p)
+		m.Powered = &on
+	}
+	return m
+}
+
+func copyOrders(os []*sim.Order) []*sim.Order {
+	out := make([]*sim.Order, 0, len(os))
+	for _, o := range os {
+		c := *o
+		out = append(out, &c)
+	}
+	return out
+}
+
+// throughput is how many items went into docks in the last minute of factory time,
+// from samples of the world's dock counter taken at each snapshot.
+func (h *Hub) throughput(tick, docked int64) int {
+	const window = 60 * sim.TicksPerSecond
+	if n := len(h.docked); n > 0 && (tick < h.docked[n-1].tick || docked < h.docked[n-1].docked) {
+		h.docked = nil // the world went back (a restore): start over
+	}
+	h.docked = append(h.docked, dockSample{tick, docked})
+	i := 0
+	for i < len(h.docked)-1 && h.docked[i+1].tick <= tick-window {
+		i++
+	}
+	h.docked = h.docked[i:]
+	return int(docked - h.docked[0].docked)
+}
+
+type dockSample struct{ tick, docked int64 }
 
 func countItems(items []sim.Item) (c sim.Counts) {
 	for _, it := range items {
@@ -376,11 +425,12 @@ func (h *Hub) diffOf(s *snapshot) []byte {
 		Running  bool         `json:"running"`
 		Sessions []sessionMsg `json:"sessions"`
 		Counts   sim.Counts   `json:"counts"`
-	}{s.running, s.sessions, s.counts})
+		Game     gameMsg      `json:"game"`
+	}{s.running, s.sessions, s.counts, s.game})
 	if len(changed) == 0 && len(removed) == 0 && bytes.Equal(meta, h.sentMeta) {
 		return nil
 	}
 	h.sent, h.sentMeta = s.pieces, meta
 	return msg(diffMsg{Type: "diff", Tick: s.tick, Running: s.running, Pieces: changed, Removed: removed,
-		Sessions: s.sessions, Counts: s.counts})
+		Sessions: s.sessions, Counts: s.counts, gameMsg: s.game})
 }

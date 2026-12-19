@@ -22,6 +22,7 @@ export const itemNames = [
   "copper_wire",
   "gear",
   "circuit",
+  "lens",
 ] as const;
 
 export type ItemName = (typeof itemNames)[number];
@@ -36,6 +37,7 @@ export const itemColors: Record<ItemName, string> = {
   copper_wire: "#F0A46B",
   gear: "#C9D2DC",
   circuit: "#3FB68B",
+  lens: "#7FD8F2",
 };
 
 /** Item colour for text on a dark panel: items too dark to read (coal) fall back to the dim text colour. */

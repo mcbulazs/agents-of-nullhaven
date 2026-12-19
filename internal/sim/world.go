@@ -39,6 +39,7 @@ type World struct {
 	Economy bool `json:"economy,omitempty"` // credits exist; false in snapshots from before P4
 
 	Recycled int      `json:"recycled,omitempty"` // slag ever recycled
+	Docked   int64    `json:"docked,omitempty"`   // items ever taken into docks
 	Unlocked []string `json:"research,omitempty"` // research bought, in order
 
 	Orders    []*Order `json:"orders,omitempty"`     // offered, oldest first

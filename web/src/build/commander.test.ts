@@ -19,6 +19,11 @@ function setup() {
     if (cmd.type === "remove") pieces.delete(cmd.id);
     if (cmd.type === "move") Object.assign(pieces.get(cmd.id)!, { x: cmd.x, y: cmd.y });
     if (cmd.type === "recipe") pieces.get(cmd.id)!.recipe = cmd.recipe;
+    if (cmd.type === "filter") {
+      const p = pieces.get(cmd.id)!;
+      p.filter = [...(p.filter ?? ["", "", ""])];
+      p.filter[cmd.out] = cmd.item;
+    }
     return { type: "ack", ok: true };
   };
   const c = createCommander({ send, getPiece: (id) => pieces.get(id), onError: (m) => errors.push(m) });
@@ -27,6 +32,15 @@ function setup() {
 const place = (x: number): Command => ({ type: "place", kind: "conveyor", x, y: 3, dir: "E" });
 
 describe("undo", () => {
+  it("a filter goes back to the old one; research has no undo", async () => {
+    const t = setup();
+    await t.c.run([{ type: "place", kind: "splitter", x: 5, y: 5, dir: "E" }]); // id 100
+    await t.c.run([{ type: "filter", id: 100, out: 2, item: "coal" }]);
+    await t.c.run([{ type: "research", node: "circuits" }]);
+    t.sent.length = 0;
+    await t.c.undo();
+    expect(t.sent).toEqual([{ type: "filter", id: 100, out: 2, item: "" }]);
+  });
   it("place -> remove with the acked id", async () => {
     const t = setup();
     await t.c.run([place(2)]);

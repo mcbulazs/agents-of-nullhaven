@@ -36,6 +36,12 @@ export function inverseOf(cmd: Command, ack: Ack, before?: Piece): Inverse[] {
     case "recipe":
       // the same recipe again (a double click) changes nothing: no undo step
       return before?.recipe && before.recipe !== cmd.recipe ? [{ cmd: { type: "recipe", id: cmd.id, recipe: before.recipe } }] : [];
+    case "filter": {
+      const old = before?.filter?.[cmd.out] ?? "";
+      return before && old !== cmd.item ? [{ cmd: { type: "filter", id: cmd.id, out: cmd.out, item: old } }] : [];
+    }
+    case "research":
+      return []; // research is spent: no undo
   }
 }
 

@@ -23,7 +23,8 @@ export type ItemName =
   | "iron_plate"
   | "copper_wire"
   | "gear"
-  | "circuit";
+  | "circuit"
+  | "lens";
 
 /** Amount per item; zeros are left out by the server. */
 export type Counts = Partial<Record<ItemName, number>>;
@@ -55,8 +56,98 @@ export interface Piece {
   hold?: ItemName; // splitter
   slots?: (ItemName | "")[]; // merger: left, back, right
   next?: number;
-  machine?: Machine; // smelter, assembler
+  machine?: Machine; // smelter, assembler, recycler
   stock?: Counts; // dock
+  fuel?: Fuel; // boiler
+  store?: ItemName[]; // storage, oldest first
+  filter?: (ItemName | "")[]; // splitter: left, front, right ("" = any)
+  stuck?: number; // conveyor: ticks its front item has waited
+  powered?: boolean; // machines that need power
+}
+
+export interface Fuel {
+  coal?: number;
+  burn?: number; // ticks left on the coal burning now
+  lit?: boolean;
+}
+
+export type OrderKind = "ship" | "recycle";
+
+export interface Order {
+  id: number;
+  kind: OrderKind;
+  item: ItemName;
+  target: number;
+  progress: number;
+  turns: number; // turn ends left, this one included
+  credits: number;
+  rp: number;
+}
+
+export interface ResearchNode {
+  id: string;
+  name: string;
+  text: string;
+  cost: number;
+  needs?: string[];
+  later?: boolean; // shown, not researchable yet
+}
+
+export interface Recipe {
+  name: string;
+  in: Counts;
+  out: Counts;
+  ticks: number;
+  needs?: string; // research node
+}
+
+export interface Catalog {
+  costs: Partial<Record<Kind, number>>; // free kinds left out
+  prices: Counts;
+  tree: ResearchNode[];
+  recipes: Recipe[]; // assembler recipes
+}
+
+/** Game state that hello and diff both carry. */
+export interface Game {
+  w: number;
+  h: number;
+  credits: number;
+  rp: number;
+  orders: Order[];
+  research: string[]; // unlocked node ids
+  belt_speed: number;
+  power: { powered: number; total: number };
+  throughput: number; // items into docks in the last minute of factory time
+}
+
+export interface Calls {
+  edit?: number;
+  read?: number;
+  bash?: number;
+  web?: number;
+  other?: number;
+  failed?: number;
+}
+
+export interface OrderResult {
+  order: Order;
+  before: number;
+  paid: boolean;
+  expired: boolean;
+}
+
+export interface Report {
+  session: string;
+  duration_ms: number;
+  calls: Calls;
+  gave: Counts;
+  shipped: Counts;
+  ship_credits: number;
+  settled: { orders: OrderResult[] | null; credits: number; rp: number };
+  credits: number;
+  rp: number;
+  headline: string;
 }
 
 export interface Session {
@@ -82,21 +173,18 @@ export interface FeedEntry {
   shipped: Counts;
 }
 
-export interface Hello {
+export interface Hello extends Game {
   type: "hello";
-  w: number;
-  h: number;
   tick: number;
   running: boolean;
   pieces: Piece[];
   sessions: Session[];
   counts: Counts;
-  credits: number;
-  rp: number;
+  catalog: Catalog;
   feed: FeedEntry[];
 }
 
-export interface Diff {
+export interface Diff extends Game {
   type: "diff";
   tick: number;
   running: boolean;
@@ -116,6 +204,7 @@ export interface Done {
   session: string;
   machine: string;
   project: string;
+  report?: Report;
 }
 
 /** req is echoed as sent (absent if the server could not read it); id is the new piece on place. */
@@ -134,7 +223,9 @@ export type Command =
   | { type: "rotate"; id: number }
   | { type: "remove"; id: number }
   | { type: "move"; id: number; x: number; y: number }
-  | { type: "recipe"; id: number; recipe: string };
+  | { type: "recipe"; id: number; recipe: string }
+  | { type: "research"; node: string }
+  | { type: "filter"; id: number; out: 0 | 1 | 2; item: ItemName | "" };
 
 export type ClientMsg = Command & { req: number };
 

@@ -2,7 +2,7 @@
 import type { Piece } from "../proto";
 import { size } from "../geometry";
 import type { FactoryState } from "../state";
-import { BeltSpeed, beltItemPositions, TicksPerSecond, TileLen, ticksSince } from "../state";
+import { beltItemPositions, TicksPerSecond, TileLen, ticksSince } from "../state";
 import { ui } from "../theme";
 import { drawItem } from "./items";
 import { beltItemPoint, CELL, chevronPhase, dirAngle, intakeLabelPos, rotLocal } from "./layout";
@@ -36,10 +36,10 @@ export function draw(ctx: CanvasRenderingContext2D, s: FactoryState, now: number
   const animate = isAnimating(s);
   const pieces = [...s.pieces.values()];
   // belts first so machines and their labels sit above
-  for (const p of pieces) if (p.kind === "conveyor") drawConveyor(ctx, p, now, animate);
+  for (const p of pieces) if (p.kind === "conveyor") drawConveyor(ctx, p, now, animate, s.beltSpeed);
   for (const p of pieces) if (p.kind !== "conveyor") drawPiece(ctx, p, s, now);
   const dt = ticksSince(s, now);
-  for (const p of pieces) drawPieceItems(ctx, p, dt);
+  for (const p of pieces) drawPieceItems(ctx, p, dt, s.beltSpeed);
   for (const p of pieces) if (p.kind === "intake") drawIntakeLabel(ctx, p, s);
 
   if (overlay.hover) drawCellHighlight(ctx, overlay.hover.x, overlay.hover.y);
@@ -148,7 +148,7 @@ function arrow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fill();
 }
 
-function drawConveyor(ctx: CanvasRenderingContext2D, p: Piece, now: number, animate: boolean) {
+function drawConveyor(ctx: CanvasRenderingContext2D, p: Piece, now: number, animate: boolean, speed: number) {
   ctx.save();
   ctx.translate(p.x * CELL + CELL / 2, p.y * CELL + CELL / 2);
   ctx.rotate(dirAngle(p.dir));
@@ -165,8 +165,8 @@ function drawConveyor(ctx: CanvasRenderingContext2D, p: Piece, now: number, anim
   ctx.moveTo(across - 0.5, -half);
   ctx.lineTo(across - 0.5, half);
   ctx.stroke();
-  // chevrons, drifting along the belt at BeltSpeed
-  const phase = animate ? chevronPhase(now, (BeltSpeed * TicksPerSecond) / TileLen, 3) : 0;
+  // chevrons, drifting along the belt at its speed
+  const phase = animate ? chevronPhase(now, (speed * TicksPerSecond) / TileLen, 3) : 0;
   ctx.beginPath();
   ctx.rect(-across, -half, across * 2, CELL);
   ctx.clip();
@@ -184,9 +184,9 @@ function drawConveyor(ctx: CanvasRenderingContext2D, p: Piece, now: number, anim
   ctx.restore();
 }
 
-function drawPieceItems(ctx: CanvasRenderingContext2D, p: Piece, dt: number) {
+function drawPieceItems(ctx: CanvasRenderingContext2D, p: Piece, dt: number, speed: number) {
   if (p.kind === "conveyor" && p.items?.length) {
-    const pos = beltItemPositions(p.items, dt);
+    const pos = beltItemPositions(p.items, dt, speed);
     p.items.forEach((it, i) => {
       const [x, y] = beltItemPoint(p.dir, p.x, p.y, pos[i]!);
       drawItem(ctx, it.item, x, y, 16);
