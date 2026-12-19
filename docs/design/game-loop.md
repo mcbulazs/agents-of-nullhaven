@@ -39,7 +39,6 @@ paths, commands or output):
 - tool calls by group: read/search, edit/write, shell, web, subagents, other; failures
 - tokens in / out / thinking, where the agent reports them (Claude Code: from the transcript
   file on the user's disk, read by the hook)
-- whether another session of the same player was open at the same time
 
 Each agent gets a small adapter (Claude Code: the existing hooks) that sends this report. The
 hook stays silent, async, never blocking.
@@ -72,8 +71,16 @@ Rules (user's picks, 2026-12-19):
   map with one swarm room).
 - **Helpers:** a turn that used subagents adds temporary allies, and the enemies scale up to
   match: different, not easier. The player chooses what the helpers focus on.
-- **Parallel sessions:** two turns that overlapped make two linked cards the player may fight
-  together (two heroes against one bigger fight) for the same rewards as two cards.
+- **Parallel sessions** (user's picks, 2026-12-19): every session's turn is its own card,
+  exactly as if they had run one after the other. Two sessions feeding the same hero give that
+  hero two cards; sessions feeding different heroes are two separate journeys that never
+  interact. The per-player cap holds either way, so parallel work is neither rewarded nor
+  punished.
+- **Subagents** are not sessions: their calls count toward the parent session's turn.
+- **Interrupted turns** (the user stops the agent, so no Stop arrives) end at the next prompt
+  or after 10 minutes of silence, and make a card like any other.
+- **Bots:** each connection has a "counts for the game" switch. Machines that run agents from
+  scripts or CI are switched off so they never use up the player's cap.
 - **Same turn, same encounter:** the turn's numbers seed the details. The card shows why it is
   what it is, in one line.
 
