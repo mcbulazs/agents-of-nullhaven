@@ -24,9 +24,12 @@ with our own world, art and rules.
 6. **Any agent.** Claude Code now; Codex, Gemini and other coding agents later, through one
    agent-neutral work report.
 7. **Never a productivity tracker.** Nobody sees another person's work stats (3.4).
-8. **Local-first** (after the council, 11): each player's game runs on their own machine and
-   their work data stays there. Only the guild part is shared, through a small server the team
-   hosts itself, opt-in, and the player can see exactly what is sent.
+8. **A website, and trustworthy** (user's call, 2026-12-19, after the council, 11). The game is
+   a website on a server the team hosts: nothing to download to play, play from any device,
+   nothing lost. The hook is the only install. The server builds the cards from the work
+   reports, so a player's machine can't forge them. Trust comes from sending little, showing
+   everything and deleting early (2). A local-first design was considered and dropped: it
+   needed a second download, and cards built on the player's machine are easy to hack.
 
 Players: the user and colleagues now; other people later. Leaderboard: later.
 
@@ -43,15 +46,29 @@ paths, commands or output):
 - tokens in / out / thinking, where the agent reports them (Claude Code: from the transcript
   file on the user's disk, read by the hook)
 
-Each agent gets a small adapter (Claude Code: the existing hooks). The hook stays silent, async,
-never blocking, and writes the report **to the player's own machine** (the local game). Rules:
+Each agent gets a small adapter (Claude Code: the existing hooks, ideally installed as one
+Claude Code plugin; to be checked). The hook stays silent, async, never blocking, and sends the
+report to the team's server, which builds the card. Rules:
 
 - the report has a **versioned schema**; each adapter has a golden-file test that fails loudly
   when the agent's format changes (the Claude Code transcript is an undocumented format);
 - **token counts are optional:** the game must still work from tool calls alone if an adapter
-  can't read them;
-- nothing leaves the machine except the opt-in guild sync, which sends only what the guild
-  needs (game state and moments, never work reports) and shows a preview of it.
+  can't read them.
+
+**Trust** (what makes it safe to install at work):
+
+- **Send little:** only the fields above, per turn, nothing else. Documented in one short page,
+  and the hook is a small, readable, open-source script.
+- **Show everything:** a "My data" page shows the player every report their hooks ever sent, as
+  sent; the hook has a dry-run mode that prints what it would send.
+- **Delete early:** work reports are kept only as long as the game needs them (the ~14-day
+  personality window and the 14-day normal for encounters: about 30 days), then deleted. Cards,
+  heroes and game state stay. "Export my data" and "delete my data" buttons.
+- **Nobody else sees them:** never guildmates (3.4). The server's admin tools show no
+  per-person work stats either; the team hosting the server should agree to that, and the
+  "My data" page says plainly who hosts the server.
+- **Faking:** a player could post fake reports with their own token. Flat rewards and the daily
+  cap per hero make it pointless among colleagues; revisit before anything public.
 
 ---
 
@@ -174,9 +191,9 @@ faster, the shop has extra stock. No kind of week is better, only different.
 
 **Rules (user's picks, 2026-12-19):**
 
-- **Where it runs:** a small guild server the team hosts itself (one container). Members' games
-  sync to it opt-in. For the weekly world each member's game sends only its own vote (which
-  signal was most unusual this week), never the work report behind it.
+- **Where it runs:** the team's own server (the same one that hosts the game). The weekly world
+  is computed there from each member's vote (which signal was most unusual for them this
+  week); only the guild's blend is ever shown.
 - **One member, one vote.** Each member's week counts once, by what was unusual about it
   compared with their own normal (as in 3.1), never by how many turns they had. In a guild of 4
   a heavy user can't decide the week alone. A solo player is a guild of one.
@@ -274,7 +291,8 @@ levels" without being told, and leave with a quick win and a next goal.
 1. **Join (~1 min):** an invite link from a colleague (or the setup page), then one command that
    installs the hook. Nothing to read.
 2. **First cards from past turns:** only with the player's explicit OK (a clear question,
-   default no), the installer reads the agent's local history on the player's machine (counts and kinds only, exactly what the hook would have sent) and turns
+   default no), the installer reads the agent's local history and sends the last few turns as
+   work reports (counts and kinds only, exactly what the hook would have sent); the server turns
    the **last 3 turns into the first 3 cards**, and gives the personality a starting point.
    No history: a training card instead, and the personality starts in the middle.
 3. **The reveal (~10 s):** the cards fly in, each with its one-line reason ("Explore: lots of
@@ -415,8 +433,8 @@ Every feature, before it's built, answers these with "no":
    both; the prototype shows which one feels better as the default.
 3. **Setting and theme**, and the game's name.
 4. **Cap size** (10?) and rested size (+5?).
-5. **How players run the local game:** a single binary that serves the web UI on localhost, or a
-   Docker container? (Docker stays the rule for building and testing; players may not have it.)
+5. **Hook install:** a Claude Code plugin (one command inside Claude Code) or a script? Check
+   that plugins can bundle the hooks we need.
 6. **How agents compare:** one card per turn is the same for every agent, but turn sizes differ
    between agents; check that no agent's style makes more cards in practice.
 
@@ -425,9 +443,8 @@ Every feature, before it's built, answers these with "no":
 ## 9 · What carries over from the factory build
 
 Keeps: hooks (silent, async), ingest with machine tokens, event log, Go server, SQLite store,
-WebSocket hub, React client shell, Docker setup, screenshot harness. With local-first the Go
-server becomes two roles: the player's local game, and the team's guild server. The deploy plan
-shrinks to a guild server.
+WebSocket hub, React client shell, Docker setup, deploy plan, screenshot harness. One server
+per team holds the game and the guild.
 Shelved: the factory sim (`internal/sim`), the floor/palette/inspector UI, `tools/day`, and the
 Penpot pages (renamed "[SHELVED] …" with a banner on 2026-12-19).
 
@@ -443,15 +460,15 @@ Penpot pages (renamed "[SHELVED] …" with a banner on 2026-12-19).
    week) and the reasons read as true.
 3. **Auto-battle prototype:** throwaway, plain shapes: the Boss, then the Swarm, so the
    difference between kinds can be felt. Played by the user.
-4. **Colleague test:** 3–5 colleagues get the "see your hero" command (local, nothing uploaded)
-   and the prototype for two weeks. Measured: do the card reasons feel true ("that was about my
+4. **Colleague test:** 3–5 colleagues install the hook (with the history OK, so they see their
+   hero and first cards on the website at once) and get the prototype for two weeks. Measured: do the card reasons feel true ("that was about my
    turn")? Do they open it on day 5 and day 10 without being asked?
 
 **Stop rule:** if the reasons don't feel true, or nobody returns unprompted, change the core or
 stop. Two weeks lost, not three months.
 
 **Phase B: a small first version** (only if phase A passes). Frozen scope: one agent (Claude
-Code), local-first, three classes, one region with its gatekeeper, a fixed content pack in data
+Code), the website on the team's server, three classes, one region with its gatekeeper, a fixed content pack in data
 files, loot. **Not in it:** guild, raids, weekly world, retiring, base, dungeons, second agent.
 Then the setting, Penpot screens and a proper build plan.
 
@@ -481,13 +498,13 @@ is proven: about 400 lines of design and zero fights played.
 | Risk | Answer |
 |---|---|
 | The agent's role feels cosmetic once played (kinds pay the same, so a card is "just a ticket") | Each kind must feel different **inside the fight** (different choices and threats), so picking which card to play is a real decision. Never through loot: that would reward working a certain way. Tested in phase A (Boss + Swarm). |
-| Security teams refuse "a hook that sends my activity to a colleague's server" | Local-first (pillar 8); tiny, readable open-source hook; payload preview; history read only with an explicit OK. |
-| A tiny audience (agent users × want a game × install a hook × keep playing) | A 10-second "see your hero" command that needs no install and uploads nothing; shareable output (a hero card image, "your agent's week") so it spreads. |
+| Security teams refuse "a hook that sends my activity to a colleague's server" | Trust by design (2): send little, a "My data" page and a dry-run mode, delete after ~30 days, no per-person stats for anyone, a tiny readable open-source hook, history read only with an explicit OK, the team hosts its own server. (Local-first was considered and dropped: a second download, and hackable cards.) |
+| A tiny audience (agent users × want a game × install a hook × keep playing) | One install (ideally a Claude Code plugin), then hero and first cards at once from past turns; shareable output (a hero card image, "your agent's week") so it spreads. |
 | Getting noticed among a dozen token pets | Positioning: **the agent game that can't be used to rank you.** A launch post with a GIF once phase B works. |
-| Running a public service (accounts, GDPR, cost, support) | Don't. Open source; each team hosts its own guild server. A hosted version only ever stores short-lived per-turn summaries. |
+| Running a public service (accounts, GDPR, cost, support) | Don't. Open source; each team hosts its own server. A hosted version would keep the same short retention and minimal reports. |
 | Content burnout (an RPG needs a steady supply) | Systems that make variety (endless tiers with modifiers, items from parts, generated weekly events, retiring) and content as data files that players can add by pull request. |
 | Platform drift (undocumented transcript format, one adapter per agent) | Versioned report, golden-file tests, token counts optional, one agent until phase C, community adapters later. |
 
-**Public, realistically:** open source with each team running its own guild server is a fair
+**Public, realistically:** open source with each team running its own server is a fair
 path; a hosted service for anyone is costly and risky; a commercial hit is not the goal. The
 win is a game colleagues enjoy and a good write-up; reach beyond that is a bonus.
