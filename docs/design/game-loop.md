@@ -75,8 +75,19 @@ comes from the agent's style over the last ~14 days, and drifts slowly. The play
 it; they build gear and skills around it. All personalities are equally strong, just different.
 Each agent the player uses has its own hero, so a roster forms by itself.
 
-**Roster (user's pick, 2026-12-19): one hero per agent.** The agent *is* the hero; the player
-picks each hero's class (4.1). To keep the roster from splitting the game:
+**Roster (user's pick, 2026-12-19): one hero per agent, or merged, the player's choice.** The
+agent *is* the hero; the player picks each hero's class (4.1).
+
+- Heroes belong to the **player**, not to an agent or machine. Each **connection** (an agent on
+  a machine: Claude Code on the laptop, Codex at work…) feeds exactly one hero.
+- **Adding a connection** asks: start a new hero, or join an existing one.
+- **Moving a connection** to another hero is allowed any time. The hero's personality then
+  drifts toward its new mix over ~14 days ("the hero changed jobs too").
+- **Nothing is ever lost:** a connection that goes away (a job ends, a token is revoked) leaves
+  its hero intact; a hero with no connection rests until one joins it.
+- A merged hero's personality blends its connections' styles; that is the player's choice.
+
+To keep the roster from splitting the game:
 
 - **Per hero:** class, personality, level, equipped gear.
 - **Per player (shared):** the gear stash (any hero can equip anything), gold and materials,
