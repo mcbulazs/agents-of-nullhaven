@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Floor } from "./floor/Floor";
 import { connect, useFactory } from "./store";
 
 export function App() {
@@ -15,7 +16,9 @@ export function App() {
           {connected ? "connected" : "connecting..."} · {pieces} pieces
         </span>
       </header>
-      <main className="floor">floor 16 x 12</main>
+      <main className="floor">
+        <Floor />
+      </main>
     </div>
   );
 }
