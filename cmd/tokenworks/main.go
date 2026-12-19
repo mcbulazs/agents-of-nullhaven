@@ -17,6 +17,8 @@ commands:
   token list             list machines
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
+  cards [-since DAY] [-db PATH] [-reports FILE]...
+                         print encounter cards, kind shares and personality (db read-only)
   grant [-credits N] [-rp N] [-research a,b]
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
@@ -35,6 +37,8 @@ func main() {
 		err = tokenCmd(os.Args[2:])
 	case "replay":
 		err = replayCmd(os.Args[2:])
+	case "cards":
+		err = cardsCmd(os.Args[2:])
 	case "grant":
 		err = grantCmd(os.Args[2:])
 	default:

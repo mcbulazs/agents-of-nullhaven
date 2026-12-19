@@ -49,3 +49,23 @@ func TestSchema(t *testing.T) {
 		t.Fatal("foreign keys off")
 	}
 }
+
+func TestOpenReadOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	ro, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ro.Close()
+	if _, err := ro.db.Exec("INSERT INTO machines (name, token_hash, created_at) VALUES ('x', 'h', 0)"); err == nil {
+		t.Error("read-only store wrote")
+	}
+	if _, err := OpenReadOnly(filepath.Join(t.TempDir(), "missing.db")); err == nil {
+		t.Error("opened a missing db")
+	}
+}
