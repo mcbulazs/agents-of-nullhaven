@@ -463,8 +463,8 @@ Every feature, before it's built, answers these with "no":
 3. **Setting and theme** (the name is decided: Agents of Nullhaven; it leans fantasy). Before
    going public: a trademark and domain check for the name.
 4. **Cap size** (10?) and rested size (+5?).
-5. **Hook install:** a Claude Code plugin (one command inside Claude Code) or a script? Check
-   that plugins can bundle the hooks we need.
+5. **Hook install:** a Claude Code plugin (one command inside Claude Code) or a script? Checked
+   in phase A (12, step 1): a plugin can do it; the Windows side is still to be tried.
 6. **How agents compare:** one card per turn is the same for every agent, but turn sizes differ
    between agents; check that no agent's style makes more cards in practice.
 
@@ -539,3 +539,52 @@ is proven: about 400 lines of design and zero fights played.
 its own). It is the harder path (trust in the operator, GDPR, uptime, abuse), so it opens to
 strangers only once the core is proven; a commercial hit is not the goal. The
 win is a game colleagues enjoy and a good write-up; reach beyond that is a bonus.
+
+---
+
+## 12 · Phase A results
+
+Plan: `docs/plans/phase-a.md` (run Native, user's pick).
+
+### Step 1 · Work report v2 (2026-12-19)
+
+**Built:** the hook now sends one report per turn, built from Claude Code's transcript at
+Stop (user's OK: this replaces the per-tool-call events, so tool names, per-call times and the
+folder name no longer leave the machine). Schema v1 in `docs/design/work-report.md`. bash and
+PowerShell pass one golden file (a fixture with secrets planted everywhere) and gave identical
+reports for all 230 real turns of three days. Modes: `--dry-run`, `--report FILE [N]`,
+`--dump [DAYS]`. Server: `POST /api/reports` (strict: unknown fields rejected), deleted 30 days
+after the turn, shown on `/debug`. Laptop hooks switched (Stop, UserPromptSubmit, SessionEnd
+only).
+
+**Learned from the transcript format:**
+- Only user records carry the turn id (`promptId`); a turn is everything from one id to the
+  next. New ids start at human prompts, task notifications and messages from other sessions;
+  Claude Code fires Stop for each, so each is a turn (and makes a card).
+- Shell is the most used tool (about half of all calls), and much of it is reading (`cat`,
+  `grep`, `ls`). So the hook splits shell calls into `shell_look` and `shell_do` by the
+  command's first word, on the machine; only the two counts are sent. Without this every hero
+  would read as "direct".
+- Claude Code writes the transcript a little late: the hook waits 1.5–2 s, and of several
+  copies of a turn the server keeps the one with the latest end.
+
+**A week on the laptop** (`tools/reports/summary.sh`, 308 turns in 22 sessions, Dec 12–19):
+tokens in 100% of turns; failures in 22% (119 failed of 3811 calls); subagents in 16%; no
+tool calls in 25%; median 4 calls per turn (max 197); look vs do calls 1388 vs 1667 (shell 937
+look, 1550 do); thinking is a median 26% of output tokens; no odd values. Interrupted: 0% this
+week (the marker is detected; the last real interrupts were in November). 6 turns overlap the
+previous one in their session (a prompt typed while the agent was busy): kept as separate
+turns.
+
+**PC:** pending (the user runs the dump on the PC).
+
+**Plugin check** (Claude Code docs, 2026-12-19): a plugin can ship our hooks (Stop,
+UserPromptSubmit, SessionEnd, `async: true`, script path via `${CLAUDE_PLUGIN_ROOT}`). One
+shell command installs it from the GitHub repo (`claude plugin install <name> --marketplace
+mcbulazs/agents-of-nullhaven`, Claude Code 2.1.292+), without editing settings.json. `userConfig`
+in plugin.json asks for the server URL and token when the plugin is enabled; a `sensitive`
+token goes to Claude Code's credential store and reaches the hook as `CLAUDE_PLUGIN_OPTION_<KEY>`.
+Open: hooks.json has no per-OS switch (only a per-hook `shell`: bash, or PowerShell on Windows
+without Git Bash), so Windows needs a try. The history question (default no) still needs a
+small installer step, since the plugin can't ask yes/no on install. Decided at A4.1.
+
