@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FloorHandle } from "../floor/Floor";
-import { drawItem } from "../floor/items";
+import { ItemIcon } from "../chrome/ItemIcon";
 import { commander } from "../build/store";
 import { buildStore } from "../build/store";
 import { size } from "../geometry";
@@ -21,22 +21,6 @@ import {
 } from "./model";
 
 const WIDTH = 320;
-
-function ItemIcon({ item }: { item: ItemName }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(20 * dpr);
-    c.height = Math.round(20 * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, 20, 20);
-    drawItem(ctx, item, 10, 10, 18);
-  }, [item]);
-  return <canvas ref={ref} className="item-icon" width={20} height={20} />;
-}
 
 function Side({ c }: { c: Counts }) {
   const parts = Object.entries(c) as [ItemName, number][];

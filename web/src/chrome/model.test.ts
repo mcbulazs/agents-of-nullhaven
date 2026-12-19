@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import type { FeedEntry, Session } from "../proto";
+import { agoText, feedOpacity, feedRow, feedRows, fmtElapsed, fmtNum, intakeCards, pillState, statusText, tally } from "./model";
+
+const sess = (o: Partial<Session>): Session => ({ id: "a", open: false, ended: false, queue: 0, turn: {}, machine: "laptop", project: "p", opened_at: 0, ...o });
+const NOW = 1_000_000_000;
+const done = (session: string, ago = 1000) => ({ session, machine: "m", project: "p", at: NOW - ago });
+
+describe("fmtNum", () => {
+  it("groups thousands", () => {
+    expect(fmtNum(0)).toBe("0");
+    expect(fmtNum(999)).toBe("999");
+    expect(fmtNum(1840)).toBe("1,840");
+    expect(fmtNum(1234567)).toBe("1,234,567");
+    expect(fmtNum(-1500)).toBe("-1,500");
+  });
+});
+
+describe("pillState", () => {
+  it("working with n sessions", () => {
+    const s = [sess({ id: "a", open: true }), sess({ id: "b", open: true }), sess({ id: "c", ended: true, open: true })];
+    expect(pillState({ sessions: s, done: null }, NOW)).toEqual({ kind: "working", text: "CLAUDE WORKING · 2 sessions" });
+    expect(pillState({ sessions: s.slice(0, 1), done: null }, NOW).text).toBe("CLAUDE WORKING · 1 session");
+  });
+  it("done while recent, idle after", () => {
+    const s = [sess({})];
+    expect(pillState({ sessions: s, done: done("a") }, NOW)).toEqual({ kind: "done", text: "CLAUDE DONE · factory paused" });
+    expect(pillState({ sessions: s, done: done("a", 6 * 60000) }, NOW)).toEqual({ kind: "idle", text: "IDLE · factory paused" });
+    expect(pillState({ sessions: [], done: null }, NOW).kind).toBe("idle");
+  });
+  it("working beats done", () => {
+    expect(pillState({ sessions: [sess({ open: true })], done: done("a") }, NOW).kind).toBe("working");
+  });
+});
+
+describe("timers and tally", () => {
+  it("formats elapsed", () => {
+    expect(fmtElapsed(192_000)).toBe("03:12");
+    expect(fmtElapsed(-5)).toBe("00:00");
+    expect(fmtElapsed(3_725_000)).toBe("1:02:05");
+  });
+  it("formats ago", () => {
+    expect(agoText(10_000)).toBe("just now");
+    expect(agoText(4 * 60000 + 5000)).toBe("4 min ago");
+  });
+  it("tallies non-zero in order", () => {
+    expect(tally({ coal: 9, iron_ore: 38, copper_ore: 21, slag: 0 })).toBe("+38 iron +21 copper +9 coal");
+    expect(tally({})).toBe("");
+    expect(tally({ crystal: 1, slag: 5 })).toBe("+1 crystal +5 slag");
+  });
+});
+
+describe("intakeCards", () => {
+  it("orders open, done, idle and hides ended", () => {
+    const sessions = [
+      sess({ id: "idle", project: "atlas" }),
+      sess({ id: "fin", project: "fin" }),
+      sess({ id: "gone", ended: true }),
+      sess({ id: "w", open: true, opened_at: NOW - 192_000, turn: { iron_ore: 38, coal: 9 }, project: "work" }),
+    ];
+    const c = intakeCards({ sessions, done: done("fin", 4 * 60000 + 1) }, NOW);
+    expect(c.map((x) => x.id)).toEqual(["w", "fin", "idle"]);
+    expect(c[0]).toMatchObject({ state: "open", title: "laptop · work", line: "working 03:12", tally: "+38 iron +9 coal" });
+    expect(c[1]).toMatchObject({ state: "done", line: "done · 4 min ago" });
+    expect(c[2]).toMatchObject({ state: "idle", line: "idle · intake closed", tally: "" });
+  });
+  it("a stale done is idle", () => {
+    const c = intakeCards({ sessions: [sess({ id: "a" })], done: done("a", 10 * 60000) }, NOW);
+    expect(c[0]?.state).toBe("idle");
+  });
+});
+
+const fe = (o: Partial<FeedEntry>): FeedEntry => ({ id: 1, at: "", session: "a", hook: "PostToolUse", tool: "Edit", ok: true, n: 3, item: "iron_ore", shipped: {}, ...o });
+
+describe("feed", () => {
+  it("formats item rows", () => {
+    expect(feedRow(fe({}))).toMatchObject({ tool: "Edit", text: "+3 iron ore", item: "iron_ore", failed: false });
+  });
+  it("marks failures", () => {
+    expect(feedRow(fe({ tool: "Bash", ok: false, item: "slag", n: 2 }))).toMatchObject({ tool: "Bash ✕ failed", text: "+2 slag", failed: true });
+  });
+  it("shows shipments", () => {
+    const r = feedRow(fe({ hook: "Stop", tool: undefined, item: undefined, shipped: { gear: 31, circuit: 6 } }));
+    expect(r).toMatchObject({ tool: "Stop", text: "shipped 31 gears · 6 circuits", shipped: true });
+    expect(feedRow(fe({ tool: undefined, hook: "Stop", item: undefined, shipped: { gear: 1 } }))?.text).toBe("shipped 1 gear");
+  });
+  it("skips empty rows", () => {
+    expect(feedRow(fe({ hook: "Stop", tool: undefined, item: undefined }))).toBeNull();
+  });
+  it("newest first, limited, fading", () => {
+    const feed = Array.from({ length: 12 }, (_, i) => fe({ id: i + 1 }));
+    const rows = feedRows(feed);
+    expect(rows).toHaveLength(8);
+    expect(rows[0]?.id).toBe(12);
+    expect(feedOpacity(0)).toBe(1);
+    expect(feedOpacity(7)).toBeLessThan(feedOpacity(1));
+  });
+});
+
+describe("statusText", () => {
+  it("covers the three states", () => {
+    const o = [sess({ open: true }), sess({ id: "b", open: true })];
+    expect(statusText({ connected: true, running: true, sessions: o }).text).toBe("Factory running · 2 intakes open");
+    expect(statusText({ connected: true, running: false, sessions: [] }).text).toBe("Factory paused · waiting for your next prompt");
+    expect(statusText({ connected: false, running: true, sessions: o })).toEqual({ kind: "danger", text: "Disconnected · reconnecting…" });
+  });
+});
