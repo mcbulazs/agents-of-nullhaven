@@ -339,7 +339,8 @@ func (p *Piece) checkState() error {
 	if len(p.Items) > 0 && p.Kind != Conveyor || p.Hold != None && p.Kind != Splitter ||
 		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler && p.Kind != Recycler ||
 		p.Stock != nil && p.Kind != Dock || p.Fuel != nil && p.Kind != Boiler ||
-		p.Store != nil && p.Kind != Storage {
+		p.Store != nil && p.Kind != Storage || p.Filter != nil && p.Kind != Splitter ||
+		p.Stuck != 0 && p.Kind != Conveyor {
 		return bad("state for another kind of piece")
 	}
 	last := TileLen + BeltSpacing
@@ -366,6 +367,9 @@ func (p *Piece) checkState() error {
 	}
 	if p.Stock != nil && negative(*p.Stock) {
 		return bad("negative dock stock")
+	}
+	if p.Filter != nil && len(p.Filter) != 3 || p.Stuck < 0 || p.Stuck > OverflowTicks {
+		return bad("bad filter or stuck count")
 	}
 	if len(p.Store) > StorageMax {
 		return bad("storage over its size")

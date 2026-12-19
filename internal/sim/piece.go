@@ -114,14 +114,16 @@ type Piece struct {
 	Recipe  string `json:"recipe,omitempty"`  // assembler: which recipe it makes
 	Session string `json:"session,omitempty"` // intake: the session it belongs to
 
-	Items []BeltItem `json:"items,omitempty"`   // conveyor: front-most first
-	Hold  Item       `json:"hold,omitempty"`    // splitter: the item passing through
-	Slots []Item     `json:"slots,omitempty"`   // merger: left, back, right input (nil = all empty)
-	Next  int        `json:"next,omitempty"`    // splitter, merger: round-robin position
-	M     *Machine   `json:"machine,omitempty"` // smelter, assembler
-	Stock *Counts    `json:"stock,omitempty"`   // dock: goods waiting for the next shipment
-	Fuel  *Fuel      `json:"fuel,omitempty"`    // boiler
-	Store []Item     `json:"store,omitempty"`   // storage: oldest first
+	Items  []BeltItem `json:"items,omitempty"`   // conveyor: front-most first
+	Hold   Item       `json:"hold,omitempty"`    // splitter: the item passing through
+	Slots  []Item     `json:"slots,omitempty"`   // merger: left, back, right input (nil = all empty)
+	Next   int        `json:"next,omitempty"`    // splitter, merger: round-robin position
+	M      *Machine   `json:"machine,omitempty"` // smelter, assembler
+	Stock  *Counts    `json:"stock,omitempty"`   // dock: goods waiting for the next shipment
+	Fuel   *Fuel      `json:"fuel,omitempty"`    // boiler
+	Store  []Item     `json:"store,omitempty"`   // storage: oldest first
+	Filter []Item     `json:"filter,omitempty"`  // splitter: left, front, right output filter ("" = any)
+	Stuck  int        `json:"stuck,omitempty"`   // conveyor: ticks its front item has waited at the edge
 }
 
 // BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).

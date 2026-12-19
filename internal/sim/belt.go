@@ -25,7 +25,8 @@ func (w *World) updateBelt(p *Piece) {
 			if np := min(b.Pos+w.BeltSpeed(), limit); np > b.Pos {
 				b.Pos = np
 			}
-			if i == 0 && b.Pos >= TileLen && w.give(front, p.Dir, b.Item) {
+			if i == 0 && b.Pos >= TileLen && (w.give(front, p.Dir, b.Item) || w.spill(p, b.Item)) {
+				p.Stuck = 0
 				p.Items = append(p.Items[:0], p.Items[1:]...)
 				i--
 				limit = TileLen
@@ -37,4 +38,39 @@ func (w *World) updateBelt(p *Piece) {
 	if len(p.Items) == 0 {
 		p.Items = nil // keeps snapshots free of "items":[]
 	}
+	if len(p.Items) == 0 || p.Items[0].Pos < TileLen {
+		p.Stuck = 0
+	}
+}
+
+// spill is the Overflow valve: a belt whose front item has waited OverflowTicks hands
+// it to the nearest storage with room within OverflowReach cells (Manhattan, from the
+// belt to the storage's nearest cell; ties go to the lower id).
+func (w *World) spill(p *Piece, it Item) bool {
+	if p.Stuck < OverflowTicks {
+		p.Stuck++
+	}
+	if p.Stuck < OverflowTicks || !w.Has(OverflowValve) {
+		return false
+	}
+	var best *Piece
+	bestD := OverflowReach + 1
+	for _, s := range w.Pieces {
+		if s.Kind != Storage || len(s.Store) >= StorageMax {
+			continue
+		}
+		for _, c := range s.cells() {
+			if d := abs(c[0]-p.X) + abs(c[1]-p.Y); d < bestD {
+				best, bestD = s, d
+			}
+		}
+	}
+	return best != nil && w.storageAccept(best, it)
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

@@ -136,4 +136,8 @@ const (
 	ExpandW, ExpandH = 20, 16
 	// RecycleOreEvery: with Recycler II, every this many slag give one iron ore.
 	RecycleOreEvery = 2
+	// OverflowTicks: with Overflow valve, a belt's front item stuck this long (2 s)
+	// spills into the nearest storage within OverflowReach cells.
+	OverflowTicks = 2 * TicksPerSecond
+	OverflowReach = 6
 )
