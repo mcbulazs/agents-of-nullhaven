@@ -50,7 +50,7 @@ func list(c sim.Counts) []itemCount {
 // mapChars draws each piece kind; belts show their direction.
 var beltChars = map[sim.Dir]byte{sim.N: '^', sim.E: '>', sim.S: 'v', sim.W: '<'}
 var kindChars = map[sim.Kind]byte{sim.Splitter: 'S', sim.Merger: 'M', sim.Smelter: 'F', sim.Assembler: 'A',
-	sim.Dock: 'D', sim.Intake: 'I'}
+	sim.Dock: 'D', sim.Intake: 'I', sim.Recycler: 'R', sim.Boiler: 'B', sim.Storage: 'T'}
 
 func viewFactory(w *sim.World, running bool) factoryView {
 	v := factoryView{Running: running, Tick: w.Tick, Pieces: len(w.Pieces)}

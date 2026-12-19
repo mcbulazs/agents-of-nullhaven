@@ -12,6 +12,8 @@ type Session struct {
 
 	Recent []int64 `json:"recent,omitempty"` // event times (unix ms) in the trailing minute
 	Carry  int     `json:"carry,omitempty"`  // half-rate remainder, see resources.go
+
+	fresh Counts // enqueued since the last SetOpen: events applied in the same step that opens the port
 }
 
 // session returns the session with id, creating it if needed.
@@ -69,9 +71,10 @@ func (w *World) SetOpen(ids []string) {
 			w.Seq++
 			s.Opened = w.Seq
 			s.Ended = false
-			s.Turn = Counts{}
+			s.Turn = s.fresh // a new turn; keeps what this step's events already gave
 		}
 		s.Open = open[s.ID]
+		s.fresh = Counts{}
 	}
 	for _, s := range w.Sessions {
 		if s.Open && w.port(s.ID) == nil {
@@ -141,6 +144,7 @@ func (w *World) Enqueue(id string, items ...Item) int {
 		}
 		s.Queue = append(s.Queue, it)
 		s.Turn[it]++
+		s.fresh[it]++
 		n++
 	}
 	return n

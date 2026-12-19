@@ -374,3 +374,57 @@ func TestDecodeP2Snapshot(t *testing.T) {
 		t.Fatal("tally did not start")
 	}
 }
+
+// The runner applies a step's events before SetOpen opens the port, so the first
+// events of a turn must survive the reset.
+func TestTurnTallyKeepsEventsOfTheOpeningStep(t *testing.T) {
+	w := New()
+	w.Apply(Event{Session: "A", Hook: HookUserPromptSubmit})
+	w.Apply(Event{Session: "A", Hook: HookPostToolUse, Tool: "Edit", OK: true, At: 0})
+	w.SetOpen([]string{"A"})
+	a := w.Session("A")
+	if a.Turn[IronOre] != PerEvent {
+		t.Fatalf("first event lost from the tally: %v", a.Turn)
+	}
+	w.SetOpen([]string{"A"}) // next step: nothing new
+	w.SetOpen(nil)           // turn ends
+	w.Apply(Event{Session: "A", Hook: HookPostToolUse, Tool: "Bash", OK: true, At: 10})
+	w.SetOpen([]string{"A"}) // next turn opens in the same step as its first event
+	if a.Turn[IronOre] != 0 || a.Turn[Coal] != PerEvent {
+		t.Fatalf("second turn: %v", a.Turn)
+	}
+}
+
+func TestEnqueueFullQueue(t *testing.T) {
+	w := New()
+	w.SetOpen([]string{"A"})
+	for i := 0; i < IntakeQueueMax-1; i++ {
+		w.Enqueue("A", Coal)
+	}
+	if g := w.Apply(Event{Session: "A", Hook: HookPostToolUse, Tool: "Bash", OK: true, At: 0}); g.N != 1 {
+		t.Fatalf("one slot left: %+v", g)
+	}
+	if g := w.Apply(Event{Session: "A", Hook: HookPostToolUse, Tool: "Bash", OK: true, At: 1}); g.N != 0 || g.Item != Coal {
+		t.Fatalf("full: %+v", g)
+	}
+	if got := w.Session("A").Turn[Coal]; got != IntakeQueueMax {
+		t.Fatalf("tally counted dropped items: %d", got)
+	}
+}
+
+func TestMoveRelinksBelts(t *testing.T) {
+	w := New()
+	w.Place(Conveyor, 3, 3, E, "")
+	w.Place(Conveyor, 4, 3, E, "")
+	mid, _ := w.Place(Conveyor, 4, 6, E, "") // off the line
+	dock, _ := w.Place(Dock, 6, 3, E, "")
+	steps(w, 5) // primes the update order
+	w.Piece(mid).Items = []BeltItem{{Item: Coal, Pos: 500}}
+	if err := w.Move(mid, 5, 3); err != nil {
+		t.Fatal(err)
+	}
+	steps(w, 30)
+	if s := w.Piece(dock).Stock; s == nil || s[Coal] != 1 {
+		t.Fatalf("item did not reach the dock: %+v", s)
+	}
+}
