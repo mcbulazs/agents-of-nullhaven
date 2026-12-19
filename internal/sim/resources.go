@@ -31,10 +31,11 @@ func ItemFor(tool string, ok bool) Item {
 
 // Gave is what one event gave the factory.
 type Gave struct {
-	Item    Item   // PostToolUse: the raw material
-	N       int    // PostToolUse: how many were queued (0 when rate-limited or the queue is full)
-	Shipped Counts // Stop that shipped: what left the docks
-	Ship    bool   // the event shipped (Shipped may still be empty)
+	Item    Item       // PostToolUse: the raw material
+	N       int        // PostToolUse: how many were queued (0 when rate-limited or the queue is full)
+	Shipped Counts     // Stop that shipped: what left the docks
+	Ship    bool       // the event shipped (Shipped may still be empty)
+	Settled Settlement // Stop that shipped: what the turn end did to the orders
 }
 
 // Apply feeds one event to the factory. Whether an intake is open is not decided
@@ -61,6 +62,7 @@ func (w *World) Apply(ev Event) (g Gave) {
 		w.session(ev.Session)
 		if !ev.Stale {
 			g.Shipped, g.Ship = w.Ship(), true
+			g.Settled = w.settle(g.Shipped)
 		}
 	case HookSessionEnd:
 		if ev.Stale {

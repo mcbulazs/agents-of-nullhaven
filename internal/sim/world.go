@@ -41,6 +41,10 @@ type World struct {
 	Recycled int      `json:"recycled,omitempty"` // slag ever recycled
 	Unlocked []string `json:"research,omitempty"` // research bought, in order
 
+	Orders    []*Order `json:"orders,omitempty"`     // offered, oldest first
+	NextOrder int      `json:"next_order,omitempty"` // last order id given
+	Rand      uint64   `json:"rand,omitempty"`       // order generator state
+
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
 	order []*Piece       // update order, nil = recompute
@@ -52,6 +56,7 @@ type World struct {
 func New() *World {
 	w := &World{W: StartW, H: StartH, NextID: 1, Credits: StartCredits, Economy: true}
 	w.reindex()
+	w.fillOrders()
 	return w
 }
 
@@ -78,6 +83,14 @@ func Decode(data []byte) (*World, error) {
 		}
 		seenNode[id] = true
 	}
+	for _, o := range w.Orders {
+		if err := o.check(); err != nil {
+			return nil, err
+		}
+		if o.ID > w.NextOrder {
+			return nil, fmt.Errorf("%w: order id past next_order", ErrBadState)
+		}
+	}
 	if w.W <= 0 || w.H <= 0 || w.W > MaxSize || w.H > MaxSize {
 		return nil, fmt.Errorf("bad floor size %dx%d", w.W, w.H)
 	}
@@ -99,6 +112,7 @@ func Decode(data []byte) (*World, error) {
 	if err := w.reindex(); err != nil {
 		return nil, err
 	}
+	w.fillOrders()
 	return w, nil
 }
 

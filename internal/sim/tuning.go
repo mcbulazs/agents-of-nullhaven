@@ -141,3 +141,23 @@ const (
 	OverflowTicks = 2 * TicksPerSecond
 	OverflowReach = 6
 )
+
+// Orders. Sizes and rewards are a first guess for playtesting (Penpot examples:
+// 30 gears in 3 turns → ₵400 · RP 6, 12 circuits → ₵900 · RP 14, 50 slag → ₵150 · RP 4).
+const (
+	OrderMinTurns, OrderMaxTurns = 3, 6
+	// OrderBonusPct: a ship order pays this share of its goods' price on top of
+	// the shipping pay itself.
+	OrderBonusPct = 50
+	// OrderMinRP plus one RP per OrderValuePerRP ₵ of goods.
+	OrderMinRP      = 2
+	OrderValuePerRP = 100
+	// Recycle orders pay OrderSlagCredits ₵ per slag and one RP per OrderSlagPerRP.
+	OrderSlagCredits = 3
+	OrderSlagPerRP   = 20
+	// OrderSeed starts the order generator of a new world.
+	OrderSeed uint64 = 0x9E3779B97F4A7C15
+)
+
+// OrderPerTurn is how many of an item an order asks per turn it gives.
+var OrderPerTurn = counts(Gear, 5, IronPlate, 10, CopperWire, 10, Slag, 6, Circuit, 2, Lens, 1)

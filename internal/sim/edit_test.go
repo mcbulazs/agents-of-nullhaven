@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"math"
+	"reflect"
 	"testing"
 )
 
@@ -317,7 +318,7 @@ func TestApplyResults(t *testing.T) {
 		t.Errorf("rate limited: %+v", g)
 	}
 	// a full queue also gives nothing
-	if g := w.Apply(Event{Session: "A", Hook: HookUserPromptSubmit}); g != (Gave{}) {
+	if g := w.Apply(Event{Session: "A", Hook: HookUserPromptSubmit}); !reflect.DeepEqual(g, Gave{}) {
 		t.Errorf("prompt: %+v", g)
 	}
 

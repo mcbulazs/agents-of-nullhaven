@@ -97,6 +97,7 @@ func (w *World) Research(id string) error {
 	if id == Expansion1 {
 		w.grow(ExpandW, ExpandH)
 	}
+	w.fillOrders()
 	return nil
 }
 
