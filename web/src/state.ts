@@ -31,7 +31,8 @@ export interface FactoryState {
   tick: number;
   receivedAt: number; // ms, client clock, when `tick` arrived
   feed: FeedEntry[];
-  done: DoneSignal | null;
+  done: DoneSignal | null; // the latest done signal, any session
+  doneAt: ReadonlyMap<string, number>; // per session: ms (client clock) of its last Stop; cleared when its intake opens again
 }
 
 export type Action = ServerMsg | { type: "connection"; connected: boolean };
@@ -52,12 +53,30 @@ export const initialState: FactoryState = {
   receivedAt: 0,
   feed: [],
   done: null,
+  doneAt: new Map(),
 };
 
 function indexCells(pieces: ReadonlyMap<number, Piece>, w: number): Map<number, number> {
   const idx = new Map<number, number>();
   for (const p of pieces.values()) for (const [x, y] of cells(p)) idx.set(y * w + x, p.id);
   return idx;
+}
+
+/** Drops done marks of sessions that are open (again) or no longer known; returns the same map if nothing changes. */
+function pruneDone(doneAt: ReadonlyMap<string, number>, prev: readonly Session[], next: readonly Session[], reopenOnly: boolean): ReadonlyMap<string, number> {
+  if (doneAt.size === 0) return doneAt;
+  const wasOpen = new Set(prev.filter((x) => x.open).map((x) => x.id));
+  const known = new Set(next.map((x) => x.id));
+  let out: Map<string, number> | null = null;
+  for (const id of doneAt.keys()) {
+    const sess = next.find((x) => x.id === id);
+    // hello: a fresh view of the world, so keep marks only for known, closed sessions.
+    // diff: clear only on a closed -> open transition, so a done that arrives just before
+    // the diff showing the close is not wiped by a stale open flag.
+    const drop = reopenOnly ? !!sess?.open && !wasOpen.has(id) : !known.has(id) || !!sess?.open;
+    if (drop) (out ??= new Map(doneAt)).delete(id);
+  }
+  return out ?? doneAt;
 }
 
 function mergeFeed(old: FeedEntry[], add: FeedEntry[]): FeedEntry[] {
@@ -94,6 +113,7 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
         tick: msg.tick,
         receivedAt: now,
         feed: mergeFeed([], msg.feed),
+        doneAt: pruneDone(s.doneAt, s.sessions, msg.sessions, false),
       };
     }
     case "diff": {
@@ -109,12 +129,17 @@ export function apply(s: FactoryState, msg: Action, now: number): FactoryState {
         running: msg.running,
         tick: msg.tick,
         receivedAt: now,
+        doneAt: pruneDone(s.doneAt, s.sessions, msg.sessions, true),
       };
     }
     case "feed":
       return { ...s, feed: mergeFeed(s.feed, msg.entries) };
     case "done":
-      return { ...s, done: { session: msg.session, machine: msg.machine, project: msg.project, at: now } };
+      return {
+        ...s,
+        done: { session: msg.session, machine: msg.machine, project: msg.project, at: now },
+        doneAt: new Map(s.doneAt).set(msg.session, now),
+      };
     default:
       return s; // acks, and message types this client doesn't know
   }

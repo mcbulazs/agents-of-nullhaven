@@ -6,8 +6,8 @@ import { fmtNum, pillState, TOP_ITEMS } from "./model";
 
 function Pill() {
   const sessions = useFactory((s) => s.sessions);
-  const done = useFactory((s) => s.done);
-  const pill = pillState({ sessions, done }, useNow());
+  const doneAt = useFactory((s) => s.doneAt);
+  const pill = pillState({ sessions, doneAt }, useNow());
   return (
     <span className={`pill ${pill.kind}`}>
       <i>●</i> {pill.text}

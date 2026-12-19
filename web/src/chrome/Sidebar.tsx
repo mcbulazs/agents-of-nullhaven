@@ -1,14 +1,14 @@
 import { useFactory } from "../store";
-import { itemColors, ui } from "../theme";
+import { itemTextColor, ui } from "../theme";
 import { useNow } from "./clock";
 import { feedOpacity, feedRows, intakeCards } from "./model";
 
 export function Sidebar() {
   const sessions = useFactory((s) => s.sessions);
-  const done = useFactory((s) => s.done);
+  const doneAt = useFactory((s) => s.doneAt);
   const feed = useFactory((s) => s.feed);
   const now = useNow();
-  const cards = intakeCards({ sessions, done }, now);
+  const cards = intakeCards({ sessions, doneAt }, now);
   const rows = feedRows(feed);
   return (
     <aside className="sidebar">
@@ -30,7 +30,7 @@ export function Sidebar() {
         {rows.map((r, i) => (
           <div className="feed-row" key={r.id} style={{ opacity: feedOpacity(i) }}>
             <span>{r.tool}</span>
-            <span style={{ color: r.shipped ? ui.done : r.item ? itemColors[r.item] : ui.dim }}>{r.text}</span>
+            <span style={{ color: r.shipped ? ui.done : r.item ? itemTextColor(r.item) : ui.dim }}>{r.text}</span>
           </div>
         ))}
       </div>

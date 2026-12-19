@@ -1,5 +1,5 @@
 import type { Counts, FeedEntry, ItemName, Session } from "../proto";
-import type { DoneSignal, FactoryState } from "../state";
+import type { FactoryState } from "../state";
 
 /** A done signal counts as "just finished" for this long (ms). */
 export const DONE_WINDOW = 5 * 60 * 1000;
@@ -31,8 +31,8 @@ const TALLY_ORDER: ItemName[] = ["iron_ore", "copper_ore", "coal", "crystal", "s
 export const TOP_ITEMS = TALLY_ORDER;
 
 /** 1840 -> "1,840" (fixed locale, so tests do not depend on the machine). */
-export function fmtNum(n: number): string {
-  const v = Math.trunc(n);
+export function fmtNum(n: number | undefined | null): string {
+  const v = Number.isFinite(n) ? Math.trunc(n as number) : 0;
   const s = Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return v < 0 ? "-" + s : s;
 }
@@ -47,21 +47,21 @@ export function openSessions(sessions: readonly Session[]): Session[] {
   return sessions.filter((s) => s.open && !s.ended);
 }
 
-function recentDone(done: DoneSignal | null, now: number): boolean {
-  return !!done && now - done.at < DONE_WINDOW;
+function recentDone(at: number | undefined, now: number): boolean {
+  return at !== undefined && now - at < DONE_WINDOW;
 }
 
-export function pillState(s: Pick<FactoryState, "sessions" | "done">, now: number): Pill {
+export function pillState(s: Pick<FactoryState, "sessions" | "doneAt">, now: number): Pill {
   const n = openSessions(s.sessions).length;
   if (n > 0) return { kind: "working", text: `CLAUDE WORKING · ${n} ${n === 1 ? "session" : "sessions"}` };
-  if (recentDone(s.done, now)) return { kind: "done", text: "CLAUDE DONE · factory paused" };
+  if (openSessions(s.sessions).length === 0 && s.sessions.some((x) => !x.ended && recentDone(s.doneAt.get(x.id), now))) return { kind: "done", text: "CLAUDE DONE · factory paused" };
   return { kind: "idle", text: "IDLE · factory paused" };
 }
 
 /** "+38 iron +21 copper +9 coal", non-zero only, in a fixed order. */
 export function tally(c: Counts): string {
   return TALLY_ORDER.filter((k) => (c[k] ?? 0) > 0)
-    .map((k) => `+${c[k]} ${ITEM_SHORT[k]}`)
+    .map((k) => `+${fmtNum(c[k])} ${ITEM_SHORT[k]}`)
     .join(" ");
 }
 
@@ -90,7 +90,7 @@ export interface IntakeCard {
 }
 
 /** Cards for the sidebar: open first, then recently done, then idle; ended sessions are hidden. */
-export function intakeCards(s: Pick<FactoryState, "sessions" | "done">, now: number): IntakeCard[] {
+export function intakeCards(s: Pick<FactoryState, "sessions" | "doneAt">, now: number): IntakeCard[] {
   const rank: Record<CardState, number> = { open: 0, done: 1, idle: 2 };
   const cards = s.sessions
     .filter((x) => !x.ended)
@@ -100,8 +100,9 @@ export function intakeCards(s: Pick<FactoryState, "sessions" | "done">, now: num
         const el = x.opened_at > 0 ? fmtElapsed(now - x.opened_at) : "00:00";
         return { i, id: x.id, state: "open", title, line: `working ${el}`, tally: tally(x.turn) };
       }
-      if (s.done && s.done.session === x.id && recentDone(s.done, now)) {
-        return { i, id: x.id, state: "done", title, line: `done · ${agoText(now - s.done.at)}`, tally: tally(x.turn) };
+      const at = s.doneAt.get(x.id);
+      if (at !== undefined && recentDone(at, now)) {
+        return { i, id: x.id, state: "done", title, line: `done · ${agoText(now - at)}`, tally: tally(x.turn) };
       }
       return { i, id: x.id, state: "idle", title, line: "idle · intake closed", tally: "" };
     });
@@ -139,7 +140,7 @@ export function feedRow(e: FeedEntry): FeedRow | null {
   return {
     id: e.id,
     tool,
-    text: e.item ? `+${e.n} ${ITEM_LABEL[e.item]}` : "",
+    text: e.item ? `+${fmtNum(e.n)} ${ITEM_LABEL[e.item]}` : "",
     item: e.item,
     shipped: false,
     failed: !e.ok,

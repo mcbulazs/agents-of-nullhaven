@@ -1,7 +1,7 @@
 // Screenshot harness: drives the preview server (http://preview:8080) with a headless browser.
 // Env: TW_TOKEN_LAPTOP, TW_TOKEN_PC (machine tokens), BASE (default http://preview:8080), OUT (default /src/.cache/shots).
 // Shots: 00-empty, 01-built (intakes open, factory built, belts empty), 02-running (items on belts),
-// 03-paused (both turns stopped), 04..06 palette, 07/08 inspector (assembler, smelter), 09/10 move mode.
+// 03-paused (both turns stopped), 04..06 palette, 07/08 inspector (assembler, smelter), 09/10 move mode, 11 at 1280x800.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 
@@ -164,4 +164,9 @@ await shot("09-move-ghost");
 await mouse.click(...at(12, 9));
 await sleep(500);
 await shot("10-moved");
+// 1280x800: sidebar 340 + palette 72 leave the floor ~836px; it must scale down without overlap.
+await page.keyboard.press("Escape");
+await page.setViewportSize({ width: 1280, height: 800 });
+await sleep(600);
+await shot("11-1280x800");
 await browser.close();

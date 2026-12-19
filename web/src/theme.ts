@@ -37,3 +37,10 @@ export const itemColors: Record<ItemName, string> = {
   gear: "#C9D2DC",
   circuit: "#3FB68B",
 };
+
+/** Item colour for text on a dark panel: items too dark to read (coal) fall back to the dim text colour. */
+export function itemTextColor(item: ItemName): string {
+  const c = itemColors[item];
+  const luma = (parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114) / 255;
+  return luma < 0.35 ? ui.dim : c;
+}

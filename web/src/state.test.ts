@@ -65,6 +65,34 @@ describe("reducer", () => {
   });
 });
 
+describe("done per session", () => {
+  const ses = (id: string, open: boolean) => ({ id, open, ended: false, queue: 0, turn: {}, machine: "m", project: "p", opened_at: 0 });
+  it("tracks each session and clears one when its intake opens again", () => {
+    let s = apply(initialState, hello({ sessions: [ses("a", true), ses("b", true)] }), 0);
+    s = apply(s, diff({ sessions: [ses("a", false), ses("b", true)] }), 1);
+    s = apply(s, { type: "done", session: "a", machine: "m", project: "p" }, 100);
+    s = apply(s, diff({ sessions: [ses("a", false), ses("b", false)] }), 2);
+    s = apply(s, { type: "done", session: "b", machine: "m", project: "p" }, 200);
+    expect([...s.doneAt]).toEqual([["a", 100], ["b", 200]]);
+    expect(s.done?.session).toBe("b");
+    s = apply(s, diff({ sessions: [ses("a", true), ses("b", false)] }), 3);
+    expect([...s.doneAt]).toEqual([["b", 200]]);
+  });
+  it("a done arriving before the diff that closes the session survives that diff", () => {
+    let s = apply(initialState, hello({ sessions: [ses("a", true)] }), 0);
+    s = apply(s, { type: "done", session: "a", machine: "m", project: "p" }, 100);
+    s = apply(s, diff({ sessions: [ses("a", false)] }), 1);
+    expect(s.doneAt.get("a")).toBe(100);
+  });
+  it("hello keeps marks of known closed sessions only", () => {
+    let s = apply(initialState, hello({ sessions: [ses("a", false), ses("b", false)] }), 0);
+    s = apply(s, { type: "done", session: "a", machine: "m", project: "p" }, 100);
+    s = apply(s, { type: "done", session: "b", machine: "m", project: "p" }, 200);
+    s = apply(s, hello({ sessions: [ses("a", false)] }), 300);
+    expect([...s.doneAt]).toEqual([["a", 100]]);
+  });
+});
+
 describe("interpolation", () => {
   it("advances at BeltSpeed per tick and clamps at the tile end", () => {
     expect(beltItemPos(100, 2)).toBe(350);

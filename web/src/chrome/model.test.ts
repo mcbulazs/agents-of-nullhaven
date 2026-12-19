@@ -4,7 +4,7 @@ import { agoText, feedOpacity, feedRow, feedRows, fmtElapsed, fmtNum, intakeCard
 
 const sess = (o: Partial<Session>): Session => ({ id: "a", open: false, ended: false, queue: 0, turn: {}, machine: "laptop", project: "p", opened_at: 0, ...o });
 const NOW = 1_000_000_000;
-const done = (session: string, ago = 1000) => ({ session, machine: "m", project: "p", at: NOW - ago });
+const done = (session: string, ago = 1000) => ({ doneAt: new Map([[session, NOW - ago]]) });
 
 describe("fmtNum", () => {
   it("groups thousands", () => {
@@ -13,23 +13,32 @@ describe("fmtNum", () => {
     expect(fmtNum(1840)).toBe("1,840");
     expect(fmtNum(1234567)).toBe("1,234,567");
     expect(fmtNum(-1500)).toBe("-1,500");
+    expect(fmtNum(undefined)).toBe("0");
+    expect(fmtNum(NaN)).toBe("0");
   });
 });
 
 describe("pillState", () => {
   it("working with n sessions", () => {
     const s = [sess({ id: "a", open: true }), sess({ id: "b", open: true }), sess({ id: "c", ended: true, open: true })];
-    expect(pillState({ sessions: s, done: null }, NOW)).toEqual({ kind: "working", text: "CLAUDE WORKING · 2 sessions" });
-    expect(pillState({ sessions: s.slice(0, 1), done: null }, NOW).text).toBe("CLAUDE WORKING · 1 session");
+    expect(pillState({ sessions: s, doneAt: new Map() }, NOW)).toEqual({ kind: "working", text: "CLAUDE WORKING · 2 sessions" });
+    expect(pillState({ sessions: s.slice(0, 1), doneAt: new Map() }, NOW).text).toBe("CLAUDE WORKING · 1 session");
   });
   it("done while recent, idle after", () => {
     const s = [sess({})];
-    expect(pillState({ sessions: s, done: done("a") }, NOW)).toEqual({ kind: "done", text: "CLAUDE DONE · factory paused" });
-    expect(pillState({ sessions: s, done: done("a", 6 * 60000) }, NOW)).toEqual({ kind: "idle", text: "IDLE · factory paused" });
-    expect(pillState({ sessions: [], done: null }, NOW).kind).toBe("idle");
+    expect(pillState({ sessions: s, ...done("a") }, NOW)).toEqual({ kind: "done", text: "CLAUDE DONE · factory paused" });
+    expect(pillState({ sessions: s, ...done("a", 6 * 60000) }, NOW)).toEqual({ kind: "idle", text: "IDLE · factory paused" });
+    expect(pillState({ sessions: [], doneAt: new Map() }, NOW).kind).toBe("idle");
+  });
+  it("ended sessions do not make the pill done", () => {
+    expect(pillState({ sessions: [sess({ ended: true })], ...done("a") }, NOW).kind).toBe("idle");
+  });
+  it("done with two sessions", () => {
+    const doneAt = new Map([["a", NOW - 1000]]);
+    expect(pillState({ sessions: [sess({ id: "a" }), sess({ id: "b" })], doneAt }, NOW).kind).toBe("done");
   });
   it("working beats done", () => {
-    expect(pillState({ sessions: [sess({ open: true })], done: done("a") }, NOW).kind).toBe("working");
+    expect(pillState({ sessions: [sess({ open: true })], ...done("a") }, NOW).kind).toBe("working");
   });
 });
 
@@ -58,14 +67,23 @@ describe("intakeCards", () => {
       sess({ id: "gone", ended: true }),
       sess({ id: "w", open: true, opened_at: NOW - 192_000, turn: { iron_ore: 38, coal: 9 }, project: "work" }),
     ];
-    const c = intakeCards({ sessions, done: done("fin", 4 * 60000 + 1) }, NOW);
+    const c = intakeCards({ sessions, ...done("fin", 4 * 60000 + 1) }, NOW);
     expect(c.map((x) => x.id)).toEqual(["w", "fin", "idle"]);
     expect(c[0]).toMatchObject({ state: "open", title: "laptop · work", line: "working 03:12", tally: "+38 iron +9 coal" });
     expect(c[1]).toMatchObject({ state: "done", line: "done · 4 min ago" });
     expect(c[2]).toMatchObject({ state: "idle", line: "idle · intake closed", tally: "" });
   });
+  it("tracks done per session", () => {
+    const doneAt = new Map([["a", NOW - 3 * 60000], ["b", NOW - 1000]]);
+    const c = intakeCards({ sessions: [sess({ id: "a" }), sess({ id: "b" })], doneAt }, NOW);
+    expect(c.map((x) => [x.id, x.state, x.line])).toEqual([["a", "done", "done · 3 min ago"], ["b", "done", "done · just now"]]);
+  });
+  it("clamps elapsed for a future or missing opened_at", () => {
+    expect(intakeCards({ sessions: [sess({ open: true, opened_at: NOW + 5000 })], doneAt: new Map() }, NOW)[0]?.line).toBe("working 00:00");
+    expect(intakeCards({ sessions: [sess({ open: true, opened_at: 0 })], doneAt: new Map() }, NOW)[0]?.line).toBe("working 00:00");
+  });
   it("a stale done is idle", () => {
-    const c = intakeCards({ sessions: [sess({ id: "a" })], done: done("a", 10 * 60000) }, NOW);
+    const c = intakeCards({ sessions: [sess({ id: "a" })], ...done("a", 10 * 60000) }, NOW);
     expect(c[0]?.state).toBe("idle");
   });
 });
