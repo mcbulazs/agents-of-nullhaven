@@ -78,3 +78,14 @@ func assemblerRecipe(name string) (Recipe, bool) {
 	}
 	return Recipe{}, false
 }
+
+// StartCredits is what a new factory (or one saved before credits existed) starts with.
+const StartCredits = 300
+
+// Costs is what placing a piece costs; removing it refunds the same. Belts, splitters
+// and mergers are free. Intakes are the game's.
+var Costs = [numKinds]int{Smelter: 40, Assembler: 60, Dock: 80, Recycler: 50, Boiler: 50, Storage: 30}
+
+// Prices is what one shipped item pays.
+var Prices = counts(IronOre, 1, CopperOre, 1, Coal, 1, Crystal, 10,
+	IronPlate, 3, CopperWire, 3, Gear, 20, Circuit, 90)

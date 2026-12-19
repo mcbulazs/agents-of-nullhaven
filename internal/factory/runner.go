@@ -164,7 +164,8 @@ func (r *Runner) Step(ctx context.Context) (bool, error) {
 func (r *Runner) Save(ctx context.Context) error {
 	r.mu.Lock()
 	data, err := r.world.Encode()
-	f := store.Factory{Version: sim.SnapshotVersion, Tick: r.world.Tick, EventCursor: r.cursor, World: data, SavedAt: r.now()}
+	f := store.Factory{Version: sim.SnapshotVersion, Tick: r.world.Tick, EventCursor: r.cursor, World: data,
+		Credits: r.world.Credits, RP: r.world.RP, SavedAt: r.now()}
 	r.mu.Unlock()
 	if err != nil {
 		return err

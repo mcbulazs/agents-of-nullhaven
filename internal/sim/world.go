@@ -14,6 +14,7 @@ var (
 	ErrNoPiece     = errors.New("no such piece")
 	ErrBadPiece    = errors.New("bad piece")
 	ErrBadState    = errors.New("bad snapshot state")
+	ErrNoCredits   = errors.New("not enough ₵")
 )
 
 // SnapshotVersion is the format of World's JSON. Bump it (and teach Decode the old
@@ -33,6 +34,10 @@ type World struct {
 	Seq      int64      `json:"seq,omitempty"`      // counts intake openings (orders ports by age)
 	Shipped  Counts     `json:"shipped"`            // everything ever shipped
 
+	Credits int  `json:"credits"`           // ₵: shipping pays, machines cost
+	RP      int  `json:"rp"`                // research points: orders pay
+	Economy bool `json:"economy,omitempty"` // credits exist; false in snapshots from before P4
+
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
 	order []*Piece       // update order, nil = recompute
@@ -40,7 +45,7 @@ type World struct {
 
 // New returns an empty floor of the starting size.
 func New() *World {
-	w := &World{W: StartW, H: StartH, NextID: 1}
+	w := &World{W: StartW, H: StartH, NextID: 1, Credits: StartCredits, Economy: true}
 	w.reindex()
 	return w
 }
@@ -54,6 +59,12 @@ func Decode(data []byte) (*World, error) {
 	}
 	if w.W == 0 && w.H == 0 {
 		w.W, w.H = StartW, StartH
+	}
+	if !w.Economy { // a layout or a snapshot from before credits: pieces already there stay free
+		w.Credits, w.Economy = StartCredits, true
+	}
+	if w.Credits < 0 || w.RP < 0 {
+		return nil, fmt.Errorf("%w: negative credits or rp", ErrBadState)
 	}
 	if w.W <= 0 || w.H <= 0 || w.W > MaxSize || w.H > MaxSize {
 		return nil, fmt.Errorf("bad floor size %dx%d", w.W, w.H)
@@ -174,7 +185,14 @@ func (w *World) Place(k Kind, x, y int, d Dir, recipe string) (int, error) {
 	if k == Intake {
 		return 0, fmt.Errorf("%w: intakes are placed by the game", ErrBadPiece)
 	}
-	return w.add(&Piece{Kind: k, X: x, Y: y, Dir: d, Recipe: recipe})
+	if k > 0 && k < numKinds && Costs[k] > w.Credits {
+		return 0, ErrNoCredits
+	}
+	id, err := w.add(&Piece{Kind: k, X: x, Y: y, Dir: d, Recipe: recipe})
+	if err == nil {
+		w.Credits -= Costs[k]
+	}
+	return id, err
 }
 
 func (w *World) add(p *Piece) (int, error) {
@@ -277,6 +295,7 @@ func (w *World) Remove(id int) error {
 		return fmt.Errorf("%w: intakes are removed by the game", ErrBadPiece)
 	}
 	w.remove(p)
+	w.Credits += Costs[p.Kind]
 	return nil
 }
 

@@ -12,7 +12,17 @@ func (w *World) dockAccept(p *Piece, it Item) bool {
 	return true
 }
 
-// Ship sends every dock's stock away (a turn finished) and returns what was shipped.
+// Value is what goods c pay when shipped.
+func Value(c Counts) int {
+	v := 0
+	for it, n := range c {
+		v += n * Prices[it]
+	}
+	return v
+}
+
+// Ship sends every dock's stock away (a turn finished), pays for it and returns what
+// was shipped.
 func (w *World) Ship() Counts {
 	var c Counts
 	for _, p := range w.Pieces {
@@ -22,5 +32,6 @@ func (w *World) Ship() Counts {
 		}
 	}
 	w.Shipped.Add(c)
+	w.Credits += Value(c)
 	return c
 }
