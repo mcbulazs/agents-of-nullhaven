@@ -1,9 +1,14 @@
-# tokenworks · game loop (draft 2, 2026-12-19)
+# Agents of Nullhaven (AoN) · game loop (draft 2, 2026-12-19)
+
+**Name (user's pick, 2026-12-19): Agents of Nullhaven, AoN** (read as "eon": a game that never
+ends). Nullhaven is the realm: a haven built on *null*, a fantasy place with a quiet developer
+joke. The guilds' territories (3.4) lie in Nullhaven. The repo and code still say `tokenworks`
+for now.
 
 The plan for the game's loop, decided in a design conversation with the user on 2026-12-19.
 It replaces the factory game (`docs/spec.md`, the Penpot file, and `core-loop.md`, now shelved).
-**The setting is not decided yet:** words like hero, encounter, loot, world, base and guild are
-placeholders for whatever the theme turns out to be.
+**The setting is not decided yet** beyond the name, which leans fantasy: words like hero,
+encounter, loot, world, base and guild are placeholders for whatever the theme turns out to be.
 
 Shaped like Shakes & Fidget in structure (a hero, short check-ins, side modes added over time),
 with our own world, art and rules.
@@ -455,7 +460,8 @@ Every feature, before it's built, answers these with "no":
 1. ~~How an encounter plays~~: decided, auto-battle with key choices (4.1).
 2. **Attention level:** mostly glance (30 s) or mostly play (2–3 min)? Auto-battle supports
    both; the prototype shows which one feels better as the default.
-3. **Setting and theme**, and the game's name.
+3. **Setting and theme** (the name is decided: Agents of Nullhaven; it leans fantasy). Before
+   going public: a trademark and domain check for the name.
 4. **Cap size** (10?) and rested size (+5?).
 5. **Hook install:** a Claude Code plugin (one command inside Claude Code) or a script? Check
    that plugins can bundle the hooks we need.
