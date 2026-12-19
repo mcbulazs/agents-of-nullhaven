@@ -17,6 +17,8 @@ commands:
   token list             list machines
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
+  grant [-credits N] [-rp N] [-research a,b]
+                         add ₵ and RP to the saved factory, unlock research (server stopped)
 
 environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required)
 `
@@ -33,6 +35,8 @@ func main() {
 		err = tokenCmd(os.Args[2:])
 	case "replay":
 		err = replayCmd(os.Args[2:])
+	case "grant":
+		err = grantCmd(os.Args[2:])
 	default:
 		fail(nil)
 	}

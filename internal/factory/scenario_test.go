@@ -26,9 +26,12 @@ type harness struct {
 }
 
 // newHarness saves the starter layout as the factory and starts a runner on it.
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T) *harness { return newHarnessOn(t, "starter") }
+
+// newHarnessOn is newHarness on testdata/layouts/<layout>.json.
+func newHarnessOn(t *testing.T, layout string) *harness {
 	f := newFixture(t)
-	b, err := os.ReadFile("../../testdata/layouts/starter.json")
+	b, err := os.ReadFile("../../testdata/layouts/" + layout + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -159,3 +159,21 @@ Assemblers already set to circuit in an old snapshot keep running; picking a loc
 6. Screenshot harness: done screen and research shots; `byhand` researches Circuits first.
 7. Balance pass with `tools/day` and a replayed real day.
 8. Done check: the user plays a real work day on :8088; fix what isn't fun; README, memory, push.
+
+## P4a · after the run
+
+- Done check: `TestScenarioWorkday` plays `testdata/scenarios/workday.jsonl` (12 turns, two
+  sessions, a debugging turn) on `testdata/layouts/workday.json` through the store and
+  runner: shipping pays, orders fill and pay, research is bought, the boiler powers machines,
+  the recycler keeps slag off the floor, the factory waits between turns.
+- The work-day layout sorts without filters: every machine refuses what it can't use, so a
+  splitter skips it, and the line ends in a splitter between the dock (refuses slag) and the
+  recycler (takes only slag).
+- `tools/day` (seed 1, 12 turns) shows what P4b's balance pass must fix: ₵ pile up
+  (300 → ~2,900) with little to spend on, and RP come slowly (3 orders paid, 5 RP: only
+  Sorter filters). Most copper ends up as wire in the dock; iron ore often passes the smelters.
+- `tokenworks grant` (credits, RP, research; server stopped) seeds test servers: the
+  screenshot harness grants ₵1000 and Circuits, since the 02 factory costs ₵310 and switches
+  an assembler to circuit.
+- The tests' `newPowered` world counts every machine as powered and has circuits and lens
+  unlocked, for tests about machines rather than power or research.

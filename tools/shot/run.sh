@@ -10,5 +10,7 @@ docker compose --profile tools build preview
 TW_TOKEN_LAPTOP=$(docker compose --profile tools run --rm preview token add laptop)
 TW_TOKEN_PC=$(docker compose --profile tools run --rm preview token add pc)
 export TW_TOKEN_LAPTOP TW_TOKEN_PC
+# The 02 factory costs more than a new factory's ₵, and its assembler switches to circuit.
+docker compose --profile tools run --rm preview grant -credits 1000 -research sorter_filters,circuits
 docker compose --profile tools up -d preview
 docker compose --profile tools run --rm -e TW_TOKEN_LAPTOP -e TW_TOKEN_PC -e MODE="${1:-shot}" shot

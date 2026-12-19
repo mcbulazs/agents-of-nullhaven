@@ -4,12 +4,14 @@ A factory game you play while Claude Code works. Claude Code hooks send event me
 name, success, session id; never prompts, paths or file contents) to a Go server, which turns
 them into factory resources. The factory only runs while Claude is working.
 
-Status: P3 (factory UI) done. See `docs/spec.md` and `docs/plans/`.
+Status: P4a (game rules: credits, power, recycler, storage, research, orders, turn report)
+done; P4b (their UI) next. See `docs/spec.md` and `docs/plans/`.
 
 ## Layout
 
 - `internal/sim`: the factory itself. Pure and deterministic (no clock, no I/O): grid,
-  belts, splitter, merger, smelter, assembler, dock, intake ports, events → resources.
+  belts, splitter (with filters), merger, smelter, assembler, recycler, boiler, storage,
+  dock, intake ports, events → resources; credits, research, orders and the turn report.
   All tunable numbers are in `internal/sim/tuning.go`.
 - `internal/factory`: the runner. Feeds new events from the log to the world, ticks
   10/s while an intake is open, saves a snapshot (table `factory`) on pause, every 30 s
@@ -18,8 +20,10 @@ Status: P3 (factory UI) done. See `docs/spec.md` and `docs/plans/`.
   (git-ignored), which `internal/web` embeds and the server serves at `/`; without a build
   it serves a placeholder page.
 - `internal/store`, `internal/server`, `internal/intake`, `internal/auth`: ingest (P1).
-- `testdata/scenarios`: recorded event streams; `testdata/layouts/starter.json`: the
-  factory the scenario tests run.
+- `testdata/scenarios`: recorded event streams; `testdata/layouts/`: the factories the
+  scenario tests run (`workday.json` with `workday.jsonl` is the P4a done check).
+- `tools/day`: plays a scripted work day headless and prints ₵, RP, orders and shipments
+  per turn, for balancing (`docker compose run --rm test go run ./tools/day -turns 30`).
 
 ## Dev
 
@@ -30,6 +34,10 @@ cp .env.example .env               # then set TOKEN_PEPPER (openssl rand -hex 32
 docker compose up -d --build app   # server on :8088 (debug page: /debug)
 docker compose run --rm test       # go test ./...
 ```
+
+`tokenworks grant -credits 1000 -rp 20 -research sorter_filters,circuits` adds ₵ and RP to the
+saved factory and unlocks research, for test servers and playtesting; stop the server first
+(`docker compose stop app && docker compose run --rm app grant ... && docker compose start app`).
 
 Web UI (no Node on the host; `node_modules` is created in `web/` by the container):
 

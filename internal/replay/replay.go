@@ -29,14 +29,14 @@ import (
 
 // Step is one scenario line.
 type Step struct {
-	Wait    int    `json:"wait"`
+	Wait    int    `json:"wait,omitempty"`
 	Session string `json:"session"`
-	Project string `json:"project"`
+	Project string `json:"project,omitempty"`
 	Hook    string `json:"hook"`
-	Tool    string `json:"tool"`
-	OK      *bool  `json:"ok"`
-	ID      string `json:"id"`
-	Late    int    `json:"late"`
+	Tool    string `json:"tool,omitempty"`
+	OK      *bool  `json:"ok,omitempty"`
+	ID      string `json:"id,omitempty"`
+	Late    int    `json:"late,omitempty"`
 }
 
 // Config says where and how to replay.
