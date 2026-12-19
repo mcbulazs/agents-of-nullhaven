@@ -75,6 +75,18 @@ comes from the agent's style over the last ~14 days, and drifts slowly. The play
 it; they build gear and skills around it. All personalities are equally strong, just different.
 Each agent the player uses has its own hero, so a roster forms by itself.
 
+**Roster (user's pick, 2026-12-19): one hero per agent.** The agent *is* the hero; the player
+picks each hero's class (4.1). To keep the roster from splitting the game:
+
+- **Per hero:** class, personality, level, equipped gear.
+- **Per player (shared):** the gear stash (any hero can equip anything), gold and materials,
+  the base, the guild, the daily cap.
+- A card made by an agent is played by that agent's hero.
+- More agents give variety, never more power: the cap is per player, and a one-agent player
+  has the full game.
+- Checked later with colleagues: whether players see the agent as the hero or would rather be
+  the hero with the agent beside them (the "companion" alternative, kept in reserve).
+
 ### 3.3 Pace
 
 - One finished turn = one encounter card, whatever its length or token count.
@@ -124,7 +136,16 @@ Session shapes: **30 s** (collect loot, equip, back to the agent), **2–3 min**
 
 ### 4.1 How an encounter plays: auto-battle with key choices (user's pick, 2026-12-19)
 
-The hero fights by itself, acting on its personality (3.2). The player's part:
+The hero fights by itself, acting on its personality (3.2). Decided with it (user's picks):
+
+- **Class is the player's choice** (e.g. melee, ranged, caster: how the hero fights);
+  personality is the agent's (its temperament). 3 classes × 4 personalities = 12 heroes.
+- **Side-view duel:** hero on the left, enemies on the right, attacks and damage numbers
+  popping. Readable at a glance, cheap to draw, boss patterns easy to show.
+- **Losing** spends the card for half XP and no loot. Nothing else is lost, so risky regions
+  stay tempting and the hero acting on its own never costs the player anything.
+
+The player's part:
 
 - **Before:** gear, consumables (a potion or two) and a **stance** ("careful", "all-in", …).
 - **During:** 1–3 real choices, never constant input. About 1–2 minutes at normal speed.
