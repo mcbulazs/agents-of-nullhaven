@@ -19,6 +19,7 @@ import {
 } from "./controller";
 import { buildStore, commander, setSelection, showToast, toastStore } from "./store";
 import { Sidebar } from "../chrome/Sidebar";
+import { DoneBanner, TurnReport } from "../chrome/Done";
 import { StatusBar } from "../chrome/StatusBar";
 import { Palette } from "./Palette";
 import { Inspector } from "../inspect/Inspector";
@@ -167,6 +168,7 @@ export function BuildView() {
     <div className="stage">
       <Palette />
       <div className="centre">
+      <DoneBanner />
       <main className="floor">
         <Floor
           ref={floor}
@@ -193,6 +195,7 @@ export function BuildView() {
         {selected != null && selKind && moving == null && <Inspector id={selected} floor={floor} />}
         {moving != null && <div className="move-hint">Move: click a cell to drop · Esc cancels</div>}
         <Toast />
+        <TurnReport />
       </main>
       <StatusBar />
       </div>

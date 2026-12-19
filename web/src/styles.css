@@ -498,3 +498,112 @@ button.recipe-card:hover {
 .order-reward {
   color: var(--working);
 }
+.done-banner {
+  flex: none;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  padding: 0 28px;
+  color: #0f1115;
+  background: repeating-linear-gradient(90deg, #4ade80 0 14px, #5ee38e 14px 28px);
+}
+.done-banner strong {
+  font: 700 30px var(--font-head);
+}
+.done-banner span {
+  font: 600 15px var(--font-body);
+}
+.report-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 17, 21, 0.55);
+}
+.report {
+  width: 560px;
+  box-sizing: border-box;
+  padding: 28px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.report-title {
+  font: 400 11px var(--font-mono);
+  letter-spacing: 0.15em;
+  color: var(--dim);
+}
+.report h2 {
+  margin: 10px 0 22px;
+  font: 700 24px var(--font-head);
+}
+.report-row,
+.report-line {
+  display: grid;
+  grid-template-columns: 192px 80px 1fr;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--dim);
+}
+.report-row .mono,
+.report-line .mono {
+  font: 400 14px var(--font-mono);
+  color: var(--text);
+}
+.report-line {
+  grid-template-columns: 92px 1fr;
+  padding: 5px 0;
+}
+.report-line .ship {
+  color: var(--working);
+}
+.report-line .arrow {
+  color: var(--working);
+}
+.report-line .done {
+  color: var(--done);
+}
+.report-line .working {
+  color: var(--working);
+}
+.report-line .dim {
+  color: var(--dim);
+}
+.report-line .gained {
+  color: var(--working);
+}
+.report hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0 12px;
+}
+.report-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 22px;
+}
+.report-buttons button {
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--dim);
+  font: 400 14px var(--font-body);
+  cursor: pointer;
+}
+.report-buttons button.primary {
+  background: var(--done);
+  border-color: var(--done);
+  color: #0f1115;
+  font-weight: 600;
+}
+.report-buttons kbd {
+  margin-left: 6px;
+  font: inherit;
+}
