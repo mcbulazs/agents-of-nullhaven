@@ -1,5 +1,8 @@
 # tokenworks · core loop redesign (design pass, 2026-12-19)
 
+> **Shelved (2026-12-19).** After this pass the user dropped the factory game; the new plan is
+> [game-loop.md](game-loop.md). Kept for its diagnosis and balance method.
+
 The first real playtest (P4b, task 11) showed that every system works but the game feels flat:
 a 5-call turn on a splitter → smelter → dock line made 1 iron plate and ₵2, and the orders asked
 for 50 copper wire in 3 turns. This document diagnoses why, with numbers, and redesigns the loop,
