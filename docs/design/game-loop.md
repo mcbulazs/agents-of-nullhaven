@@ -100,6 +100,30 @@ comes from the agent's style over the last ~14 days, and drifts slowly. The play
 it; they build gear and skills around it. All personalities are equally strong, just different.
 Each agent the player uses has its own hero, so a roster forms by itself.
 
+**Model (user's picks, 2026-12-19):**
+
+- **Two axes**, a position, not a box:
+  - **Look ↔ Do** (share of read/search/web vs edit/write/shell): a *patient* hero studies the
+    enemy and waits for openings, a *direct* one acts at once;
+  - **Deliberate ↔ Quick** (thinking per tool call vs many fast calls): a *deliberate* hero
+    saves its ability for the right moment, a *quick* one uses everything as soon as it's ready.
+- **Named corners:** patient + deliberate = **Tactician**, patient + quick = **Scout**,
+  direct + deliberate = **Brawler**, direct + quick = **Reckless**; near the middle,
+  **Balanced**. Behaviour (when to attack, use the ability, drink potions) changes smoothly
+  with the position; the name is only the nearest corner.
+- **Failures stay out of it:** they already make Swarm encounters, and labelling a hero by its
+  agent's failure rate would read as a judgement.
+- **Drift:** a moving average over ~2 weeks of turns; one odd day barely moves it.
+- **Fair across agents:** a calibration table per agent type, so an agent that reports mostly
+  shell isn't always "direct".
+- **Only the agent moves it.** The player covers or leans into it with behaviour-trait items
+  (5.1), never trains it directly.
+- **New hero:** starts from the connection's history if the server has some, else in the
+  middle, settling over its first week. A merged hero's position is its connections' blend,
+  weighted by turns.
+- **Visible:** a small chart with the hero's dot and its trail, its tendencies in plain words
+  ("charges bosses early, drinks potions late"), and a weekly line ("grew more patient").
+
 **Roster (user's pick, 2026-12-19): one hero per agent, or merged, the player's choice.** The
 agent *is* the hero; the player picks each hero's class (4.1).
 
