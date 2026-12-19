@@ -25,8 +25,9 @@ with our own world, art and rules.
    agent-neutral work report.
 7. **Never a productivity tracker.** Nobody sees another person's work stats (3.4).
 8. **A website, and trustworthy** (user's call, 2026-12-19, after the council, 11). The game is
-   a website on a server the team hosts: nothing to download to play, play from any device,
-   nothing lost. The hook is the only install. The server builds the cards from the work
+   a website on **one central server owned and run by the user** (tokenworks.bulazs.com on the
+   homelab at first): nothing to download to play, play from any device, nothing lost. Players
+   sign in with an account. The hook is the only install. The server builds the cards from the work
    reports, so a player's machine can't forge them. Trust comes from sending little, showing
    everything and deleting early (2). A local-first design was considered and dropped: it
    needed a second download, and cards built on the player's machine are easy to hack.
@@ -48,7 +49,7 @@ paths, commands or output):
 
 Each agent gets a small adapter (Claude Code: the existing hooks, ideally installed as one
 Claude Code plugin; to be checked). The hook stays silent, async, never blocking, and sends the
-report to the team's server, which builds the card. Rules:
+report to the central server, which builds the card. Rules:
 
 - the report has a **versioned schema**; each adapter has a golden-file test that fails loudly
   when the agent's format changes (the Claude Code transcript is an undocumented format);
@@ -65,8 +66,11 @@ report to the team's server, which builds the card. Rules:
   personality window and the 14-day normal for encounters: about 30 days), then deleted. Cards,
   heroes and game state stay. "Export my data" and "delete my data" buttons.
 - **Nobody else sees them:** never guildmates (3.4). The server's admin tools show no
-  per-person work stats either; the team hosting the server should agree to that, and the
-  "My data" page says plainly who hosts the server.
+  per-person work stats either, and the "My data" page says plainly who runs the server.
+- **As the operator** the user is responsible for the data: a short privacy page (what is
+  collected, why, how long, whom to ask), working export and delete, a plan for a leak, and a
+  line in the terms that players follow their employer's rules about installing the hook.
+  Check the legal details before strangers join.
 - **Faking:** a player could post fake reports with their own token. Flat rewards and the daily
   cap per hero make it pointless among colleagues; revisit before anything public.
 
@@ -184,16 +188,24 @@ To keep the roster from splitting the game:
 
 ### 3.4 Shapes the world (with the team)
 
-The guild's world changes every week based on how **everyone's agents together** worked:
+**"The world" means the guild's own territory,** not a shared server world: there is one game
+for everyone on the central server, and each guild has its territory, which changes every
+week. A player joins a guild by invite and can leave any time.
+
+The guild's territory changes every week based on how **everyone's agents together** worked:
 many failures → a plague event and a plague raid; heavy looking → a hidden dungeon opens; heavy
 doing → a siege raid; long thinking → a puzzle raid; a quiet week → peace: the base grows
 faster, the shop has extra stock. No kind of week is better, only different.
 
 **Rules (user's picks, 2026-12-19):**
 
-- **Where it runs:** the team's own server (the same one that hosts the game). The weekly world
-  is computed there from each member's vote (which signal was most unusual for them this
-  week); only the guild's blend is ever shown.
+- **Where it runs:** on the central server. The weekly territory is computed there from each
+  member's vote (which signal was most unusual for them this week); only the guild's blend is
+  ever shown.
+- **Joining and leaving:** a player joins by an invite link and can leave any time. A member's
+  vote counts from the first full week in the guild; a raid's reward goes to everyone who sent
+  in a card before the raid ended, even if they left since. A player without a guild has a
+  territory of their own (a guild of one).
 - **One member, one vote.** Each member's week counts once, by what was unusual about it
   compared with their own normal (as in 3.1), never by how many turns they had. In a guild of 4
   a heavy user can't decide the week alone. A solo player is a guild of one.
@@ -468,7 +480,7 @@ Penpot pages (renamed "[SHELVED] …" with a banner on 2026-12-19).
 stop. Two weeks lost, not three months.
 
 **Phase B: a small first version** (only if phase A passes). Frozen scope: one agent (Claude
-Code), the website on the team's server, three classes, one region with its gatekeeper, a fixed content pack in data
+Code), the website on the central server with accounts, three classes, one region with its gatekeeper, a fixed content pack in data
 files, loot. **Not in it:** guild, raids, weekly world, retiring, base, dungeons, second agent.
 Then the setting, Penpot screens and a proper build plan.
 
@@ -501,10 +513,11 @@ is proven: about 400 lines of design and zero fights played.
 | Security teams refuse "a hook that sends my activity to a colleague's server" | Trust by design (2): send little, a "My data" page and a dry-run mode, delete after ~30 days, no per-person stats for anyone, a tiny readable open-source hook, history read only with an explicit OK, the team hosts its own server. (Local-first was considered and dropped: a second download, and hackable cards.) |
 | A tiny audience (agent users × want a game × install a hook × keep playing) | One install (ideally a Claude Code plugin), then hero and first cards at once from past turns; shareable output (a hero card image, "your agent's week") so it spreads. |
 | Getting noticed among a dozen token pets | Positioning: **the agent game that can't be used to rank you.** A launch post with a GIF once phase B works. |
-| Running a public service (accounts, GDPR, cost, support) | Don't. Open source; each team hosts its own server. A hosted version would keep the same short retention and minimal reports. |
+| Running a public service (accounts, GDPR, cost, support) | The user's call: one central server the user owns. Keep it small: sign-in by GitHub/Google or an email link, minimal reports deleted after ~30 days, the privacy page, the homelab via the Cloudflare tunnel at first (moves to a rented server as a Docker image if it grows), backups. Colleagues first; strangers only after phase B. |
 | Content burnout (an RPG needs a steady supply) | Systems that make variety (endless tiers with modifiers, items from parts, generated weekly events, retiring) and content as data files that players can add by pull request. |
 | Platform drift (undocumented transcript format, one adapter per agent) | Versioned report, golden-file tests, token counts optional, one agent until phase C, community adapters later. |
 
-**Public, realistically:** open source with each team running its own server is a fair
-path; a hosted service for anyone is costly and risky; a commercial hit is not the goal. The
+**Public, realistically:** the user chose one central service they own (not each team hosting
+its own). It is the harder path (trust in the operator, GDPR, uptime, abuse), so it opens to
+strangers only once the core is proven; a commercial hit is not the goal. The
 win is a game colleagues enjoy and a good write-up; reach beyond that is a bonus.
