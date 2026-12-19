@@ -205,24 +205,40 @@ var ErrStopped = errors.New("factory runner stopped")
 
 // command runs one command. It leaves the timer alone, so the tick rate holds. A
 // paused factory has no Step coming that would save the change, so it saves here.
+// It answers last, so a caller that got nil sees the change saved and notified. A
+// panic in fn comes back as an error instead of killing the run loop.
 func (r *Runner) command(ctx context.Context, c command) {
-	r.mu.Lock()
-	err := c.fn(r.world)
+	err := r.runCommand(c.fn)
+	paused := false
 	if err == nil {
-		r.dirty = true
-	}
-	paused := !r.running
-	r.mu.Unlock()
-	c.reply <- err
-	if err != nil {
-		return
-	}
-	r.notify(Change{World: true})
-	if paused {
-		if err := r.Save(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("factory save after command", "err", err)
+		r.mu.Lock()
+		paused = !r.running
+		r.mu.Unlock()
+		r.notify(Change{World: true})
+		if paused {
+			if err := r.Save(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("factory save after command", "err", err)
+			}
 		}
 	}
+	c.reply <- err
+}
+
+// runCommand runs fn with the world locked, turning a panic into an error. A
+// panicking fn may have half-changed the world, so that case counts as a change.
+func (r *Runner) runCommand(fn func(w *sim.World) error) (err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	defer func() {
+		if p := recover(); p != nil {
+			r.dirty = true
+			err = fmt.Errorf("command panicked: %v", p)
+		}
+	}()
+	if err = fn(r.world); err == nil {
+		r.dirty = true
+	}
+	return err
 }
 
 // Run steps every 100 ms while the factory runs and waits for Wake (or 1 s) while it

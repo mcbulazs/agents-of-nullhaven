@@ -279,3 +279,43 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestPanickingCommandIsAnErrorAndLoopSurvives(t *testing.T) {
+	f := newFixture(t)
+	r := f.runner()
+	f.start(r)
+	err := r.Do(f.ctx, func(w *sim.World) error {
+		var p *sim.Piece
+		_ = p.Kind // nil dereference
+		return nil
+	})
+	if err == nil {
+		t.Fatal("panicking command returned nil")
+	}
+	before := pieces(r) // would deadlock if the world stayed locked
+	if err := r.Do(f.ctx, place(8, 5)); err != nil {
+		t.Fatalf("loop did not survive: %v", err)
+	}
+	if pieces(r) != before+1 {
+		t.Fatal("piece not placed after the panic")
+	}
+}
+
+func TestCommandSavedBeforeDoReturns(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		f := newFixture(t)
+		r := f.runner()
+		f.start(r)
+		if err := r.Do(f.ctx, place(8, 5)); err != nil {
+			t.Fatal(err)
+		}
+		saved, ok, err := f.st.LoadFactory(f.ctx)
+		if err != nil || !ok {
+			t.Fatalf("run %d: not saved when Do returned: %v %v", i, ok, err)
+		}
+		w, err := sim.Decode(saved.World)
+		if err != nil || len(w.Pieces) != pieces(r) {
+			t.Fatalf("run %d: snapshot stale", i)
+		}
+	}
+}
