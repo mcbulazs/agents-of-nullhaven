@@ -336,3 +336,27 @@ func negative(c Counts) bool {
 	}
 	return false
 }
+
+// Contents counts the items on the floor (belts, splitter holds, merger slots, machine
+// buffers) and the goods waiting in docks. Items still queued at a port are not
+// counted (they are in each Session's Queue).
+func (w *World) Contents() (floor, dock Counts) {
+	for _, p := range w.Pieces {
+		for _, b := range p.Items {
+			floor[b.Item]++
+		}
+		floor[p.Hold]++
+		for _, it := range p.Slots {
+			floor[it]++
+		}
+		if p.M != nil {
+			floor.Add(p.M.In)
+			floor.Add(p.M.Out)
+		}
+		if p.Stock != nil {
+			dock.Add(*p.Stock)
+		}
+	}
+	floor[None] = 0
+	return floor, dock
+}

@@ -24,6 +24,8 @@ type Server struct {
 	OnEvent func()
 	// Factory, if set, adds the factory to the debug page.
 	Factory FactoryViewer
+	// Live, if set, serves the factory's WebSocket at GET /ws (live.Hub).
+	Live http.Handler
 
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
@@ -40,6 +42,13 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	})
 	s.mux.HandleFunc("POST /api/events", s.postEvent)
 	s.mux.HandleFunc("GET /debug", s.getDebug)
+	s.mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
+		if s.Live == nil {
+			http.NotFound(w, r)
+			return
+		}
+		s.Live.ServeHTTP(w, r)
+	})
 	// The React app and its SPA fallback; the routes above take precedence.
 	s.mux.Handle("/", web.Handler())
 	return s

@@ -59,7 +59,6 @@ func viewFactory(w *sim.World, running bool) factoryView {
 	for y := range grid {
 		grid[y] = []byte(strings.Repeat(".", w.W))
 	}
-	var floor, dock sim.Counts
 	for _, p := range w.Pieces {
 		ch := kindChars[p.Kind]
 		if p.Kind == sim.Conveyor {
@@ -71,22 +70,8 @@ func viewFactory(w *sim.World, running bool) factoryView {
 				grid[y][x] = ch
 			}
 		}
-		for _, b := range p.Items {
-			floor[b.Item]++
-		}
-		floor[p.Hold]++
-		for _, it := range p.Slots {
-			floor[it]++
-		}
-		if p.M != nil {
-			floor.Add(p.M.In)
-			floor.Add(p.M.Out)
-		}
-		if p.Stock != nil {
-			dock.Add(*p.Stock)
-		}
 	}
-	floor[sim.None] = 0
+	floor, dock := w.Contents()
 	rows := make([]string, len(grid))
 	for i, r := range grid {
 		rows[i] = string(r)

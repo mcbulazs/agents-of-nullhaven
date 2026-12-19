@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 )
 
@@ -112,6 +113,39 @@ func (s *Store) OpenSessionIDs(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// SessionInfo returns the sessions with the given ids (unknown ids are left out), with
+// machine, project, open state and opening time. Events and LastEventAt are not filled.
+func (s *Store) SessionInfo(ctx context.Context, ids []string) ([]Session, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id, m.name, coalesce(s.project, ''), s.open, s.opened_at,
+			s.ended_at IS NOT NULL
+		FROM sessions s JOIN machines m ON m.id = s.machine_id
+		WHERE s.id IN (?`+strings.Repeat(",?", len(ids)-1)+`) ORDER BY s.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Session
+	for rows.Next() {
+		var x Session
+		var opened sql.NullInt64
+		if err := rows.Scan(&x.ID, &x.Machine, &x.Project, &x.Open, &opened, &x.Ended); err != nil {
+			return nil, err
+		}
+		if opened.Valid {
+			x.OpenedAt = time.UnixMilli(opened.Int64).UTC()
+		}
+		out = append(out, x)
 	}
 	return out, rows.Err()
 }

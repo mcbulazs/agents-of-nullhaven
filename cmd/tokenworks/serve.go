@@ -12,6 +12,7 @@ import (
 
 	"github.com/mcbulazs/tokenworks/internal/factory"
 	"github.com/mcbulazs/tokenworks/internal/intake"
+	"github.com/mcbulazs/tokenworks/internal/live"
 	"github.com/mcbulazs/tokenworks/internal/server"
 )
 
@@ -35,9 +36,15 @@ func serve() error {
 	go func() { run.Run(ctx); close(runDone) }()
 	defer func() { stop(); <-runDone }() // the runner saves on shutdown, before the store closes
 
+	hub := live.New(run, st)
+	hubDone := make(chan struct{})
+	go func() { hub.Run(ctx); close(hubDone) }()
+	defer func() { stop(); <-hubDone }()
+
 	handler := server.New(st, h, nil)
 	handler.OnEvent = run.Wake
 	handler.Factory = run
+	handler.Live = hub
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
 		Handler:           handler,

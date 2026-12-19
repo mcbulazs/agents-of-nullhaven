@@ -1,0 +1,425 @@
+package live
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/mcbulazs/tokenworks/internal/factory"
+	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/tokenworks/internal/store"
+)
+
+type fixture struct {
+	t       *testing.T
+	ctx     context.Context
+	st      *store.Store
+	r       *factory.Runner
+	hub     *Hub
+	srv     *httptest.Server
+	machine int64
+	at      time.Time
+	stop    func() // stops the runner's loop
+}
+
+// newFixture has a store with machine "laptop", a runner (not running yet) and a hub
+// served at /ws by a test server whose timeouts are timeout.
+func newFixture(t *testing.T, timeout time.Duration) *fixture {
+	t.Helper()
+	f := &fixture{t: t, ctx: context.Background(), at: time.Now().Add(-time.Hour)}
+	st, err := store.Open(filepath.Join(t.TempDir(), "tw.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	f.st = st
+	if _, err := st.PutMachine(f.ctx, "laptop", []byte("h"), f.at); err != nil {
+		t.Fatal(err)
+	}
+	m, err := st.MachineByTokenHash(f.ctx, []byte("h"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.machine = m.ID
+	if f.r, err = factory.New(f.ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.hub = New(f.r, st)
+	hubCtx, cancel := context.WithCancel(f.ctx)
+	hubDone := make(chan struct{})
+	go func() { f.hub.Run(hubCtx); close(hubDone) }()
+	mux := http.NewServeMux()
+	mux.Handle("GET /ws", f.hub)
+	f.srv = httptest.NewUnstartedServer(mux)
+	if timeout > 0 {
+		f.srv.Config.ReadTimeout, f.srv.Config.WriteTimeout = timeout, timeout
+	}
+	f.srv.Start()
+	t.Cleanup(func() { f.srv.Close(); cancel(); <-hubDone })
+	return f
+}
+
+// run starts the runner's loop (commands need it).
+func (f *fixture) run() {
+	ctx, cancel := context.WithCancel(f.ctx)
+	done := make(chan struct{})
+	go func() { f.r.Run(ctx); close(done) }()
+	var once sync.Once
+	f.stop = func() { once.Do(func() { cancel(); <-done }) }
+	f.t.Cleanup(f.stop)
+}
+
+func (f *fixture) rec(session, hook, tool string) {
+	f.t.Helper()
+	f.at = f.at.Add(time.Second)
+	ev := store.Event{MachineID: f.machine, Session: session, Project: "proj", Hook: hook, Tool: tool, OK: true,
+		At: f.at, ReceivedAt: f.at}
+	if hook == store.HookPostToolUse {
+		ev.ToolUseID = "toolu_" + f.at.String()
+	}
+	if _, err := f.st.RecordEvent(f.ctx, ev); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+type conn struct {
+	t     *testing.T
+	c     *websocket.Conn
+	early []map[string]any // read while waiting for an ack, not yet handed out
+}
+
+func (f *fixture) dial() *conn {
+	f.t.Helper()
+	ctx, cancel := context.WithTimeout(f.ctx, 3*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(f.srv.URL, "http")+"/ws", nil)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.t.Cleanup(func() { c.CloseNow() })
+	return &conn{t: f.t, c: c}
+}
+
+// get returns the next message.
+func (c *conn) get() map[string]any {
+	c.t.Helper()
+	if len(c.early) > 0 {
+		m := c.early[0]
+		c.early = c.early[1:]
+		return m
+	}
+	return c.read()
+}
+
+func (c *conn) read() map[string]any {
+	c.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_, b, err := c.c.Read(ctx)
+	if err != nil {
+		c.t.Fatalf("read: %v", err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		c.t.Fatalf("%v: %s", err, b)
+	}
+	return m
+}
+
+// until reads messages until one of the type typ and returns it.
+func (c *conn) until(typ string) map[string]any {
+	c.t.Helper()
+	for {
+		if m := c.get(); m["type"] == typ {
+			return m
+		}
+	}
+}
+
+func (c *conn) send(v any) {
+	c.t.Helper()
+	b, _ := json.Marshal(v)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := c.c.Write(ctx, websocket.MessageText, b); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+type m = map[string]any
+
+// cmd sends a command and returns its ack.
+func (c *conn) cmd(v m) m {
+	c.t.Helper()
+	c.send(v)
+	for { // the diff may overtake the ack: keep what comes first for get
+		a := c.read()
+		if a["type"] != "ack" {
+			c.early = append(c.early, a)
+		} else if fmt.Sprint(a["req"]) == fmt.Sprint(v["req"]) {
+			return a
+		}
+	}
+}
+
+func pieceByID(msg map[string]any, id int) map[string]any {
+	for _, p := range msg["pieces"].([]any) {
+		if pm := p.(map[string]any); int(pm["id"].(float64)) == id {
+			return pm
+		}
+	}
+	return nil
+}
+
+func TestHelloMatchesWorld(t *testing.T) {
+	f := newFixture(t, 0)
+	f.rec("A", store.HookUserPromptSubmit, "")
+	f.rec("A", store.HookPostToolUse, "Edit")
+	if _, err := f.r.Step(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	c := f.dial()
+	h := c.get()
+	if h["type"] != "hello" || h["w"] != float64(sim.StartW) || h["h"] != float64(sim.StartH) || h["running"] != true {
+		t.Fatalf("hello %v", h)
+	}
+	var pieces, tick int
+	f.r.View(func(w *sim.World, _ bool) { pieces, tick = len(w.Pieces), int(w.Tick) })
+	if len(h["pieces"].([]any)) != pieces || pieces == 0 || h["tick"].(float64) < float64(tick) {
+		t.Fatalf("pieces %d tick %d: %v", pieces, tick, h)
+	}
+	ss := h["sessions"].([]any)
+	if len(ss) != 1 {
+		t.Fatalf("sessions %v", ss)
+	}
+	s := ss[0].(map[string]any)
+	if s["id"] != "A" || s["machine"] != "laptop" || s["project"] != "proj" || s["open"] != true ||
+		s["opened_at"].(float64) == 0 || s["queue"].(float64) == 0 {
+		t.Fatalf("session %v", s)
+	}
+	if n := h["counts"].(map[string]any); len(n) == 0 {
+		t.Fatalf("counts %v: the queued ore should be counted", n)
+	}
+	if h["credits"] != 0.0 || h["rp"] != 0.0 || len(h["feed"].([]any)) != 1 {
+		t.Fatalf("hello %v", h)
+	}
+}
+
+func TestPlaceAcksAndDiffCarriesPiece(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	if h := c.get(); h["type"] != "hello" || len(h["pieces"].([]any)) != 0 {
+		t.Fatalf("hello %v", h)
+	}
+	ack := c.cmd(m{"type": "place", "req": 7, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"})
+	if ack["type"] != "ack" || ack["req"] != 7.0 || ack["ok"] != true || ack["id"] != 1.0 {
+		t.Fatalf("ack %v", ack)
+	}
+	d := c.get()
+	p := pieceByID(d, 1)
+	if d["type"] != "diff" || p == nil || p["kind"] != "conveyor" || p["x"] != 3.0 || p["dir"] != "E" {
+		t.Fatalf("diff %v", d)
+	}
+}
+
+func TestBadCommandsAckErrorAndChangeNothing(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	if a := c.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"}); a["ok"] != true {
+		t.Fatal(a)
+	}
+	c.until("diff")
+	for i, bad := range []m{
+		{"type": "place", "kind": "conveyor", "x": 3, "y": 3, "dir": "E"},  // overlap
+		{"type": "place", "kind": "conveyor", "x": 99, "y": 3, "dir": "E"}, // out of bounds
+		{"type": "place", "kind": "intake", "x": 5, "y": 5, "dir": "E"},    // never by the player
+		{"type": "place", "kind": "teapot", "x": 5, "y": 5, "dir": "E"},    // unknown kind
+		{"type": "place", "kind": "conveyor", "x": 5, "y": 5, "dir": "up"}, // unknown dir
+		{"type": "rotate", "id": 42},                                       // no such piece
+		{"type": "recipe", "id": 1, "recipe": "gear"},                      // not an assembler
+	} {
+		bad["req"] = 100 + i
+		a := c.cmd(bad)
+		if a["ok"] != false || a["error"] == "" || a["error"] == nil || a["id"] != nil {
+			t.Fatalf("%v: ack %v", bad, a)
+		}
+	}
+	// The first diff after the failures carries only the next good piece.
+	if a := c.cmd(m{"type": "place", "req": 2, "kind": "conveyor", "x": 4, "y": 3, "dir": "E"}); a["ok"] != true {
+		t.Fatal(a)
+	}
+	d := c.until("diff")
+	if ps := d["pieces"].([]any); len(ps) != 1 || pieceByID(d, 2) == nil {
+		t.Fatalf("diff %v", d)
+	}
+}
+
+func TestRotateMoveRecipeRemove(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	c.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"})
+	c.until("diff")
+	c.cmd(m{"type": "place", "req": 2, "kind": "assembler", "x": 6, "y": 6, "dir": "E", "recipe": "gear"})
+	c.until("diff")
+
+	for _, tc := range []struct {
+		cmd   m
+		check func(d map[string]any) bool
+	}{
+		{m{"type": "rotate", "id": 1}, func(d map[string]any) bool { return pieceByID(d, 1)["dir"] == "S" }},
+		{m{"type": "move", "id": 1, "x": 8, "y": 2}, func(d map[string]any) bool {
+			p := pieceByID(d, 1)
+			return p["x"] == 8.0 && p["y"] == 2.0
+		}},
+		{m{"type": "recipe", "id": 2, "recipe": "circuit"}, func(d map[string]any) bool { return pieceByID(d, 2)["recipe"] == "circuit" }},
+		{m{"type": "remove", "id": 1}, func(d map[string]any) bool {
+			r := d["removed"].([]any)
+			return len(r) == 1 && r[0] == 1.0 && pieceByID(d, 1) == nil
+		}},
+	} {
+		tc.cmd["req"] = 50
+		if a := c.cmd(tc.cmd); a["ok"] != true {
+			t.Fatalf("%v: %v", tc.cmd, a)
+		}
+		if d := c.until("diff"); !tc.check(d) {
+			t.Fatalf("%v: diff %v", tc.cmd, d)
+		}
+	}
+}
+
+func TestFeedAndDone(t *testing.T) {
+	f := newFixture(t, 0)
+	c := f.dial()
+	c.get()
+	f.rec("A", store.HookUserPromptSubmit, "")
+	f.rec("A", store.HookPostToolUse, "Edit")
+	if _, err := f.r.Step(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	fm := c.until("feed")
+	es := fm["entries"].([]any)
+	if len(es) != 1 || es[0].(map[string]any)["session"] != "A" || es[0].(map[string]any)["tool"] != "Edit" {
+		t.Fatalf("feed %v", fm)
+	}
+	f.rec("A", store.HookStop, "")
+	if _, err := f.r.Step(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	d := c.until("done")
+	if d["session"] != "A" || d["machine"] != "laptop" || d["project"] != "proj" {
+		t.Fatalf("done %v", d)
+	}
+	// The pause is announced at once, with the sessions closed.
+	df := c.until("diff")
+	if df["running"] != false {
+		t.Fatalf("diff after stop %v", df)
+	}
+}
+
+func TestSlowClientIsDroppedOthersKeepGoing(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	slow := newClient(nil) // nobody writes its queue
+	j := joinReq{slow, make(chan struct{})}
+	f.hub.join <- j
+	<-j.done
+	if f.hub.Clients() != 1 {
+		t.Fatalf("clients %d", f.hub.Clients())
+	}
+	c := f.dial()
+	c.get()
+	for i := 0; i < sendBuf+4; i++ {
+		if a := c.cmd(m{"type": "place", "req": i + 1, "kind": "conveyor", "x": 1 + i%10, "y": 1 + i/10, "dir": "E"}); a["ok"] != true {
+			t.Fatal(a)
+		}
+		c.until("diff")
+	}
+	waitFor(t, func() bool { return f.hub.Clients() == 1 })
+	select {
+	case <-slow.dead:
+	default:
+		t.Fatal("slow client not dropped")
+	}
+}
+
+func TestConnectionSurvivesServerTimeouts(t *testing.T) {
+	f := newFixture(t, 200*time.Millisecond)
+	f.run()
+	c := f.dial()
+	c.get()
+	time.Sleep(500 * time.Millisecond)
+	if a := c.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"}); a["ok"] != true {
+		t.Fatal(a)
+	}
+	if d := c.until("diff"); pieceByID(d, 1) == nil {
+		t.Fatalf("diff %v", d)
+	}
+}
+
+func TestUnknownTypeAndBadJSONKeepConnection(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	c := f.dial()
+	c.get()
+	c.send(m{"type": "dance", "req": 9})
+	a := c.until("ack")
+	if a["ok"] != false || a["req"] != 9.0 || !strings.Contains(a["error"].(string), "dance") {
+		t.Fatalf("ack %v", a)
+	}
+	ctx := context.Background()
+	c.c.Write(ctx, websocket.MessageText, []byte(`{"type":"place","req":10,"x":"no"`))
+	if a := c.until("ack"); a["ok"] != false {
+		t.Fatalf("ack %v", a)
+	}
+	c.c.Write(ctx, websocket.MessageText, []byte(`{"type":"place","req":11,"kind":5}`))
+	if a := c.until("ack"); a["ok"] != false || a["req"] != 11.0 {
+		t.Fatalf("ack %v", a)
+	}
+	if a := c.cmd(m{"type": "place", "req": 12, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"}); a["ok"] != true {
+		t.Fatalf("connection should still work: %v", a)
+	}
+}
+
+func TestLateClientHelloThenDiffsWithoutGap(t *testing.T) {
+	f := newFixture(t, 0)
+	f.run()
+	a, b := f.dial(), f.dial()
+	a.get()
+	b.get()
+	a.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"})
+	a.until("diff")
+	b.until("diff")
+	late := f.dial()
+	if h := late.get(); h["type"] != "hello" || pieceByID(h, 1) == nil {
+		t.Fatalf("hello %v", h)
+	}
+	a.cmd(m{"type": "place", "req": 2, "kind": "conveyor", "x": 4, "y": 3, "dir": "E"})
+	d := late.until("diff")
+	if len(d["pieces"].([]any)) != 1 || pieceByID(d, 2) == nil {
+		t.Fatalf("diff %v", d)
+	}
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatal("timed out")
+}
