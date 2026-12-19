@@ -50,23 +50,41 @@ hook stays silent, async, never blocking.
 
 ### 3.1 Level maker
 
-Every finished turn makes one **encounter card**. The turn's shape decides the encounter's
-kind:
+Every finished turn makes one **encounter card**, even a turn with no tool calls at all. The
+turn's shape decides the encounter's kind. Four signals, each a **share** of the turn (never a
+count, so a talkative agent and a terse one are treated alike):
 
-| Turn mostly… | Encounter |
-|---|---|
-| reading and searching | **Explore**: a map with hidden rooms, few enemies |
-| editing and writing | **Waves**: many fights in a row, about timing and positioning |
-| failing (many failed calls) | **Swarm**: lots of weak enemies, about survival |
-| thinking, few tools | **Boss**: one strong enemy with a pattern to figure out |
-| using subagents | any of the above, **with temporary helpers** |
-| running beside another session | a **double** encounter (two heroes, or two at once) |
+| Signal | From | Encounter |
+|---|---|---|
+| looking | read, search, web calls | **Explore**: a map with hidden rooms, few enemies |
+| doing | edit, write and shell calls | **Waves**: many fights in a row, about timing and positioning |
+| failing | failed calls (weighed ×3, they are rare) | **Swarm**: lots of weak enemies, about survival |
+| thinking | few tool calls for the tokens used; a turn with no tools is all thinking | **Boss**: one strong enemy with a pattern to figure out |
 
-Mixed turns blend (a reading turn with some failures: an explore map with a swarm room). The
-exact details come from the turn's numbers as a seed, so no two encounters are the same.
+Rules (user's picks, 2026-12-19):
+
+- **What was unusual decides.** Each signal is compared with the same hero's own last ~14 days;
+  the one furthest above its normal picks the kind ("Swarm: more failures than usual").
+  Personality is the hero's normal (3.2); the encounter is this turn's surprise.
+- **Variety floor:** every kind keeps at least ~10% chance, so agents that report few tool
+  types, or very steady players, still see all four kinds.
+- **Blends:** the second signal, if it is also well above normal, adds a twist (an explore
+  map with one swarm room).
+- **Helpers:** a turn that used subagents adds temporary allies, and the enemies scale up to
+  match: different, not easier. The player chooses what the helpers focus on.
+- **Parallel sessions:** two turns that overlapped make two linked cards the player may fight
+  together (two heroes against one bigger fight) for the same rewards as two cards.
+- **Same turn, same encounter:** the turn's numbers seed the details. The card shows why it is
+  what it is, in one line.
 
 **Every encounter kind is equally hard on average and pays the same.** The difficulty and
-reward come from the region the player picks (3.5), never from the turn.
+reward come from the region the player picks (4), never from the turn.
+
+**Checks before any of this ships:**
+- a headless fight sim: win rate per kind within ±5% of each other for every class and
+  personality, helpers included;
+- the text-only generator (10 · step 2) on the real event log (kept since 2026-12-18): over a
+  week, each kind 15–35% of cards, for each agent and style profile.
 
 ### 3.2 Personality
 
