@@ -675,3 +675,64 @@ further tuning. The stop rule's first half (card reasons feel true) holds for th
 turns; colleagues check it again in step 4.
 
 **Step 2 done** (2026-12-19).
+
+### Step 3 · Auto-battle prototype (2026-12-20)
+
+**Built:** `proto/battle/` (throwaway; README there), on nginx at
+http://192.168.0.20:8089 (`docker compose --profile proto up -d proto`). A pure, seeded fight
+engine (`js/engine.js`: same seed and same presses give the same fight) that the page and a
+headless node check (`docker compose run --rm protocheck`) both run. Hero: 3 classes (Blade,
+Bow, Spark), stance, 2 potions, the personality sliders (same axes and corner names as
+`internal/encounter`). A run of 5 cards: pick Boss or Swarm, fight in a canvas side view,
+pick 1 of 3 items after a win (common, rare, epic: Opener, Second wind, Steady hand), a loss
+gives half XP and no loot. Smoke test in a headless browser: `tools/shot/proto-battle.mjs`.
+
+- **Boss:** 1–3 blows, a telegraphed wind-up (slam), then exposed; sometimes a shield. The
+  one choice is when to fire the class ability: into the wind-up it interrupts the slam,
+  into the exposed boss ×2.6, into the shield it's wasted. Enrage below 30%.
+- **Swarm:** a trickle, an announced pack (5–7), a trickle, an announced horde (8–11); only
+  the front 4 strike. The class ability fires by itself; the one choice is the single-use
+  Nova.
+- **Resolve** plays on with the hero's temperament: a deliberate hero waits for the exposed
+  boss and for a big group; a quick one fires sooner.
+
+**Headless check** (1000 fights per cell, every class × personality corner, Steady stance,
+first region, on seeds the tuner never saw):
+
+| | good timing | Resolve | careless |
+|---|---|---|---|
+| Boss | 89% (83–99) | 70% (67–73) | 49% (37–62) |
+| Swarm | 76% (73–81) | 70% (67–73) | 21% (6–33) |
+
+Holds in every cell: good > Resolve > careless, and Boss vs Swarm on Resolve within ±5
+points (worst cell 5.0). Fights last 40–60 s at normal speed.
+
+**What a stance or an epic is worth** (Resolve, mean of all cells): Careful 70% Boss / 56%
+Swarm, All-in 55% / 65% (so the stance is a real pick per card); Opener +2–4, Steady hand
++2–7, Second wind +9–16; +10% Power +16–18; one level +18–20. Items snowball fast in a run.
+
+**Learned while tuning** (applies to the real game):
+- Win rates were cliffs at first (cells at 0% or 100%). Three things made them smooth: one
+  roll of enemy strength per fight (±20%), timers that carry their remainder (a reset to the
+  full interval rounded 0.7 s up to 8 ticks for some heroes: a 14% damage jump from a tiny
+  slider move), and abilities that wait for a group instead of firing on a fixed beat.
+- Each personality axis pays off differently per kind: patient heroes gain from the boss's
+  openings, quick heroes waste the single Nova. Equal win rates per class × personality need
+  a small calibration table per kind (`TUNE` in engine.js, refit by `node check.js tune`). The
+  real game needs the same, refit whenever content changes.
+
+**Open (rule check 7):** parity holds for Resolve, not for good play. Playing the choices well
+adds about 19 points in a Boss and 6 in a Swarm, so an active player gets more out of Boss
+cards, and the kind comes from the turn's shape. Either the Swarm needs a richer choice (or
+the Boss a smaller one), or good-play parity is accepted as a skill difference. The check
+prints it as a warning. Also: a careless Nova (fired the moment it lights, on the first pack)
+loses 4 in 5 Swarms, while a careless Boss still wins half.
+
+**Final review** (Opus 5.5; Fable needed usage credits): fixed what it found (events after a
+fight ended, quick heroes' Resolve being almost careless, a loose order check, the check
+running on the tuner's own seeds, the loss text promising half XP without giving it, Space on
+a focused button, the setup not refreshing after a run, Opener at ×3 instead of ×2, no hint
+that the wind-up can be interrupted, the horde size not shown).
+
+**User's verdict** (A3.6): pending. Questions: do the kinds feel different? Do the choices
+matter? Glance or play?
