@@ -69,7 +69,7 @@ func TestReportStored(t *testing.T) {
 	if rec := e.postReport(e.tokens["laptop"], later); !strings.Contains(rec.Body.String(), `"duplicate":false`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if rs, _ := e.st.Reports(context.Background(), 0, time.Time{}); len(rs) != 1 || !rs[0].Interrupted || rs[0].Body != later {
+	if rs, _ := e.st.Reports(context.Background(), 0, time.Time{}); len(rs) != 1 || !rs[0].Interrupted || !strings.Contains(rs[0].Body, `"end":"2026-12-18T13:06:00.000Z"`) {
 		t.Errorf("after a later copy: %+v", rs)
 	}
 	// Tokens are optional.
@@ -80,6 +80,20 @@ func TestReportStored(t *testing.T) {
 	rs, _ = e.st.Reports(context.Background(), 0, time.Time{})
 	if len(rs) != 2 || rs[0].Turn != "p-2" || rs[0].Tokens != nil {
 		t.Errorf("without tokens: %+v", rs)
+	}
+}
+
+// Go's decoder takes repeated keys (the last wins) and keys in another case; the stored body
+// is rebuilt from the checked values, so neither can smuggle text into it.
+func TestReportStoresOnlyCheckedValues(t *testing.T) {
+	e := newEnv(t)
+	body := strings.Replace(goodReport, `{"v":1,`, `{"machine":"secret text","Session":"other text","v":1,`, 1)
+	if rec := e.postReport(e.tokens["laptop"], body); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rs, _ := e.st.Reports(context.Background(), 0, time.Time{})
+	if len(rs) != 1 || rs[0].Body != goodReport {
+		t.Errorf("stored body %s", rs[0].Body)
 	}
 }
 

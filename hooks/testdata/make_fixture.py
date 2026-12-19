@@ -35,7 +35,7 @@ def asst(mid, t, content, u=None, side=False):
             "requestId": "req_" + SECRET, "message": msg}
 def use(tid, name, inp): return {"type": "tool_use", "id": tid, "name": name, "input": inp}
 def results(pid, t, *res, side=False):
-    content = [{"type": "tool_result", "tool_use_id": tid, "content": f"output {SECRET}", **({"is_error": True} if err else {})}
+    content = [{"type": "tool_result", "tool_use_id": tid, "content": f"output {SECRET}", **({"is_error": err} if err else {})}
                for tid, err in res]
     r = {**common, "type": "user", "uuid": uid(), "timestamp": t, "isSidechain": side,
          "message": {"role": "user", "content": content}, "toolUseResult": {"stdout": SECRET}}
@@ -74,6 +74,22 @@ recs = [
     asst("msg_7", ts(20, 3), [use("tu_10", "Bash", {"command": f"S=/tmp/{SECRET}; timeout 5 cat $S/log"})]),
     results("p-turn-4", ts(20, 4), ("tu_10", False)),
     asst("msg_8", ts(20, 9), [{"type": "text", "text": SECRET}]),
+    # T6: odd shapes. A string token count (tokens left out, the turn and later turns kept),
+    # a string tool input (counts as a shell look), a lower-case tool name (other), a string
+    # "true" is_error (not a failure), a record whose message is a string, a string isSidechain.
+    prompt("p-turn-6", ts(22, 0), f"odd {SECRET}"),
+    asst("msg_9", ts(22, 1), [use("tu_11", "Bash", "oops " + SECRET), use("tu_12", "read", {})], usage("5", 0, 0, 1)),
+    {**results("p-turn-6", ts(22, 2), ("tu_11", "true"), ("tu_12", False)), "isSidechain": "true"},
+    {**common, "type": "user", "uuid": uid(), "timestamp": ts(22, 3), "promptId": "p-turn-6", "message": SECRET},
+    # T7: a float token count: tokens left out.
+    prompt("p-turn-7", ts(24, 0), f"float {SECRET}"),
+    asst("msg_10", ts(24, 1), [{"type": "text", "text": SECRET}], usage(1, 0, 0, 2.5)),
+    # T8: output_tokens_details is not an object (tokens left out); a background subagent that
+    # outlives the turn (end includes its records) and was split over two transcripts.
+    prompt("p-turn-8", ts(26, 0), f"bg {SECRET}"),
+    asst("msg_11", ts(26, 1), [use("tu_bg", "Agent", {"prompt": SECRET})], {**usage(1, 0, 0, 3), "output_tokens_details": SECRET}),
+    results("p-turn-8", ts(26, 2), ("tu_bg", False)),
+    asst("msg_12", ts(26, 3), [{"type": "text", "text": SECRET}], usage(1, 0, 0, 1)),
     # T5: a prompt the agent never answered: no report.
     prompt("p-turn-5", ts(30, 0), f"and {SECRET}"),
 ]
@@ -90,7 +106,10 @@ linked = side("a111", [
     asst("msg_s2", ts(10, 40), [{"type": "text", "text": SECRET}], usage(1, 0, 400, 15), side=True),
 ])
 other = side("a222", [asst("msg_s3", ts(40, 0), [use("tu_s3", "Edit", {})], usage(1, 1, 1, 1), side=True)])
-for name, rs, tu in [("agent-a111", linked, "tu_8"), ("agent-a222", other, "tu_elsewhere")]:
+bg1 = side("a333", [asst("msg_s4", ts(26, 5), [use("tu_s4", "Grep", {"pattern": SECRET})], usage(1, 0, 0, 1), side=True)])
+bg2 = side("a444", [asst("msg_s5", ts(45, 0), [use("tu_s5", "WebSearch", {"query": SECRET})], usage(1, 0, 0, 1), side=True)])
+for name, rs, tu in [("agent-a111", linked, "tu_8"), ("agent-a222", other, "tu_elsewhere"),
+                     ("agent-a333", bg1, "tu_bg"), ("agent-a444", bg2, "tu_bg")]:
     with open(os.path.join(sub, name + ".jsonl"), "w") as f:
         for r in rs: f.write(json.dumps(r, separators=(",", ":")) + "\n")
     with open(os.path.join(sub, name + ".meta.json"), "w") as f:

@@ -68,7 +68,8 @@ command.
 Prompts, answers, thinking text, file names, paths, folder or project names, commands, tool
 input or output, error messages, tool names, git data, your user name. The report has no field
 that could carry them: the server rejects any report with an unknown field or a value that
-isn't a count, a time or an id.
+isn't a count, a time or an id. The server keeps its own copy, rebuilt from the checked
+values only.
 
 ## Try it
 

@@ -34,6 +34,8 @@ function Read-Lines($path, [int]$from = 0) {
     } finally { $sr.Dispose() }
 }
 
+# Known gap: ConvertFrom-Json rejects a record whose keys differ only by case (jq takes it), so
+# such a record (rare: tool input with both "id" and "ID") is skipped here.
 function ConvertFrom-Lines($lines, [int]$from = 0) {
     $out = New-Object Collections.Generic.List[object]
     for ($i = $from; $i -lt $lines.Count; $i++) {
@@ -51,15 +53,21 @@ function Get-Str($v) {
 }
 
 function Get-Group([string]$name) {
-    switch -CaseSensitive ($name) {
-        { $_ -in 'Read', 'NotebookRead' } { return 'read' }
-        { $_ -in 'Grep', 'Glob', 'LS' } { return 'search' }
-        { $_ -in 'WebFetch', 'WebSearch' } { return 'web' }
-        { $_ -in 'Edit', 'Write', 'MultiEdit', 'NotebookEdit' } { return 'edit' }
-        { $_ -in 'Bash', 'PowerShell' } { return 'shell' }
-        { $_ -in 'Agent', 'Task' } { return 'agent' }
-    }
+    if (@('Read', 'NotebookRead') -ccontains $name) { return 'read' }
+    if (@('Grep', 'Glob', 'LS') -ccontains $name) { return 'search' }
+    if (@('WebFetch', 'WebSearch') -ccontains $name) { return 'web' }
+    if (@('Edit', 'Write', 'MultiEdit', 'NotebookEdit') -ccontains $name) { return 'edit' }
+    if (@('Bash', 'PowerShell') -ccontains $name) { return 'shell' }
+    if (@('Agent', 'Task') -ccontains $name) { return 'agent' }
     return 'other'
+}
+
+# jq's idea of true: the JSON value true, not "true" or 1.
+function Test-True($v) { return ($v -is [bool]) -and $v }
+
+# A token count: missing, or a whole number of at least 0 (a float or a string is not).
+function Test-Count($v) {
+    return ($null -eq $v) -or ((($v -is [int]) -or ($v -is [long])) -and $v -ge 0)
 }
 
 # A shell command only looks if every part of it starts with a reading command and none writes
@@ -97,17 +105,21 @@ function Get-Uses($recs) {
 }
 
 function Get-Tokens($recs) {
-    $seen = @{}; $sum = [ordered]@{ in = [long]0; out = [long]0; thinking = [long]0 }; $any = $false
+    $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+    $sum = [ordered]@{ in = [long]0; out = [long]0; thinking = [long]0 }; $any = $false
     foreach ($r in $recs) {
         if ($r.type -cne 'assistant' -or $r.message.usage -isnot [Management.Automation.PSCustomObject]) { continue }
-        $id = Get-Str $r.message.id; if (-not $id) { $id = Get-Str $r.uuid }
-        if ($seen.ContainsKey([string]$id)) { continue }
-        $seen[[string]$id] = $true
+        $id = $r.message.id; if ($id -isnot [string]) { $id = $r.uuid }; if ($id -isnot [string]) { $id = '' }
+        if (-not $seen.Add($id)) { continue }
         $u = $r.message.usage; $any = $true
         $vals = @($u.input_tokens, $u.cache_creation_input_tokens, $u.cache_read_input_tokens, $u.output_tokens)
-        $th = $null; if ($u.output_tokens_details) { $th = $u.output_tokens_details.thinking_tokens }
+        $th = $null
+        if ($null -ne $u.output_tokens_details) {
+            if ($u.output_tokens_details -isnot [Management.Automation.PSCustomObject]) { return $null }
+            $th = $u.output_tokens_details.thinking_tokens
+        }
         foreach ($v in ($vals + , $th)) {
-            if ($null -ne $v -and -not ($v -is [int] -or $v -is [long] -or $v -is [double] -or $v -is [decimal])) { return $null }
+            if (-not (Test-Count $v)) { return $null }
         }
         $sum.in += [long]$u.input_tokens + [long]$u.cache_creation_input_tokens + [long]$u.cache_read_input_tokens
         $sum.out += [long]$u.output_tokens
@@ -126,15 +138,17 @@ function Get-Text($rec) {
 # Reports for the turns in $recs (all records of a transcript, or its tail), in order.
 function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string]$since) {
     if ($session -cnotmatch $reId) { return }
-    $byTurn = [ordered]@{}; $cur = $null
+    $byTurn = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal); $cur = $null
     foreach ($r in $recs) {
-        if ($r.isSidechain -eq $true) { continue }
+        if (Test-True $r.isSidechain) { continue }
         if ($r.promptId -is [string]) { $cur = $r.promptId }
         if ($null -eq $cur) { continue }
         if (-not $byTurn.Contains($cur)) { $byTurn[$cur] = New-Object Collections.Generic.List[object] }
         $byTurn[$cur].Add($r)
     }
     foreach ($turn in $byTurn.Keys) {
+      # A record of an unexpected shape never stops the other turns.
+      try {
         $t = $byTurn[$turn]
         if (-not ($t | Where-Object { $_.type -ceq 'assistant' })) { continue }
         if ($turn -cnotmatch $reId) { continue }
@@ -143,10 +157,16 @@ function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string
         $rs = New-Object Collections.Generic.List[object]
         $rs.AddRange($t); foreach ($run in $runs) { $rs.AddRange($run) }
 
-        $times = @($t | Where-Object { $_.type -ceq 'user' -or $_.type -ceq 'assistant' } | ForEach-Object { Get-Str $_.timestamp } |
-            Where-Object { $_ } | Sort-Object -CaseSensitive)
+        # Start from the turn's own records; the end also covers its subagents, which may still
+        # be working after Stop (a later copy then replaces this one on the server).
+        $stamps = { param($rs)
+            [string[]]$a = @($rs | Where-Object { $_.type -ceq 'user' -or $_.type -ceq 'assistant' } |
+                ForEach-Object { Get-Str $_.timestamp } | Where-Object { $_ })
+            [Array]::Sort($a, [StringComparer]::Ordinal)
+            , $a }
+        $times = & $stamps $t; $all = & $stamps $rs
         if ($times.Count -eq 0) { continue }
-        $start = [string]$times[0]; $end = [string]$times[-1]
+        $start = [string]$times[0]; $end = [string]$all[-1]
         if ($start -cnotmatch $reTime -or $end -cnotmatch $reTime) { continue }
         if ($since -and [string]::CompareOrdinal($start, $since) -lt 0) { continue }
 
@@ -164,7 +184,7 @@ function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string
         foreach ($r in $rs) {
             if ($r.type -ceq 'user') {
                 foreach ($b in (Get-Content-Blocks $r)) {
-                    if ($b -is [Management.Automation.PSCustomObject] -and $b.type -ceq 'tool_result' -and $b.is_error -eq $true) { $failed++ }
+                    if ($b -is [Management.Automation.PSCustomObject] -and $b.type -ceq 'tool_result' -and (Test-True $b.is_error)) { $failed++ }
                 }
             }
         }
@@ -178,6 +198,7 @@ function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string
         if ($tok) { $out.tokens = $tok }
         $out.interrupted = $interrupted
         $out | ConvertTo-Json -Compress -Depth 5
+      } catch { continue }
     }
 }
 
@@ -199,7 +220,7 @@ function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all
     }
     $recs = ConvertFrom-Lines $lines $from
 
-    $subs = @{}
+    $subs = New-Object Collections.Hashtable ([StringComparer]::Ordinal)
     $dir = Join-Path ($file -replace '\.jsonl$', '') 'subagents'
     if (Test-Path -LiteralPath $dir -PathType Container) {
         foreach ($meta in (Get-ChildItem -LiteralPath $dir -Filter '*.meta.json' -File)) {
@@ -207,7 +228,8 @@ function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all
             if (-not $tu -or $tu -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { continue }
             $sub = $meta.FullName -replace '\.meta\.json$', '.jsonl'
             if (-not (Test-Path -LiteralPath $sub -PathType Leaf)) { continue }
-            $subs[$tu] = ConvertFrom-Lines (Read-Lines $sub)
+            if (-not $subs.ContainsKey($tu)) { $subs[$tu] = New-Object Collections.Generic.List[object] }
+            $subs[$tu].AddRange((ConvertFrom-Lines (Read-Lines $sub)))
         }
     }
     Build-Reports $recs $subs $machine $session $since

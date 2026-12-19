@@ -37,8 +37,12 @@ fi
 # BUILD turns transcript records ($recs) into reports, one per turn (promptId), in order.
 # $subs holds the records of the session's subagents, each tagged with _tu, the id of the
 # Agent call that started it. Every value in a report is a count, a time or a checked id.
+# A record of an unexpected shape never stops the others: each turn is built on its own, and
+# odd token values leave that turn's tokens out.
 BUILD='
 def ok($re): select(type == "string" and test($re));
+def tidy: map(objects | .message |= (objects // {}));
+def int: . == null or (type == "number" and . == floor and . >= 0);
 def group:
 	if . == "Read" or . == "NotebookRead" then "read"
 	elif . == "Grep" or . == "Glob" or . == "LS" then "search"
@@ -64,33 +68,36 @@ def uses: [.[] | select(.type == "assistant") | .message.content | arrays | .[]
 	| select(type == "object" and .type == "tool_use")];
 def count_calls:
 	reduce (uses[] | (.name | strings | group) as $g
-		| if $g == "shell" then (if ((.input.command // "") | strings | looks) then "shell_look" else "shell_do" end) else $g end) as $k
+		| if $g == "shell" then (if ((.input | objects | .command) // "" | if type == "string" then looks else true end)
+			then "shell_look" else "shell_do" end) else $g end) as $k
 	({read: 0, search: 0, web: 0, edit: 0, shell_look: 0, shell_do: 0, agent: 0, other: 0}; .[$k] += 1);
 def count_failed: [.[] | select(.type == "user") | .message.content | arrays | .[]
 	| select(type == "object" and .type == "tool_result" and .is_error == true)] | length;
 def tokens:
 	[.[] | select(.type == "assistant" and (.message.usage | type) == "object")]
-	| unique_by(.message.id // .uuid) | map(.message.usage)
-	| if length == 0 then null else
-		map({in: ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)),
-			out: (.output_tokens // 0), thinking: (.output_tokens_details.thinking_tokens // 0)})
-		| if all(.[]; (.in | type) == "number" and (.out | type) == "number" and (.thinking | type) == "number")
-			then {in: (map(.in) | add), out: (map(.out) | add), thinking: (map(.thinking) | add)}
-			else null end
-	  end;
+	| unique_by((.message.id | strings) // (.uuid | strings) // "") | map(.message.usage)
+	| if length == 0 then null
+	  elif all(.[]; (.output_tokens_details == null or (.output_tokens_details | type) == "object")
+		and ([.input_tokens, .cache_creation_input_tokens, .cache_read_input_tokens, .output_tokens,
+			(.output_tokens_details | objects | .thinking_tokens)] | all(.[]; int)))
+	  then {in: (map((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) | add),
+		out: (map(.output_tokens // 0) | add),
+		thinking: (map((.output_tokens_details | objects | .thinking_tokens) // 0) | add)}
+	  else null end;
 def text: if (.message.content | type) == "string" then .message.content
 	else [.message.content | arrays | .[] | select(type == "object" and .type == "text") | .text | strings] | join("") end;
 
-($subs | map(select(._tu | type == "string")) | group_by(._tu) | map({key: .[0]._tu, value: .}) | from_entries) as $byAgent
+($subs | tidy | map(select(._tu | type == "string")) | group_by(._tu) | map({key: .[0]._tu, value: .}) | from_entries) as $byAgent
 # Only user records carry the turn id (promptId); every record after one belongs to its turn
 # until a record with another id starts the next turn.
-| [foreach ($recs[] | select(.isSidechain != true)) as $r (null;
+| [foreach ($recs | tidy | .[] | select(.isSidechain != true)) as $r (null;
 	if ($r.promptId | type) == "string" then $r.promptId else . end;
 	if . then $r + {_p: .} else empty end)] as $all
 | ($all | group_by(._p) | map({key: .[0]._p, value: .}) | from_entries) as $byTurn
 | ($all | reduce .[]._p as $p ({o: [], s: {}}; if .s[$p] then . else .o += [$p] | .s[$p] = true end) | .o)[]
 | . as $turn | $byTurn[$turn] as $t
-| select(any($t[]; .type == "assistant"))
+| try (
+select(any($t[]; .type == "assistant"))
 | [$t | uses[] | select(.name == "Agent" or .name == "Task") | .id | strings | $byAgent[.] // empty] as $runs
 | ($t + ($runs | add // [])) as $rs
 | ($rs | tokens) as $tok
@@ -98,11 +105,12 @@ def text: if (.message.content | type) == "string" then .message.content
 	session: ($session | ok("^[A-Za-z0-9-]{1,64}$")),
 	turn: ($turn | ok("^[A-Za-z0-9-]{1,64}$")),
 	start: ([$t[] | select(.type == "user" or .type == "assistant") | .timestamp | strings] | min | ok("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$")),
-	end: ([$t[] | select(.type == "user" or .type == "assistant") | .timestamp | strings] | max | ok("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$")),
+	end: ([$rs[] | select(.type == "user" or .type == "assistant") | .timestamp | strings] | max | ok("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$")),
 	calls: ($rs | count_calls), failed: ($rs | count_failed), subagents: ($runs | length)}
 	+ (if $tok then {tokens: $tok} else {} end)
 	+ {interrupted: any($t[]; .type == "user" and (text | startswith("[Request interrupted")))}
 | select($since == "" or .start >= $since)
+) catch empty
 '
 
 # reports TRANSCRIPT SESSION SINCE [all]: prints reports, one JSON per line. Without "all"

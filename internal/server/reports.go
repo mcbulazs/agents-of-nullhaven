@@ -57,6 +57,56 @@ type tokensIn struct {
 	Thinking *int64 `json:"thinking"`
 }
 
+// reportOut is the report as stored and shown to the player: built from the checked values
+// only, so nothing the checks didn't see (a repeated key, a key in another case) is kept.
+type reportOut struct {
+	V           int        `json:"v"`
+	Agent       string     `json:"agent"`
+	Machine     string     `json:"machine"`
+	Session     string     `json:"session"`
+	Turn        string     `json:"turn"`
+	Start       string     `json:"start"`
+	End         string     `json:"end"`
+	Calls       callsOut   `json:"calls"`
+	Failed      int        `json:"failed"`
+	Subagents   int        `json:"subagents"`
+	Tokens      *tokensOut `json:"tokens,omitempty"`
+	Interrupted bool       `json:"interrupted"`
+}
+
+type callsOut struct {
+	Read      int `json:"read"`
+	Search    int `json:"search"`
+	Web       int `json:"web"`
+	Edit      int `json:"edit"`
+	ShellLook int `json:"shell_look"`
+	ShellDo   int `json:"shell_do"`
+	Agent     int `json:"agent"`
+	Other     int `json:"other"`
+}
+
+type tokensOut struct {
+	In       int64 `json:"in"`
+	Out      int64 `json:"out"`
+	Thinking int64 `json:"thinking"`
+}
+
+const timeMs = "2006-01-02T15:04:05.000Z"
+
+// canonical is the stored body of a checked report.
+func canonical(r store.Report, machine string) string {
+	c := r.Calls
+	out := reportOut{V: r.V, Agent: r.Agent, Machine: machine, Session: r.Session, Turn: r.Turn,
+		Start: r.Start.UTC().Format(timeMs), End: r.End.UTC().Format(timeMs),
+		Calls:  callsOut{c.Read, c.Search, c.Web, c.Edit, c.ShellLook, c.ShellDo, c.Agent, c.Other},
+		Failed: r.Failed, Subagents: r.Subagents, Interrupted: r.Interrupted}
+	if t := r.Tokens; t != nil {
+		out.Tokens = &tokensOut{t.In, t.Out, t.Thinking}
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
+}
+
 func count(p *int) bool { return p != nil && *p >= 0 && *p <= maxCount }
 
 func tokens(p *int64) bool { return p != nil && *p >= 0 && *p <= maxTokens }
@@ -142,7 +192,7 @@ func (s *Server) postReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.MachineID = m.ID
-	rep.Body = string(bytes.TrimSpace(body))
+	rep.Body = canonical(rep, m.Name)
 	dup, err := s.store.RecordReport(r.Context(), rep)
 	if err != nil {
 		s.internal(w, err)
