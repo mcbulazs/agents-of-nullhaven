@@ -625,3 +625,168 @@ button.recipe-card:hover {
 .mute[aria-pressed="true"] {
   opacity: 0.45;
 }
+.nav button,
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.nav button.active {
+  color: var(--text);
+  font-weight: 600;
+}
+.nav button:hover,
+button.link:hover {
+  color: var(--text);
+}
+button.rp.link {
+  font: 400 14px var(--font-mono);
+  color: #7aa2f7;
+}
+.research .rs-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 36px 48px;
+}
+.rs-main h1 {
+  margin: 0;
+  font: 700 28px var(--font-head);
+}
+.rs-sub {
+  margin: 8px 0 40px;
+  font-size: 15px;
+  color: var(--dim);
+}
+.rs-tree {
+  position: relative;
+}
+.rs-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rs-lines path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.rs-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--dim);
+  font: inherit;
+  cursor: pointer;
+}
+.rs-name {
+  font: 700 16px var(--font-head);
+}
+.rs-text {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  flex: 1;
+}
+.rs-foot {
+  font: 400 11px var(--font-mono);
+}
+.rs-card.unlocked {
+  border-color: rgba(74, 222, 128, 0.45);
+  color: var(--text);
+}
+.rs-card.unlocked .rs-text {
+  color: var(--dim);
+}
+.rs-card.unlocked .rs-foot {
+  color: var(--done);
+}
+.rs-card.available {
+  border-color: rgba(255, 181, 71, 0.75);
+  background: var(--panel2);
+  color: var(--text);
+}
+.rs-card.available .rs-text {
+  color: var(--dim);
+}
+.rs-card.available .rs-foot {
+  color: var(--working);
+}
+.rs-card.locked,
+.rs-card.later {
+  opacity: 0.6;
+}
+.rs-card.selected {
+  border: 2px solid var(--working);
+  background: #232731;
+  opacity: 1;
+}
+.rs-panel h2 {
+  margin: 0 4px 12px;
+  font: 700 24px var(--font-head);
+}
+.rs-desc {
+  margin: 0 4px 28px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.rs-facts {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  row-gap: 10px;
+  margin: 0 4px 22px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.rs-facts .mono {
+  font: 400 13px var(--font-mono);
+}
+.rs-facts .rp {
+  color: #7aa2f7;
+}
+.rs-have {
+  margin-left: 18px;
+}
+.rs-facts .ok {
+  color: var(--done);
+}
+.rs-facts .missing {
+  color: var(--danger);
+}
+.rs-buy {
+  width: 100%;
+  height: 42px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--working);
+  color: #0f1115;
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.rs-buy:disabled {
+  background: var(--panel2);
+  color: var(--dim);
+  cursor: default;
+}
+.rs-why {
+  margin: 10px 4px 0;
+  font-size: 12px;
+  color: var(--working);
+}
+.rs-note {
+  margin: 16px 4px 0;
+  font-size: 12px;
+  color: var(--dim);
+  opacity: 0.8;
+}

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useFactory } from "../store";
 import { mute } from "./chime";
+import { go, useRoute } from "../route";
 import { ui } from "../theme";
 import { useNow } from "./clock";
 import { ItemIcon } from "./ItemIcon";
@@ -49,6 +50,7 @@ function Counts() {
 export function TopBar() {
   const credits = useFactory((s) => s.credits);
   const rp = useFactory((s) => s.rp);
+  const route = useRoute();
   return (
     <header className="topbar">
       <span className="wordmark">tokenworks</span>
@@ -57,11 +59,18 @@ export function TopBar() {
       <Counts />
       <span className="divider" />
       <span className="credits">₵ {fmtNum(credits)}</span>
-      <span className="rp">RP {fmtNum(rp)}</span>
+      <button type="button" className="rp link" title="Research" onClick={() => go("research")}>
+        RP {fmtNum(rp)}
+      </button>
       <nav className="nav">
-        <span className="active">Factory</span>
-        {["Research", "Stats", "Setup"].map((n) => (
-          <span key={n} title={n === "Research" ? "coming in P4" : "coming in P4/P5"}>
+        <button type="button" className={route === "factory" ? "active" : ""} onClick={() => go("factory")}>
+          Factory
+        </button>
+        <button type="button" className={route === "research" ? "active" : ""} onClick={() => go("research")}>
+          Research
+        </button>
+        {["Stats", "Setup"].map((n) => (
+          <span key={n} title="coming in P5">
             {n}
           </span>
         ))}
