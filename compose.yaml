@@ -98,3 +98,27 @@ services:
     depends_on:
       - preview
     profiles: ["tools"]
+
+  # Battle prototype (phase A step 3, throwaway): static page on :8089.
+  #   docker compose --profile proto up -d proto
+  #   docker compose run --rm protocheck          # headless balance check (node)
+  proto:
+    image: nginx:alpine
+    ports:
+      - "8089:80" # dev only
+    volumes:
+      - ./proto/battle:/usr/share/nginx/html:ro
+      - ./proto/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+    profiles: ["proto"]
+
+  protocheck:
+    image: node:24-alpine
+    working_dir: /src/proto/battle
+    user: "1000:1000"
+    environment:
+      N: ${N:-1000}
+    volumes:
+      - .:/src
+    command: ["node", "check.js"]
+    profiles: ["tools"]

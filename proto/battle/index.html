@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AoN · battle prototype</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Agents of Nullhaven <span>battle prototype · throwaway</span></h1>
+    <div id="runinfo"></div>
+  </header>
+
+  <main>
+    <!-- 1. setup: the hero -->
+    <section id="setup" class="panel">
+      <h2>Your hero</h2>
+      <div class="row">
+        <div class="group">
+          <h3>Class <small>(your pick)</small></h3>
+          <div id="classes" class="choices"></div>
+        </div>
+        <div class="group">
+          <h3>Stance <small>(before each fight)</small></h3>
+          <div id="stances" class="choices"></div>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Personality <small>(comes from the agent's work; set it here to try)</small></h3>
+        <div class="persona">
+          <div class="sliders">
+            <label>Look <input id="px" type="range" min="-1" max="1" step="0.05" value="0.56"> Do</label>
+            <label>Deliberate <input id="py" type="range" min="-1" max="1" step="0.05" value="-0.53"> Quick</label>
+            <div id="presets" class="presets"></div>
+          </div>
+          <canvas id="chart" width="150" height="150"></canvas>
+          <div>
+            <div id="corner" class="corner"></div>
+            <ul id="tend"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="row end">
+        <label class="seed">Seed <input id="seed" type="number" value="1"></label>
+        <button id="start" class="primary">Start a run of 5 cards</button>
+      </div>
+    </section>
+
+    <!-- 2. pick a card -->
+    <section id="cards" class="panel hidden">
+      <h2>Pick a card <small id="cardinfo"></small></h2>
+      <div id="cardrow" class="cardrow"></div>
+    </section>
+
+    <!-- 3. the fight -->
+    <section id="fight" class="hidden">
+      <canvas id="stage" width="960" height="400"></canvas>
+      <div class="hud">
+        <button id="move" class="move" disabled>Fire</button>
+        <button id="resolve">Resolve</button>
+        <button id="speed">Speed 1×</button>
+        <div id="hint" class="hint"></div>
+      </div>
+    </section>
+
+    <!-- 4. after a fight -->
+    <section id="after" class="panel hidden">
+      <h2 id="aftertitle"></h2>
+      <p id="aftertext"></p>
+      <div id="loot" class="cardrow"></div>
+      <button id="next" class="primary hidden">Next card</button>
+    </section>
+
+    <!-- the hero's gear, always visible during a run -->
+    <aside id="gear" class="panel hidden">
+      <h3>Gear</h3>
+      <ul id="gearlist"></ul>
+    </aside>
+  </main>
+
+  <footer>
+    Space fires the move · R resolves · plain shapes on purpose: this page answers "do the kinds feel different, do the choices matter".
+  </footer>
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
