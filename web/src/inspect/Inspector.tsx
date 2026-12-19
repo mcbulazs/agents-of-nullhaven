@@ -85,6 +85,7 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
   const sessions = useFactory((s) => s.sessions);
   const catalog = useFactory((s) => s.catalog);
   const research = useFactory((s) => s.research);
+  const pieceMap = useFactory((s) => s.pieces);
   const gw = useFactory((s) => s.w);
   const gh = useFactory((s) => s.h);
   const ref = useRef<HTMLDivElement>(null);
@@ -124,7 +125,6 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
   }, [key, floor, gw, gh]);
 
   if (!piece) return null;
-  const pieceMap = useFactory((s) => s.pieces);
   const chip =
     piece.kind === "boiler"
       ? boilerChip(piece)

@@ -24,6 +24,8 @@ describe("clogs", () => {
     expect(clogText(belt(), world([belt(), rec]))).toBe("Belt clogged · recycler full");
     const asm: Piece = { id: 3, kind: "assembler", x: 5, y: 3, dir: "E", recipe: "gear" };
     expect(clogText(belt({ items: [{ item: "copper_wire", pos: 1000 }] }), world([belt(), asm]))).toBe("Belt clogged · assembler doesn't take copper wire");
+    const dock: Piece = { id: 5, kind: "dock", x: 5, y: 3, dir: "E" };
+    expect(clogText(belt(), world([belt(), dock]))).toBe("Belt clogged · dock doesn't take slag");
     const back: Piece = { id: 4, kind: "conveyor", x: 5, y: 4, dir: "W" };
     expect(clogText(belt(), world([belt(), back]))).toBe("Belt clogged · belt ahead faces it");
   });

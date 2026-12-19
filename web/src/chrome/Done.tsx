@@ -1,9 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useFactory } from "../store";
 import { itemTextColor } from "../theme";
 import { useNow } from "./clock";
 import { pillState } from "./model";
 import { reportView } from "./report";
+
+// Which report was closed (its done.at), kept outside the component so a visit to the
+// Research screen (which unmounts the floor) doesn't bring a read report back.
+let closedAt: number | null = null;
+const closedSubs = new Set<() => void>();
+const closedStore = {
+  get: () => closedAt,
+  set(v: number) {
+    closedAt = v;
+    for (const fn of closedSubs) fn();
+  },
+  subscribe(fn: () => void) {
+    closedSubs.add(fn);
+    return () => closedSubs.delete(fn);
+  },
+};
 
 /** Green banner across the top of the floor while Claude is done (screen 2). */
 export function DoneBanner() {
@@ -24,15 +40,17 @@ export function DoneBanner() {
 /** The turn report popover over the dimmed floor; a newer done replaces it. */
 export function TurnReport() {
   const done = useFactory((s) => s.done);
-  const [closed, setClosed] = useState<number | null>(null);
+  const closed = useSyncExternalStore(closedStore.subscribe, closedStore.get);
+  const setClosed = closedStore.set;
   const open = !!done?.report && done.at !== closed;
 
   useEffect(() => {
     if (!open || !done) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation(); // the build view's Esc must not also fire
-      back(done.at);
+      // the popover is modal: build keys (tools, R, X, Z, Esc) must not reach the floor behind it
+      if (e.key === "Tab" || e.key === "Enter" || e.key === " ") return;
+      e.stopImmediatePropagation();
+      if (e.key === "Escape") back(done.at);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

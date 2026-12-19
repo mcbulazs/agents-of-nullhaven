@@ -1,6 +1,7 @@
 // Pure helpers for what the floor draws on top: clogged belts and why, the locked expansion.
 import type { ItemName, Piece } from "../proto";
 import { dirVec, frontCells } from "../geometry";
+import { itemNames } from "../theme";
 import type { FactoryState } from "../state";
 
 /** Copied from internal/sim/tuning.go: a belt's front item stuck this many ticks (2 s) counts as clogged. */
@@ -28,6 +29,8 @@ function takes(p: Piece, recipes: FactoryState["catalog"]["recipes"]): ItemName[
       return ["slag"];
     case "boiler":
       return ["coal"];
+    case "dock":
+      return itemNames.filter((i) => i !== "slag"); // a dock never fills, it only refuses slag
     default:
       return null;
   }

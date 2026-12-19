@@ -24,7 +24,8 @@ function MuteToggle() {
     <button
       type="button"
       className="mute"
-      aria-pressed={muted}
+      aria-label="Chime"
+      aria-pressed={!muted}
       title={muted ? "Chime off: click to turn on" : "Chime on: click to mute"}
       onClick={() => mute.set(!muted)}
     >

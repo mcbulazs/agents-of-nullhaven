@@ -91,7 +91,12 @@ export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers
     <canvas
       ref={canvasRef}
       className="floor-canvas"
-      style={view.locked ? { aspectRatio: `${w} / ${h}` } : { aspectRatio: `${w} / ${h}`, maxWidth: w * CELL }}
+      // in the frame, percentage margins resolve against the frame's width: one cell all round
+      style={
+        view.locked
+          ? { aspectRatio: `${w} / ${h}`, width: `${(100 * w) / (w + 2)}%`, margin: `${100 / (w + 2)}%` }
+          : { aspectRatio: `${w} / ${h}`, maxWidth: w * CELL }
+      }
       onPointerMove={(e) => {
         const c = canvasRef.current;
         ov.current.hover = c ? cellAtRect(c.getBoundingClientRect(), e.clientX, e.clientY, w, h) : null;
@@ -109,7 +114,7 @@ export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers
   if (!view.locked) return canvas;
   // While Expansion I is locked, a one-cell dashed margin around the floor (Penpot screen 1).
   return (
-    <div className="floor-frame" style={{ maxWidth: (w + 2) * CELL, padding: `${100 / (w + 2)}%` }}>
+    <div className="floor-frame" style={{ maxWidth: (w + 2) * CELL }}>
       {canvas}
       <div className="locked-label">LOCKED · research Expansion I</div>
     </div>

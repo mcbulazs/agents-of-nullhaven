@@ -635,7 +635,7 @@ button.recipe-card:hover {
   background: var(--panel2);
   opacity: 1;
 }
-.mute[aria-pressed="true"] {
+.mute[aria-pressed="false"] {
   opacity: 0.45;
 }
 .nav button,
@@ -843,9 +843,6 @@ button.rp.link {
   box-sizing: border-box;
   border: 1.5px dashed var(--line);
   border-radius: 10px;
-}
-.floor-frame .floor-canvas {
-  width: 100%;
 }
 .locked-label {
   position: absolute;
