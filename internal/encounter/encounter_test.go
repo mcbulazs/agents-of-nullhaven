@@ -22,17 +22,19 @@ func turn(i int, look, do, other float64, failed int, out int64) Turn {
 
 func TestSignals(t *testing.T) {
 	c := ClaudeCode
+	m := c.Prior.Mean
+	sh := func(x, n float64, k Kind) float64 { return (x + smallTurn*m[k]) / (n + smallTurn) }
 	for _, tc := range []struct {
 		name string
 		t    Turn
 		want Signals
 	}{
 		{"no tools is all thinking", turn(0, 0, 0, 0, 0, 900), Signals{0, 0, 0, 1}},
-		{"shares, not counts", turn(0, 3, 1, 0, 0, 2400), Signals{0.75, 0.25, 0, 0.5}},
-		{"same shape, ten times the calls", turn(0, 30, 10, 0, 0, 24000), Signals{0.75, 0.25, 0, 0.5}},
-		{"failures weigh x3", turn(0, 0, 10, 0, 1, 6000), Signals{0, 1, 0.3, 0.5}},
-		{"failure share caps at 1", turn(0, 0, 2, 0, 2, 1200), Signals{0, 1, 1, 0.5}},
-		{"no tokens: calls a minute", turn(0, 0, 15, 0, 0, -1), Signals{0, 1, 0, 0.5}}, // 7.5 a minute
+		{"shares, pulled to the usual", turn(0, 3, 1, 0, 0, 2400), Signals{sh(3, 4, 0), sh(1, 4, 1), sh(0, 4, 2), 0.5}},
+		{"big turns barely pulled", turn(0, 300, 100, 0, 0, 240000), Signals{sh(300, 400, 0), sh(100, 400, 1), sh(0, 400, 2), 0.5}},
+		{"failures weigh x3", turn(0, 0, 10, 0, 1, 6000), Signals{sh(0, 10, 0), sh(10, 10, 1), sh(3, 10, 2), 0.5}},
+		{"failure share caps at 1", turn(0, 0, 2, 0, 2, 1200), Signals{sh(0, 2, 0), sh(2, 2, 1), 1, 0.5}},
+		{"no tokens: calls a minute", turn(0, 0, 15, 0, 0, -1), Signals{sh(0, 15, 0), sh(15, 15, 1), sh(0, 15, 2), 0.5}}, // 7.5 a minute
 	} {
 		got := c.SignalsOf(tc.t)
 		for k := range NumKinds {
@@ -40,6 +42,20 @@ func TestSignals(t *testing.T) {
 				t.Errorf("%s: %v = %.3f, want %.3f", tc.name, k, got[k], tc.want[k])
 			}
 		}
+	}
+	if a, b := c.SignalsOf(turn(0, 300, 100, 0, 0, 1)), c.SignalsOf(turn(0, 30, 10, 0, 0, 1)); math.Abs(a[0]-0.75) > 0.01 || b[0] > a[0] {
+		t.Errorf("big turns should keep their shares: %.3f, %.3f", a[0], b[0])
+	}
+}
+
+func TestNoSwarmWithoutFailures(t *testing.T) {
+	// A hero that fails a lot: a turn with no failures is still no Swarm.
+	h := NewHero(ClaudeCode)
+	for i := range 40 {
+		h.Next(turn(i, 2, 8, 0, 4, 6000))
+	}
+	if c := h.Next(turn(50, 5, 5, 0, 0, 6000)); c.Kind == Swarm || strings.Contains(c.Reason, "failures") {
+		t.Errorf("no failures, but %v: %q", c.Kind, c.Reason)
 	}
 }
 
@@ -68,7 +84,7 @@ func TestKind(t *testing.T) {
 	}{
 		{"mostly reading", turn(100, 9, 1, 0, 0, 6000), Explore, None, "looked around more than usual (9 of 10"},
 		{"mostly editing", turn(100, 1, 9, 0, 0, 6000), Waves, None, "did more than usual (9 of 10"},
-		{"failures", turn(100, 2, 2, 0, 2, 2400), Swarm, None, "more failures than usual (2 of 4 calls failed)"},
+		{"failures", turn(100, 4, 4, 0, 3, 4800), Swarm, None, "more failures than usual (3 of 8 calls failed)"},
 		{"no tools", turn(100, 0, 0, 0, 0, 500), Boss, None, "all thinking, no tool calls"},
 		{"few calls, much output", turn(100, 1, 1, 0, 0, 12000), Boss, None, "thought long between calls (6.0k"},
 		{"edits that fail", turn(100, 0, 8, 0, 3, 4800), Swarm, Waves, "a wave room too"},
@@ -158,5 +174,23 @@ func TestTop2(t *testing.T) {
 		if f, s := top2(tc.z); f != tc.f || s != tc.sec {
 			t.Errorf("%v: %v %v, want %v %v", tc.z, f, s, tc.f, tc.sec)
 		}
+	}
+}
+
+func TestOrdinaryTurnsGoToTheKindMetLeast(t *testing.T) {
+	h := warm(30)
+	var n [NumKinds]int
+	for _, p := range h.past {
+		n[p.kind]++
+	}
+	least := Kind(0)
+	for k := range NumKinds {
+		if n[k] < n[least] {
+			least = k
+		}
+	}
+	c := h.Next(turn(100, 3, 3, 0, 0, 3600)) // an ordinary turn for this hero
+	if !c.Ordinary || c.Kind != least || !strings.Contains(c.Reason, "ordinary turn, so the kind it met least lately") {
+		t.Errorf("ordinary %v, %v (least %v, counts %v): %q, z %.2f", c.Ordinary, c.Kind, least, n, c.Reason, c.Z)
 	}
 }

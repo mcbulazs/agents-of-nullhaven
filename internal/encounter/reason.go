@@ -10,7 +10,9 @@ import (
 // the turn's shape picked (different from c.Kind when the variety floor stepped in).
 func reason(cal Calibration, c Card, shaped Kind) string {
 	var b strings.Builder
-	if c.Variety {
+	if c.Ordinary && !c.Variety {
+		fmt.Fprintf(&b, "%s: an ordinary turn, so the kind it met least lately", c.Kind)
+	} else if c.Variety {
 		fmt.Fprintf(&b, "%s for variety: no %s in a while (the turn itself: %s)", c.Kind, strings.ToLower(c.Kind.String()),
 			why(cal, c, shaped))
 	} else {
