@@ -9,6 +9,7 @@ type Machine struct {
 	Next    int    `json:"next,omitempty"`     // smelter: recipe to try first
 	NextOut int    `json:"next_out,omitempty"` // front cell to try first
 	Slow    int    `json:"slow,omitempty"`     // unpowered: ticks since it last worked
+	Scrap   int    `json:"scrap,omitempty"`    // recycler: slag towards the next iron ore
 }
 
 // recipes lists what piece p can make.
@@ -89,7 +90,7 @@ func (w *World) updateMachine(p *Piece) {
 		}
 	}
 
-	if m.Job == "" {
+	if m.Job == "" && !(p.Kind == Recycler && m.Out.Total() >= 2) {
 		for k := 0; k < len(recipes); k++ {
 			i := (m.Next + k) % len(recipes)
 			if r := recipes[i]; canStart(m, r) {
@@ -102,7 +103,7 @@ func (w *World) updateMachine(p *Piece) {
 			}
 		}
 	}
-	if m.Job == "" && m.In.Total() == 0 && m.Out.Total() == 0 {
+	if m.Job == "" && m.In.Total() == 0 && m.Out.Total() == 0 && m.Scrap == 0 {
 		p.M = nil // idle and empty: keep snapshots small
 	}
 }

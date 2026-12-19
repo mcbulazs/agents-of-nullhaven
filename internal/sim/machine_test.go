@@ -67,6 +67,7 @@ func TestAssemblerGearAndCircuit(t *testing.T) {
 	}{
 		{"gear", []Item{IronPlate, IronPlate}, Gear, 3 * TicksPerSecond},
 		{"circuit", []Item{CopperWire, IronPlate, CopperWire}, Circuit, 5 * TicksPerSecond},
+		{"lens", []Item{Crystal, Circuit}, Lens, 8 * TicksPerSecond},
 	} {
 		w := newPowered()
 		a := put(t, w, Assembler, 2, 2, S, c.recipe)

@@ -33,4 +33,11 @@ func (w *World) updateStorage(p *Piece) {
 func (w *World) recycled(p *Piece) {
 	w.Credits += RecycleCredits
 	w.Recycled++
+	if w.Has(Recycler2) {
+		m := p.machine()
+		if m.Scrap++; m.Scrap >= RecycleOreEvery {
+			m.Scrap = 0
+			m.Out[IronOre]++
+		}
+	}
 }

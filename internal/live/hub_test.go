@@ -275,6 +275,15 @@ func TestBadCommandsAckErrorAndChangeNothing(t *testing.T) {
 func TestRotateMoveRecipeRemove(t *testing.T) {
 	f := newFixture(t, 0)
 	f.run()
+	if err := f.r.Do(f.ctx, func(w *sim.World) error {
+		w.RP = sim.CostSorterFilters + sim.CostCircuits
+		if err := w.Research(sim.SorterFilters); err != nil {
+			return err
+		}
+		return w.Research(sim.Circuits)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	c := f.dial()
 	c.get()
 	c.cmd(m{"type": "place", "req": 1, "kind": "conveyor", "x": 3, "y": 3, "dir": "E"})

@@ -68,6 +68,7 @@ var SmelterRecipes = []Recipe{
 var AssemblerRecipes = []Recipe{
 	{Name: "gear", In: counts(IronPlate, 2), Out: counts(Gear, 1), Ticks: 3 * TicksPerSecond},
 	{Name: "circuit", In: counts(IronPlate, 1, CopperWire, 2), Out: counts(Circuit, 1), Ticks: 5 * TicksPerSecond},
+	{Name: "lens", In: counts(Crystal, 1, Circuit, 1), Out: counts(Lens, 1), Ticks: 8 * TicksPerSecond},
 }
 
 func assemblerRecipe(name string) (Recipe, bool) {
@@ -88,7 +89,7 @@ var Costs = [numKinds]int{Smelter: 40, Assembler: 60, Dock: 80, Recycler: 50, Bo
 
 // Prices is what one shipped item pays.
 var Prices = counts(IronOre, 1, CopperOre, 1, Coal, 1, Crystal, 10,
-	IronPlate, 3, CopperWire, 3, Gear, 20, Circuit, 90)
+	IronPlate, 3, CopperWire, 3, Gear, 20, Circuit, 90, Lens, 250)
 
 const (
 	// BoilerCoalMax is how much coal a boiler holds.
@@ -115,3 +116,24 @@ const (
 var RecyclerRecipes = []Recipe{
 	{Name: "recycle", In: counts(Slag, 1), Ticks: 1 * TicksPerSecond},
 }
+
+// Research costs in RP (Penpot 02 · Research; the first three are picked here since
+// Penpot shows them already unlocked).
+const (
+	CostSorterFilters = 6
+	CostCircuits      = 8
+	CostCrystalLens   = 20
+	CostFasterBelts1  = 8
+	CostRecycler2     = 12
+	CostOverflowValve = 16
+	CostExpansion1    = 10
+	CostOrderSlot4    = 12
+	CostNewSite       = 60
+
+	// BeltSpeedFast is BeltSpeed with Faster belts I (+50%).
+	BeltSpeedFast = 188
+	// ExpandW, ExpandH is the floor after Expansion I.
+	ExpandW, ExpandH = 20, 16
+	// RecycleOreEvery: with Recycler II, every this many slag give one iron ore.
+	RecycleOreEvery = 2
+)

@@ -2,11 +2,12 @@ package sim
 
 import "testing"
 
-// newPowered is a world where every machine counts as powered, for tests about
-// machine timing rather than power.
+// newPowered is a world for tests about machines rather than power or research:
+// every machine counts as powered and the circuit and lens recipes are unlocked.
 func newPowered() *World {
 	w := New()
 	w.freePower = true
+	w.Unlocked = []string{SorterFilters, Circuits, CrystalLens}
 	return w
 }
 

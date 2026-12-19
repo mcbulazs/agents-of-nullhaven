@@ -38,7 +38,8 @@ type World struct {
 	RP      int  `json:"rp"`                // research points: orders pay
 	Economy bool `json:"economy,omitempty"` // credits exist; false in snapshots from before P4
 
-	Recycled int `json:"recycled,omitempty"` // slag ever recycled
+	Recycled int      `json:"recycled,omitempty"` // slag ever recycled
+	Unlocked []string `json:"research,omitempty"` // research bought, in order
 
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
@@ -69,6 +70,13 @@ func Decode(data []byte) (*World, error) {
 	}
 	if w.Credits < 0 || w.RP < 0 {
 		return nil, fmt.Errorf("%w: negative credits or rp", ErrBadState)
+	}
+	seenNode := map[string]bool{}
+	for _, id := range w.Unlocked {
+		if _, ok := node(id); !ok || seenNode[id] {
+			return nil, fmt.Errorf("%w: unknown or repeated research %q", ErrBadState, id)
+		}
+		seenNode[id] = true
 	}
 	if w.W <= 0 || w.H <= 0 || w.W > MaxSize || w.H > MaxSize {
 		return nil, fmt.Errorf("bad floor size %dx%d", w.W, w.H)
@@ -189,6 +197,9 @@ func (w *World) Place(k Kind, x, y int, d Dir, recipe string) (int, error) {
 	if k == Intake {
 		return 0, fmt.Errorf("%w: intakes are placed by the game", ErrBadPiece)
 	}
+	if k == Assembler && !w.recipeUnlocked(recipe) {
+		return 0, ErrLocked
+	}
 	if k > 0 && k < numKinds && Costs[k] > w.Credits {
 		return 0, ErrNoCredits
 	}
@@ -276,6 +287,9 @@ func (w *World) SetRecipe(id int, recipe string) error {
 	if p.Recipe == recipe {
 		return nil
 	}
+	if !w.recipeUnlocked(recipe) {
+		return ErrLocked
+	}
 	p.Recipe = recipe
 	if m := p.M; m != nil {
 		m.Job, m.Left = "", 0
@@ -339,7 +353,7 @@ func (p *Piece) checkState() error {
 		return bad("merger needs 3 slots")
 	}
 	if m := p.M; m != nil {
-		if m.Next < 0 || m.NextOut < 0 || m.Left < 0 || m.Slow < 0 || negative(m.In) || negative(m.Out) {
+		if m.Next < 0 || m.NextOut < 0 || m.Left < 0 || m.Slow < 0 || m.Scrap < 0 || negative(m.In) || negative(m.Out) {
 			return bad("negative machine state")
 		}
 		known := m.Job == ""

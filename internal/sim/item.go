@@ -23,11 +23,12 @@ const (
 	CopperWire
 	Gear
 	Circuit
+	Lens
 	numItems
 )
 
 var itemNames = [numItems]string{"", "iron_ore", "copper_ore", "coal", "crystal", "slag",
-	"iron_plate", "copper_wire", "gear", "circuit"}
+	"iron_plate", "copper_wire", "gear", "circuit", "lens"}
 
 func (it Item) String() string {
 	if it < numItems {

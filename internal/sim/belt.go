@@ -22,7 +22,7 @@ func (w *World) updateBelt(p *Piece) {
 	for i := 0; i < len(p.Items); i++ {
 		b := &p.Items[i]
 		if b.In != w.Tick {
-			if np := min(b.Pos+BeltSpeed, limit); np > b.Pos {
+			if np := min(b.Pos+w.BeltSpeed(), limit); np > b.Pos {
 				b.Pos = np
 			}
 			if i == 0 && b.Pos >= TileLen && w.give(front, p.Dir, b.Item) {
