@@ -290,6 +290,18 @@ button.recipe-card:hover {
   color: var(--done);
   text-align: right;
 }
+.insp-row .mono.text {
+  color: var(--text);
+}
+.insp-row .mono.working {
+  color: var(--working);
+}
+.insp-row .mono.danger {
+  color: var(--danger);
+}
+.insp-row .mono.dim {
+  color: var(--dim);
+}
 .insp-tip {
   margin: 8px 0 0;
   font-size: 11px;

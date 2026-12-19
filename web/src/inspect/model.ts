@@ -70,6 +70,7 @@ export interface Chip {
 export interface Row {
   label: string;
   value: string;
+  tone?: Tone | "text"; // value colour; green when absent
 }
 
 const total = (c: Counts | undefined) => Object.values(c ?? {}).reduce((a, n) => a + (n ?? 0), 0);
@@ -110,11 +111,68 @@ export function machineChip(m: Machine | undefined, rs: readonly RecipeDef[]): C
   return { label: "idle", tone: "dim" };
 }
 
+/** Whether a machine runs at reduced speed for lack of power (pieces from before P4 say nothing). */
+export function slowed(p: Piece): boolean {
+  return p.powered === false;
+}
+
+/** The recipe a machine is on: the assembler's pick, the smelter's job or the ore it holds. */
+export function activeRecipe(p: Piece, catalog: Pick<Catalog, "recipes" | "prices">): RecipeDef | null {
+  if (p.kind === "assembler") return recipesFor("assembler", p.recipe, catalog)[0] ?? null;
+  if (p.kind !== "smelter") return null;
+  const m = p.machine;
+  const byJob = SMELTER_RECIPES.find((r) => r.name === m?.job);
+  if (byJob) return byJob;
+  return SMELTER_RECIPES.find((r) => Object.keys(r.in).some((it) => (m?.in[it as ItemName] ?? 0) > 0)) ?? null;
+}
+
+/** Per minute of factory time at the machine's current speed (25% without power). */
+export function perMinute(r: RecipeDef, powered: boolean): number {
+  const jobs = (60 * TicksPerSecond) / r.ticks;
+  return powered ? jobs : jobs / UNPOWERED_EVERY;
+}
+
+/** Copied from internal/sim/tuning.go: an unpowered machine works one tick in this many. */
+export const UNPOWERED_EVERY = 4;
+
+const rate = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+function plural(item: ItemName, n: number): string {
+  const l = itemLabel(item);
+  return n === 1 || item === "slag" ? l : l + "s";
+}
+
+/** Input, output and power rows for a smelter or assembler (screen 3). */
+export function machineRows(p: Piece, catalog: Pick<Catalog, "recipes" | "prices">): Row[] {
+  const r = activeRecipe(p, catalog);
+  const on = !slowed(p);
+  const chip = machineChip(p.machine, r ? [r] : recipesFor(p.kind, p.recipe, catalog));
+  const rows: Row[] = [];
+  if (!r) {
+    rows.push({ label: "Input", value: p.kind === "smelter" ? "iron or copper ore" : "—", tone: "text" });
+    rows.push({ label: "Output", value: "—", tone: "text" });
+  } else {
+    const jobs = perMinute(r, on);
+    const ins = (Object.entries(r.in) as [ItemName, number][]).map(([it, n]) => `${plural(it, 2)} ${rate(n * jobs)}/min`);
+    const short = chip.label === "waiting for input" || chip.label === "idle";
+    rows.push({ label: "Input", value: `${ins.join(" · ")} · ${short ? "short" : "enough"}`, tone: short ? "working" : "done" });
+    const outs = (Object.entries(r.out) as [ItemName, number][]).map(([it, n]) => `${rate(n * jobs)} ${plural(it, 2)}/min`);
+    rows.push({ label: "Output", value: outs.join(" · "), tone: "text" });
+  }
+  rows.push(on ? { label: "Power", value: "powered · 100%", tone: "done" } : { label: "Power", value: "outside boiler range · 25%", tone: "danger" });
+  return rows;
+}
+
+export const SLOWED_TIP = "Tip: move it next to a boiler, or build a second one.";
+
 export function pieceChip(p: Piece, sessions: readonly Session[], catalog: Pick<Catalog, "recipes" | "prices"> = NO_CATALOG): Chip | null {
   switch (p.kind) {
     case "smelter":
-    case "assembler":
-      return machineChip(p.machine, recipesFor(p.kind, p.recipe, catalog));
+    case "assembler": {
+      const c = machineChip(p.machine, recipesFor(p.kind, p.recipe, catalog));
+      if (slowed(p) && c.label !== "output blocked") return { label: "slowed", tone: "working" };
+      return c;
+    }
     case "dock": {
       const n = total(p.stock);
       return { label: `hold: ${n} item${n === 1 ? "" : "s"}`, tone: n ? "working" : "dim" };
@@ -148,17 +206,11 @@ export function jobSeconds(left: number | undefined): string {
   return ((left ?? 0) / TicksPerSecond).toFixed(1) + " s";
 }
 
-export function pieceRows(p: Piece, sessions: readonly Session[]): Row[] {
+export function pieceRows(p: Piece, sessions: readonly Session[], catalog: Pick<Catalog, "recipes" | "prices"> = NO_CATALOG): Row[] {
   switch (p.kind) {
     case "smelter":
-    case "assembler": {
-      const m = p.machine;
-      return [
-        { label: "Input", value: formatCounts(m?.in) },
-        { label: "Output", value: formatCounts(m?.out) },
-        { label: "Progress", value: m?.job ? `${itemLabel(m.job)} · ${jobSeconds(m.left)} left` : "—" },
-      ];
-    }
+    case "assembler":
+      return machineRows(p, catalog);
     case "dock":
       return [{ label: "Hold", value: formatCounts(p.stock) }];
     case "intake": {

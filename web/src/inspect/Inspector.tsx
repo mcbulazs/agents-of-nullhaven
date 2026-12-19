@@ -16,6 +16,8 @@ import {
   placePopover,
   assemblerRecipes,
   recipeLock,
+  slowed,
+  SLOWED_TIP,
   SMELTER_RECIPES,
   type RecipeDef,
 } from "./model";
@@ -109,7 +111,7 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
 
   if (!piece) return null;
   const chip = pieceChip(piece, sessions, catalog);
-  const rows = pieceRows(piece, sessions);
+  const rows = pieceRows(piece, sessions, catalog);
   const ed = editable(piece.kind);
   const job = piece.machine?.job;
 
@@ -151,13 +153,13 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
           {rows.map((r) => (
             <div key={r.label} className="insp-row">
               <span>{r.label}</span>
-              <span className="mono">{r.value}</span>
+              <span className={"mono" + (r.tone ? " " + r.tone : "")}>{r.value}</span>
             </div>
           ))}
         </div>
       )}
       {P4_NOTE[piece.kind] && <p className="insp-tip">{P4_NOTE[piece.kind]}</p>}
-      {(piece.kind === "smelter" || piece.kind === "assembler") && <p className="insp-tip">Power and rates per minute arrive in P4.</p>}
+      {(piece.kind === "smelter" || piece.kind === "assembler") && slowed(piece) && <p className="insp-tip">{SLOWED_TIP}</p>}
       {ed && (
         <div className="insp-buttons">
           <button type="button" onClick={() => void commander.run([{ type: "rotate", id: piece.id }])}>

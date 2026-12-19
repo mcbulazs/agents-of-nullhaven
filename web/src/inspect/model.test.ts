@@ -64,14 +64,25 @@ describe("piece chips and rows", () => {
     expect(pieceChip(p, [s])?.label).toBe("open · queue 4");
     expect(pieceRows(p, [s])[0]!.value).toBe("laptop · demo");
   });
-  it("machine rows", () => {
-    const p: Piece = { ...base, kind: "assembler", recipe: "gear", machine: { in: { iron_plate: 3 }, out: { gear: 1 }, job: "gear", left: 15 } };
-    expect(pieceRows(p, [])).toEqual([
-      { label: "Input", value: "iron plate 3" },
-      { label: "Output", value: "gear 1" },
-      { label: "Progress", value: "gear · 1.5 s left" },
+  it("machine rows: rates at full power (Penpot screen 3 numbers at 25%)", () => {
+    const p: Piece = { ...base, kind: "assembler", recipe: "gear", powered: true, machine: { in: { iron_plate: 3 }, out: { gear: 1 }, job: "gear", left: 15 } };
+    expect(pieceRows(p, [], CATALOG)).toEqual([
+      { label: "Input", value: "iron plates 40/min · enough", tone: "done" },
+      { label: "Output", value: "20 gears/min", tone: "text" },
+      { label: "Power", value: "powered · 100%", tone: "done" },
     ]);
+    const slow = pieceRows({ ...p, powered: false }, [], CATALOG);
+    expect(slow.map((r) => r.value)).toEqual(["iron plates 10/min · enough", "5 gears/min", "outside boiler range · 25%"]);
+    expect(pieceChip({ ...p, powered: false }, [], CATALOG)).toEqual({ label: "slowed", tone: "working" });
     expect(formatCounts({})).toBe("empty");
+  });
+  it("machine rows: circuit inputs, short input, smelter by its ore", () => {
+    const c: Piece = { ...base, kind: "assembler", recipe: "circuit", powered: true, machine: { in: { copper_wire: 1 }, out: {} } };
+    expect(pieceRows(c, [], CATALOG)[0]).toEqual({ label: "Input", value: "iron plates 12/min · copper wires 24/min · short", tone: "working" });
+    const sm: Piece = { ...base, kind: "smelter", powered: true, machine: { in: { copper_ore: 1 }, out: {} } };
+    expect(pieceRows(sm, [], CATALOG)[1]!.value).toBe("30 copper wires/min");
+    const empty: Piece = { ...base, kind: "smelter", machine: { in: {}, out: {} } };
+    expect(pieceRows(empty, [], CATALOG)[0]!.value).toBe("iron or copper ore");
   });
   it("assembler recipes come from the catalog, priced and locked", () => {
     const rs = assemblerRecipes(CATALOG);
