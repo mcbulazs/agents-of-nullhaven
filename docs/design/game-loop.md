@@ -670,4 +670,8 @@ cards from background subagents and prompt bursts, the half/half shell split lea
 and saying untrue counts, an inflated thinking normal, small turns pulled toward the default
 instead of the hero's own usual, the weekly drift line, `cards` reading the live db by default).
 
-**User's verdict on a day of cards (Dec 18):** _pending_.
+**User's verdict on a day of cards (Dec 18), 2026-12-19:** the reasons ring true. No
+further tuning. The stop rule's first half (card reasons feel true) holds for the user's own
+turns; colleagues check it again in step 4.
+
+**Step 2 done** (2026-12-19).
