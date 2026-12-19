@@ -39,6 +39,12 @@ describe("reportView", () => {
     const w = reportView(report({ calls: { other: 3 }, gave: { copper_ore: 6 } }));
     expect(w.rows).toEqual([{ label: "Other tools", calls: 3, gave: "+6 copper ore", item: "copper_ore" }]);
   });
+  it("mass nouns stay singular", () => {
+    expect(reportView(report({ shipped: { coal: 4, iron_ore: 2, copper_wire: 3 } })).shipped).toBe("4 coal · 2 iron ore · 3 copper wire");
+  });
+  it("lenses", () => {
+    expect(reportView(report({ shipped: { lens: 2 } })).shipped).toBe("2 lenses");
+  });
   it("nothing shipped, no duration", () => {
     const v = reportView(report({ duration_ms: 0, shipped: {}, ship_credits: 0 }));
     expect(v.title).toBe("TURN REPORT");

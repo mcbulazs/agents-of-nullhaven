@@ -77,9 +77,9 @@ describe("piece chips and rows", () => {
   });
   it("machine rows: circuit inputs, short input, smelter by its ore", () => {
     const c: Piece = { ...base, kind: "assembler", recipe: "circuit", powered: true, machine: { in: { copper_wire: 1 }, out: {} } };
-    expect(pieceRows(c, [], CATALOG)[0]).toEqual({ label: "Input", value: "iron plates 12/min · copper wires 24/min · short", tone: "working" });
+    expect(pieceRows(c, [], CATALOG)[0]).toEqual({ label: "Input", value: "iron plates 12/min · copper wire 24/min · short", tone: "working" });
     const sm: Piece = { ...base, kind: "smelter", powered: true, machine: { in: { copper_ore: 1 }, out: {} } };
-    expect(pieceRows(sm, [], CATALOG)[1]!.value).toBe("30 copper wires/min");
+    expect(pieceRows(sm, [], CATALOG)[1]!.value).toBe("30 copper wire/min");
     const empty: Piece = { ...base, kind: "smelter", machine: { in: {}, out: {} } };
     expect(pieceRows(empty, [], CATALOG)[0]!.value).toBe("iron or copper ore");
   });

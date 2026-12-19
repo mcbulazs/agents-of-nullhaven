@@ -1,6 +1,7 @@
 // Pure inspector helpers: what to show for a piece, and where the popover goes. No DOM.
 import type { Catalog, Counts, ItemName, Kind, Machine, Piece, Session } from "../proto";
 import { TicksPerSecond } from "../state";
+import { plural as pluralItem } from "../chrome/model";
 
 export const KIND_NAME: Record<Kind, string> = {
   conveyor: "Conveyor",
@@ -137,10 +138,7 @@ export const UNPOWERED_EVERY = 4;
 
 const rate = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-function plural(item: ItemName, n: number): string {
-  const l = itemLabel(item);
-  return n === 1 || item === "slag" ? l : l + "s";
-}
+const plural = pluralItem;
 
 /** Input, output and power rows for a smelter or assembler (screen 3). */
 export function machineRows(p: Piece, catalog: Pick<Catalog, "recipes" | "prices">): Row[] {

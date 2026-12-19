@@ -120,9 +120,13 @@ export interface FeedRow {
   failed: boolean;
 }
 
-function plural(item: ItemName, n: number): string {
+/** Mass nouns as the server's headline has them (sim itemWords): "4 coal", "30 copper wire". */
+export const UNCOUNTABLE: ReadonlySet<ItemName> = new Set<ItemName>(["coal", "slag", "iron_ore", "copper_ore", "copper_wire"]);
+
+export function plural(item: ItemName, n: number): string {
   const l = ITEM_LABEL[item];
-  return n === 1 ? l : l + "s";
+  if (n === 1 || UNCOUNTABLE.has(item)) return l;
+  return item === "lens" ? "lenses" : l + "s";
 }
 
 export function shippedText(c: Counts): string {
@@ -190,7 +194,7 @@ export function throughputText(n: number): string {
 
 /** "30 gears", "1 lens", "50 slag" (slag has no plural). */
 export function amountText(item: ItemName, n: number): string {
-  return `${fmtNum(n)} ${item === "slag" ? ITEM_LABEL[item] : plural(item, n)}`;
+  return `${fmtNum(n)} ${plural(item, n)}`;
 }
 
 export interface OrderCard {
