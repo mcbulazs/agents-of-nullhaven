@@ -121,3 +121,164 @@ body {
   font: 400 12px var(--font-mono);
   pointer-events: none;
 }
+.inspector {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+.insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.insp-head h2 {
+  margin: 0;
+  font: 700 20px var(--font-head);
+}
+.chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: 400 11px var(--font-mono);
+  background: var(--panel2);
+  color: var(--dim);
+}
+.chip.working {
+  color: var(--working);
+  background: rgba(255, 181, 71, 0.14);
+}
+.chip.danger {
+  color: var(--danger);
+  background: rgba(242, 84, 91, 0.15);
+}
+.chip.done {
+  color: var(--done);
+  background: rgba(74, 222, 128, 0.12);
+}
+.insp-label {
+  margin: 12px 0 6px;
+  font: 400 10px var(--font-mono);
+  letter-spacing: 0.15em;
+  color: var(--dim);
+}
+.recipe-cards {
+  display: flex;
+  gap: 8px;
+}
+.recipe-card {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--dim);
+  background: var(--panel2);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: 400 11px var(--font-body);
+  cursor: default;
+}
+button.recipe-card {
+  cursor: pointer;
+}
+button.recipe-card:hover {
+  border-color: var(--dim);
+}
+.recipe-card.active {
+  color: var(--text);
+  border: 2px solid var(--working);
+  background: rgba(255, 181, 71, 0.08);
+}
+.rc-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 22px;
+}
+.rc-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.rc-op,
+.rc-n {
+  font: 400 10px var(--font-mono);
+  color: var(--dim);
+}
+.rc-cap {
+  margin-top: 6px;
+  font-weight: 600;
+}
+.item-icon {
+  width: 20px;
+  height: 20px;
+}
+.insp-rows {
+  margin-top: 12px;
+}
+.insp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  color: var(--dim);
+}
+.insp-row .mono {
+  font-family: var(--font-mono);
+  color: var(--done);
+  text-align: right;
+}
+.insp-tip {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--dim);
+}
+.insp-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.insp-buttons button {
+  flex: 1;
+  padding: 8px 0;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 400 12px var(--font-body);
+  cursor: pointer;
+}
+.insp-buttons button:hover {
+  border-color: var(--dim);
+}
+.insp-buttons button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(242, 84, 91, 0.08);
+}
+.insp-buttons kbd {
+  margin-left: 4px;
+  font: 400 11px var(--font-mono);
+  color: var(--dim);
+}
+.insp-buttons .danger kbd {
+  color: var(--danger);
+}
+.move-hint {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  background: var(--panel);
+  border: 1px solid var(--working);
+  border-radius: 6px;
+  color: var(--working);
+  font: 400 12px var(--font-mono);
+  pointer-events: none;
+}

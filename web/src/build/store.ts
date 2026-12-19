@@ -35,7 +35,7 @@ export function useSelection(): number | null {
 
 export function setSelection(id: number | null) {
   const s = buildStore.get();
-  if (s.selected !== id) buildStore.set({ ...s, selected: id });
+  if (s.selected !== id) buildStore.set({ ...s, selected: id, moving: null });
 }
 
 export const toastStore = simpleStore<{ id: number; msg: string } | null>(null);

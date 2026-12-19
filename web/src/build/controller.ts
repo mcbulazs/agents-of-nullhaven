@@ -22,14 +22,16 @@ export interface BuildState {
   drag: { x: number; y: number } | null;
   /** Selected piece id (no tool active). */
   selected: number | null;
+  /** Id of the piece being moved (move mode); always the selected one. */
+  moving: number | null;
 }
 
-export const initialBuild: BuildState = { tool: null, dir: "E", drag: null, selected: null };
+export const initialBuild: BuildState = { tool: null, dir: "E", drag: null, selected: null, moving: null };
 
 /** Picking the active tool again drops it. Picking a tool clears the selection. */
 export function pickTool(s: BuildState, kind: Kind): BuildState {
   if (s.tool === kind) return { ...s, tool: null, drag: null };
-  return { ...s, tool: kind, drag: null, selected: null };
+  return { ...s, tool: kind, drag: null, selected: null, moving: null };
 }
 
 export function toolForKey(key: string): Kind | null {
@@ -37,9 +39,10 @@ export function toolForKey(key: string): Kind | null {
   return Number.isInteger(n) && n >= 1 && n <= TOOLS.length ? TOOLS[n - 1]! : null;
 }
 
-/** Esc / right-click: cancel the drag, else the tool, else the selection. */
+/** Esc / right-click: cancel the drag, else move mode, else the tool, else the selection. */
 export function cancel(s: BuildState): BuildState {
   if (s.drag) return { ...s, drag: null };
+  if (s.moving != null) return { ...s, moving: null };
   if (s.tool) return { ...s, tool: null };
   if (s.selected != null) return { ...s, selected: null };
   return s;
@@ -50,7 +53,28 @@ export function rotateGhost(s: BuildState): BuildState {
 }
 
 export function select(s: BuildState, id: number | null): BuildState {
-  return s.selected === id ? s : { ...s, selected: id };
+  return s.selected === id ? s : { ...s, selected: id, moving: null };
+}
+
+/** M / the Move button: move the selected piece (not with a tool in hand). */
+export function startMove(s: BuildState): BuildState {
+  return s.selected != null && !s.tool ? { ...s, moving: s.selected } : s;
+}
+
+export function endMove(s: BuildState): BuildState {
+  return s.moving == null ? s : { ...s, moving: null };
+}
+
+/** Ghost for the piece being moved: same kind and direction at the hover cell; fits ignores the piece itself. */
+export function moveGhosts(
+  s: BuildState,
+  world: FloorLike,
+  piece: { id: number; kind: Kind; dir: Dir } | undefined,
+  hover: { x: number; y: number } | null,
+): GhostPiece[] {
+  if (s.moving == null || !piece || piece.id !== s.moving || !hover) return [];
+  const p = { kind: piece.kind, x: hover.x, y: hover.y, dir: piece.dir };
+  return [{ ...p, ok: fits(world, p, piece.id) === null }];
 }
 
 export function beginDrag(s: BuildState, cell: { x: number; y: number }): BuildState {

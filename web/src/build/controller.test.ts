@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beginDrag, cancel, ghosts, initialBuild, pickTool, rotateGhost, runDir, select, toolForKey } from "./controller";
+import { beginDrag, cancel, endMove, ghosts, initialBuild, moveGhosts, pickTool, rotateGhost, runDir, select, startMove, toolForKey } from "./controller";
 
 const world = (occupied: [number, number][] = [], w = 16, h = 12) => ({
   w,
@@ -76,5 +76,35 @@ describe("ghosts", () => {
     expect(g.map((p) => p.dir)).toEqual(["S", "S", "S"]);
     const one = ghosts(s, world(), { x: 3, y: 4 });
     expect(runDir(one, "W")).toBe("W");
+  });
+});
+
+describe("move mode", () => {
+  const piece = { id: 7, kind: "smelter" as const, dir: "E" as const };
+  it("starts only with a selection and no tool", () => {
+    expect(startMove(initialBuild).moving).toBeNull();
+    expect(startMove(select(initialBuild, 7)).moving).toBe(7);
+    expect(startMove({ ...select(initialBuild, 7), tool: "conveyor" }).moving).toBeNull();
+  });
+  it("Esc leaves move mode first, then deselects; selecting or picking a tool ends it", () => {
+    let s = startMove(select(initialBuild, 7));
+    s = cancel(s);
+    expect(s).toMatchObject({ moving: null, selected: 7 });
+    expect(cancel(s).selected).toBeNull();
+    expect(select(startMove(select(initialBuild, 7)), 8).moving).toBeNull();
+    expect(pickTool(startMove(select(initialBuild, 7)), "dock").moving).toBeNull();
+    expect(endMove(startMove(select(initialBuild, 7))).moving).toBeNull();
+  });
+  it("ghost keeps kind and dir, follows hover, ignores the piece's own cells", () => {
+    const s = startMove(select(initialBuild, 7));
+    // the smelter itself sits at (5,5) (2x2 facing E): overlapping its own old cells is fine
+    const w = world([[5, 5], [6, 5], [5, 6], [6, 6]]);
+    expect(moveGhosts(s, w, piece, { x: 6, y: 5 })).toEqual([{ kind: "smelter", x: 6, y: 5, dir: "E", ok: false }]); // cells belong to piece 1 here
+    const w2 = { ...w, cellIndex: new Map([...w.cellIndex].map(([k]) => [k, 7] as [number, number])) };
+    expect(moveGhosts(s, w2, piece, { x: 6, y: 5 })[0]!.ok).toBe(true);
+    expect(moveGhosts(s, w2, piece, { x: 15, y: 5 })[0]!.ok).toBe(false); // out of bounds
+    expect(moveGhosts(s, w2, piece, { x: 0, y: 5 })[0]!.ok).toBe(false); // reserved column
+    expect(moveGhosts(s, w2, piece, null)).toEqual([]);
+    expect(moveGhosts(initialBuild, w2, piece, { x: 6, y: 5 })).toEqual([]);
   });
 });

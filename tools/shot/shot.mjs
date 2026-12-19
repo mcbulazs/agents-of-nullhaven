@@ -1,7 +1,7 @@
 // Screenshot harness: drives the preview server (http://preview:8080) with a headless browser.
 // Env: TW_TOKEN_LAPTOP, TW_TOKEN_PC (machine tokens), BASE (default http://preview:8080), OUT (default /src/.cache/shots).
 // Shots: 00-empty, 01-built (intakes open, factory built, belts empty), 02-running (items on belts),
-// 03-paused (both turns stopped).
+// 03-paused (both turns stopped), 04..06 palette, 07/08 inspector (assembler, smelter), 09/10 move mode.
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 
@@ -145,4 +145,23 @@ await page.keyboard.press("5");
 await mouse.move(...at(8, 2), { steps: 3 }); // over the smelter: red
 await sleep(200);
 await shot("06-palette-red");
+await page.keyboard.press("Escape");
+await mouse.click(...at(10, 2)); // the assembler
+await mouse.move(...at(1, 11));
+await sleep(500);
+await shot("07-inspector");
+await mouse.click(...at(6, 2)); // the smelter
+await mouse.move(...at(1, 11));
+await sleep(500);
+await shot("08-inspector-smelter");
+// move mode: the extra smelter placed at (12,5) goes to (12,9)
+await page.keyboard.press("Escape"); // close the inspector, it covers (12,5)
+await mouse.click(...at(12, 5));
+await page.keyboard.press("m");
+await mouse.move(...at(12, 9), { steps: 3 });
+await sleep(300);
+await shot("09-move-ghost");
+await mouse.click(...at(12, 9));
+await sleep(500);
+await shot("10-moved");
 await browser.close();

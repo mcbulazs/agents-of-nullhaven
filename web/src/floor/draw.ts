@@ -13,6 +13,8 @@ export interface Overlay {
   /** A piece about to be placed; ok = fits (green) or not (red). */
   ghost?: { kind: Piece["kind"]; x: number; y: number; dir: Piece["dir"]; ok: boolean }[] | null;
   selected?: number | null;
+  /** Piece being moved: drawn dimmed in place until the move lands. */
+  dim?: number | null;
 }
 
 const ORANGE = "#E0874F";
@@ -44,6 +46,16 @@ export function draw(ctx: CanvasRenderingContext2D, s: FactoryState, now: number
   if (overlay.selected != null) {
     const p = s.pieces.get(overlay.selected);
     if (p) outline(ctx, p.kind, p.x, p.y, p.dir, ui.working, 2);
+  }
+  if (overlay.dim != null) {
+    const p = s.pieces.get(overlay.dim);
+    if (p) {
+      const [w, h] = size(p.kind, p.dir);
+      ctx.fillStyle = "rgba(15,17,21,0.6)";
+      ctx.beginPath();
+      ctx.roundRect(p.x * CELL + 1, p.y * CELL + 1, w * CELL - 2, h * CELL - 2, FLOOR_ROUNDING);
+      ctx.fill();
+    }
   }
   for (const g of overlay.ghost ?? []) drawGhost(ctx, g);
 

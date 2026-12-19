@@ -1,13 +1,16 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Floor, type FloorHandle } from "../floor/Floor";
 import type { Overlay } from "../floor/draw";
-import { factoryStore } from "../store";
+import { factoryStore, useFactory } from "../store";
 import type { Command, Dir, Kind } from "../proto";
 import {
   beginDrag,
   cancel,
   defaultRecipe,
+  endMove,
   ghosts,
+  moveGhosts,
+  startMove,
   pickTool,
   rotateGhost,
   runDir,
@@ -16,11 +19,22 @@ import {
 } from "./controller";
 import { buildStore, commander, setSelection, showToast, toastStore } from "./store";
 import { Palette } from "./Palette";
+import { Inspector } from "../inspect/Inspector";
+import { useSelection, useBuild } from "./store";
+import { editable } from "../inspect/model";
 
 function pieceAt(cell: { x: number; y: number } | null): number | null {
   if (!cell) return null;
   const s = factoryStore.getState();
   return s.cellIndex.get(cell.y * s.w + cell.x) ?? null;
+}
+
+/** Ghosts for the current mode: the moved piece, else the palette tool. */
+function floorGhosts(hover: { x: number; y: number } | null) {
+  const b = buildStore.get();
+  const fs = factoryStore.getState();
+  if (b.moving != null) return moveGhosts(b, fs, fs.pieces.get(b.moving), hover);
+  return ghosts(b, fs, hover);
 }
 
 function isTyping(t: EventTarget | null): boolean {
@@ -42,8 +56,13 @@ export function BuildView() {
         b = select(b, null);
         buildStore.set(b);
       }
-      overlay.current.ghost = ghosts(b, fs, hover.current);
+      if (b.moving != null && !fs.pieces.has(b.moving)) {
+        b = endMove(b);
+        buildStore.set(b);
+      }
+      overlay.current.ghost = floorGhosts(hover.current);
       overlay.current.selected = b.selected;
+      overlay.current.dim = b.moving;
       floor.current?.invalidate();
     };
     const u1 = buildStore.subscribe(refresh);
@@ -64,7 +83,11 @@ export function BuildView() {
       if (tool) buildStore.set(pickTool(b, tool));
       else if (key === "escape") buildStore.set(cancel(b));
       else if (key === "z") void commander.undo();
-      else if (key === "r") {
+      else if (key === "m") {
+        const p = b.selected != null ? factoryStore.getState().pieces.get(b.selected) : undefined;
+        if (p && editable(p.kind)) buildStore.set(startMove(b));
+      } else if (key === "r") {
+        if (b.moving != null) return; // a move keeps the direction
         if (b.tool) buildStore.set(rotateGhost(b));
         else if (b.selected != null) void commander.run([{ type: "rotate", id: b.selected }]);
       } else if (key === "x" || key === "delete") {
@@ -93,7 +116,7 @@ export function BuildView() {
     const c = cellOf(e);
     // while dragging (pointer captured) keep the last cell when the pointer leaves the floor
     if (c || !buildStore.get().drag) hover.current = c;
-    overlay.current.ghost = ghosts(buildStore.get(), factoryStore.getState(), hover.current);
+    overlay.current.ghost = floorGhosts(hover.current);
     floor.current?.invalidate();
   };
 
@@ -103,6 +126,14 @@ export function BuildView() {
     if (!c) return;
     hover.current = c;
     const b = buildStore.get();
+    if (b.moving != null) {
+      const g = floorGhosts(c)[0];
+      if (!g) return;
+      if (!g.ok) return showToast("cannot move here");
+      buildStore.set(endMove(b));
+      void commander.run([{ type: "move", id: b.moving, x: c.x, y: c.y }]);
+      return;
+    }
     if (!b.tool) {
       setSelection(pieceAt(c));
       return;
@@ -127,6 +158,9 @@ export function BuildView() {
     else if (run.length) showToast("cannot place here");
   };
 
+  const selected = useSelection();
+  const moving = useBuild((s) => s.moving);
+  const selKind = useFactory((s) => (selected != null ? s.pieces.get(selected)?.kind : undefined));
   return (
     <div className="stage">
       <Palette />
@@ -153,6 +187,8 @@ export function BuildView() {
             buildStore.set(cancel(buildStore.get()));
           }}
         />
+        {selected != null && selKind && moving == null && <Inspector id={selected} floor={floor} />}
+        {moving != null && <div className="move-hint">Move: click a cell to drop · Esc cancels</div>}
         <Toast />
       </main>
     </div>
