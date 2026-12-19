@@ -89,9 +89,9 @@ agent *is* the hero; the player picks each hero's class (4.1).
 
 To keep the roster from splitting the game:
 
-- **Per hero:** class, personality, level, equipped gear.
-- **Per player (shared):** the gear stash (any hero can equip anything), gold and materials,
-  the base, the guild, the daily cap.
+- **Per hero:** class, personality, level, its own gear and inventory, its own gold. No
+  trading or moving items between heroes (user's call, 2026-12-19; maybe later).
+- **Per player (shared):** the base, the guild, the daily cap.
 - A card made by an agent is played by that agent's hero.
 - More agents give variety, never more power: the cap is per player, and a one-agent player
   has the full game.
