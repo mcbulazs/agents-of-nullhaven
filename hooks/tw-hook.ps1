@@ -283,7 +283,11 @@ try {
         $since = [DateTime]::UtcNow.AddDays(-$Days).ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
         $cut = [DateTime]::Now.AddDays( - ($Days + 1))
         if (Test-Path -LiteralPath $root) {
-            foreach ($d in (Get-ChildItem -LiteralPath $root -Directory)) {
+            # Only this machine's own sessions: a project folder is named after its absolute path,
+            # "C--Users-..." on Windows, "-home-..." on Linux or macOS. The Claude desktop app keeps
+            # copies of sessions it follows on other machines under their machine's names: skipped.
+            $own = if ($env:OS -ceq 'Windows_NT') { '^[A-Za-z]--' } else { '^-' }
+            foreach ($d in (Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -cmatch $own })) {
                 foreach ($f in (Get-ChildItem -LiteralPath $d.FullName -Filter '*.jsonl' -File | Where-Object { $_.LastWriteTime -gt $cut })) {
                     # Progress on stderr, so the dump itself stays clean.
                     [Console]::Error.WriteLine(('{0:HH:mm:ss}  {1,6:N1} MB  {2}' -f (Get-Date), ($f.Length / 1MB), $f.Name))

@@ -278,6 +278,12 @@ func TestDump(t *testing.T) {
 	if err := os.CopyFS(proj, os.DirFS("testdata/transcripts")); err != nil {
 		t.Fatal(err)
 	}
+	// A copy of another machine's session (the desktop app keeps those): not dumped.
+	other := filepath.Join(home, ".claude", "projects", "C--Users-u-proj")
+	os.MkdirAll(other, 0o755)
+	if err := os.CopyFS(other, os.DirFS("testdata/transcripts")); err != nil {
+		t.Fatal(err)
+	}
 	want := readGolden(t)
 	for _, s := range scripts(t) {
 		t.Run(s.name, func(t *testing.T) {

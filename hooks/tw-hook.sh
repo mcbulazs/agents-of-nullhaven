@@ -161,7 +161,10 @@ case "$1" in
 	days="${2:-7}"
 	case "$days" in '' | *[!0-9]*) echo "usage: tw-hook.sh --dump [DAYS]" >&2; exit 2 ;; esac
 	since=$(jq -nr --argjson d "$days" 'now - $d * 86400 | floor | todate')
-	find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' -mtime -"$((days + 1))" 2>/dev/null |
+	# Only this machine's own sessions: the folder of a Linux or macOS session is named after
+	# its absolute path ("-home-..."). The Claude desktop app keeps copies of sessions it
+	# follows on other machines, under their machine's names ("C--Users-..."): skipped.
+	find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -path "$HOME/.claude/projects/-*" -name '*.jsonl' -mtime -"$((days + 1))" 2>/dev/null |
 		while IFS= read -r f; do reports "$f" "$(session_of "$f")" "$since" all; done
 	exit 0
 	;;
