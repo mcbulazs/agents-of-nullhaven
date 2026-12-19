@@ -275,6 +275,8 @@ try {
         if (Test-Path -LiteralPath $root) {
             foreach ($d in (Get-ChildItem -LiteralPath $root -Directory)) {
                 foreach ($f in (Get-ChildItem -LiteralPath $d.FullName -Filter '*.jsonl' -File | Where-Object { $_.LastWriteTime -gt $cut })) {
+                    # Progress on stderr, so the dump itself stays clean.
+                    [Console]::Error.WriteLine(('{0:HH:mm:ss}  {1,6:N1} MB  {2}' -f (Get-Date), ($f.Length / 1MB), $f.Name))
                     Get-Reports $f.FullName (Get-SessionId $f.FullName) $since $true $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
                 }
             }
