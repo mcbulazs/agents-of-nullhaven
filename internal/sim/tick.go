@@ -3,6 +3,7 @@ package sim
 // Step advances the factory one tick (100 ms).
 func (w *World) Step() {
 	w.Tick++
+	w.burn()
 	for _, p := range w.updateOrder() {
 		switch p.Kind {
 		case Conveyor:
@@ -37,6 +38,8 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 		return w.machineAccept(p, it)
 	case Dock:
 		return w.dockAccept(p, it)
+	case Boiler:
+		return w.boilerAccept(p, it)
 	}
 	return false
 }

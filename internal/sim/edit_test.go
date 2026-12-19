@@ -24,7 +24,7 @@ func valid(t *testing.T, w *World) *World {
 // assemblerLine is an assembler at (5,3) facing a dock at (7,3).
 func assemblerLine(t *testing.T, recipe string) (*World, *Piece, *Piece) {
 	t.Helper()
-	w := New()
+	w := newPowered()
 	id, err := w.Place(Assembler, 5, 3, E, recipe)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestSetRecipeFails(t *testing.T) {
 }
 
 func TestMoveKeepsState(t *testing.T) {
-	w := New()
+	w := newPowered()
 	bid, _ := w.Place(Conveyor, 3, 3, E, "")
 	w.Place(Conveyor, 4, 3, E, "")
 	w.Place(Conveyor, 5, 3, E, "")

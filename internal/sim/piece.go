@@ -58,7 +58,6 @@ const (
 	Assembler
 	Dock
 	Intake // placed by the game for a session, never by the player
-	// Recycler, Boiler and Storage are inert until P4: they take no items and do nothing.
 	Recycler
 	Boiler
 	Storage
@@ -121,6 +120,7 @@ type Piece struct {
 	Next  int        `json:"next,omitempty"`    // splitter, merger: round-robin position
 	M     *Machine   `json:"machine,omitempty"` // smelter, assembler
 	Stock *Counts    `json:"stock,omitempty"`   // dock: goods waiting for the next shipment
+	Fuel  *Fuel      `json:"fuel,omitempty"`    // boiler
 }
 
 // BeltItem is an item on a conveyor at Pos (0 = just entered, TileLen = at the front edge).

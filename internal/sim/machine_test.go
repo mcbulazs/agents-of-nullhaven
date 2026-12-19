@@ -3,7 +3,7 @@ package sim
 import "testing"
 
 func TestSmelterTiming(t *testing.T) {
-	w := New()
+	w := newPowered()
 	put(t, w, Smelter, 2, 2, E, "")
 	out := put(t, w, Conveyor, 4, 2, E, "")
 	if !w.give([2]int{2, 2}, E, IronOre) {
@@ -20,7 +20,7 @@ func TestSmelterTiming(t *testing.T) {
 }
 
 func TestSmelterBufferAndRefusal(t *testing.T) {
-	w := New()
+	w := newPowered()
 	s := put(t, w, Smelter, 2, 2, E, "")
 	c := [2]int{3, 3}
 	if !w.give(c, N, IronOre) || !w.give(c, W, IronOre) || w.give(c, S, IronOre) {
@@ -47,7 +47,7 @@ func TestSmelterBufferAndRefusal(t *testing.T) {
 }
 
 func TestSlagBlocksTheBelt(t *testing.T) {
-	w := New()
+	w := newPowered()
 	in := put(t, w, Conveyor, 1, 2, E, "")
 	put(t, w, Smelter, 2, 2, E, "")
 	out := put(t, w, Conveyor, 4, 2, E, "")
@@ -68,7 +68,7 @@ func TestAssemblerGearAndCircuit(t *testing.T) {
 		{"gear", []Item{IronPlate, IronPlate}, Gear, 3 * TicksPerSecond},
 		{"circuit", []Item{CopperWire, IronPlate, CopperWire}, Circuit, 5 * TicksPerSecond},
 	} {
-		w := New()
+		w := newPowered()
 		a := put(t, w, Assembler, 2, 2, S, c.recipe)
 		out := put(t, w, Conveyor, 3, 4, S, "") // left front cell of a S-facing 2x2
 		for _, it := range c.feed {
@@ -92,7 +92,7 @@ func TestAssemblerGearAndCircuit(t *testing.T) {
 
 // A smelter facing E alternates its two front cells.
 func TestMachineOutputAlternates(t *testing.T) {
-	w := New()
+	w := newPowered()
 	put(t, w, Smelter, 2, 2, E, "")
 	top := put(t, w, Conveyor, 4, 2, E, "")
 	bottom := put(t, w, Conveyor, 4, 3, E, "")

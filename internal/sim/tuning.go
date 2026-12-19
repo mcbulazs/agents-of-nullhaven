@@ -89,3 +89,15 @@ var Costs = [numKinds]int{Smelter: 40, Assembler: 60, Dock: 80, Recycler: 50, Bo
 // Prices is what one shipped item pays.
 var Prices = counts(IronOre, 1, CopperOre, 1, Coal, 1, Crystal, 10,
 	IronPlate, 3, CopperWire, 3, Gear, 20, Circuit, 90)
+
+const (
+	// BoilerCoalMax is how much coal a boiler holds.
+	BoilerCoalMax = 10
+	// BoilerBurnTicks is how long one coal keeps a boiler lit: 10 s.
+	BoilerBurnTicks = 10 * TicksPerSecond
+	// BoilerReach is how many cells around its footprint a lit boiler powers
+	// (a 6×6 square for the 2×2 boiler).
+	BoilerReach = 2
+	// UnpoweredEvery: a machine without power works one tick in this many (25%).
+	UnpoweredEvery = 4
+)

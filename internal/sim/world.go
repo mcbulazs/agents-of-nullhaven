@@ -41,6 +41,8 @@ type World struct {
 	cells []int          // y*W+x → piece ID, 0 = empty
 	byID  map[int]*Piece // ID → piece
 	order []*Piece       // update order, nil = recompute
+
+	freePower bool // tests: every machine counts as powered
 }
 
 // New returns an empty floor of the starting size.
@@ -320,7 +322,7 @@ func (p *Piece) checkState() error {
 	}
 	if len(p.Items) > 0 && p.Kind != Conveyor || p.Hold != None && p.Kind != Splitter ||
 		p.Slots != nil && p.Kind != Merger || p.M != nil && p.Kind != Smelter && p.Kind != Assembler ||
-		p.Stock != nil && p.Kind != Dock {
+		p.Stock != nil && p.Kind != Dock || p.Fuel != nil && p.Kind != Boiler {
 		return bad("state for another kind of piece")
 	}
 	last := TileLen + BeltSpacing
@@ -334,7 +336,7 @@ func (p *Piece) checkState() error {
 		return bad("merger needs 3 slots")
 	}
 	if m := p.M; m != nil {
-		if m.Next < 0 || m.NextOut < 0 || m.Left < 0 || negative(m.In) || negative(m.Out) {
+		if m.Next < 0 || m.NextOut < 0 || m.Left < 0 || m.Slow < 0 || negative(m.In) || negative(m.Out) {
 			return bad("negative machine state")
 		}
 		known := m.Job == ""
@@ -347,6 +349,9 @@ func (p *Piece) checkState() error {
 	}
 	if p.Stock != nil && negative(*p.Stock) {
 		return bad("negative dock stock")
+	}
+	if f := p.Fuel; f != nil && (f.Coal < 0 || f.Coal > BoilerCoalMax || f.Burn < 0 || f.Burn > BoilerBurnTicks) {
+		return bad("boiler fuel out of range")
 	}
 	return nil
 }
@@ -378,6 +383,9 @@ func (w *World) Contents() (floor, dock Counts) {
 		}
 		if p.Stock != nil {
 			dock.Add(*p.Stock)
+		}
+		if p.Fuel != nil {
+			floor[Coal] += p.Fuel.Coal
 		}
 	}
 	floor[None] = 0

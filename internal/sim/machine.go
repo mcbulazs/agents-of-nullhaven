@@ -8,6 +8,7 @@ type Machine struct {
 	Left    int    `json:"left,omitempty"`     // ticks until the job is done
 	Next    int    `json:"next,omitempty"`     // smelter: recipe to try first
 	NextOut int    `json:"next_out,omitempty"` // front cell to try first
+	Slow    int    `json:"slow,omitempty"`     // unpowered: ticks since it last worked
 }
 
 // recipes lists what piece p can make.
@@ -55,7 +56,7 @@ func (w *World) updateMachine(p *Piece) {
 		return
 	}
 	recipes := p.recipes()
-	if m.Job != "" {
+	if m.Job != "" && !w.slowTick(p, m) {
 		m.Left--
 		if m.Left <= 0 {
 			for _, r := range recipes {
