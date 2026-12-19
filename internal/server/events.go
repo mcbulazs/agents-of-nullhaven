@@ -67,23 +67,33 @@ func (e *eventIn) validate() error {
 	return nil
 }
 
-func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
+// machine authenticates the request's machine token and applies the rate limit; on false
+// it has written the error.
+func (s *Server) machine(w http.ResponseWriter, r *http.Request) (store.Machine, bool) {
 	tok := auth.FromHeader(r.Header.Get("Authorization"))
 	if tok == "" {
 		httpError(w, http.StatusUnauthorized, "missing or malformed bearer token")
-		return
+		return store.Machine{}, false
 	}
 	m, err := s.store.MachineByTokenHash(r.Context(), s.hasher.Hash(tok))
 	if errors.Is(err, store.ErrNotFound) {
 		httpError(w, http.StatusUnauthorized, "unknown token")
-		return
+		return m, false
 	} else if err != nil {
 		s.internal(w, err)
-		return
+		return m, false
 	}
 	if !s.allow(m.ID) {
 		w.Header().Set("Retry-After", "1")
 		httpError(w, http.StatusTooManyRequests, "rate limited")
+		return m, false
+	}
+	return m, true
+}
+
+func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
+	m, ok := s.machine(w, r)
+	if !ok {
 		return
 	}
 
@@ -117,7 +127,7 @@ func (s *Server) postEvent(w http.ResponseWriter, r *http.Request) {
 	if d := at.Sub(now); d > maxSkew || d < -maxSkew {
 		at = now // client clock is off (or the event is stale): trust ours
 	}
-	ok := in.OK == nil || *in.OK
+	ok = in.OK == nil || *in.OK
 	res, err := s.store.RecordEvent(r.Context(), store.Event{
 		MachineID: m.ID, Session: in.Session, Project: in.Project, Hook: in.Hook,
 		Tool: in.Tool, OK: ok, ToolUseID: in.ID, At: at, ReceivedAt: now,

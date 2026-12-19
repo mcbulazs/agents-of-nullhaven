@@ -49,6 +49,13 @@
 </table>
 {{end}}
 
+<h2>Last {{len .Reports}} work reports</h2>
+<table>
+<tr><th>ended</th><th>machine</th><th>session</th><th>min</th><th>read</th><th>search</th><th>web</th><th>edit</th><th>sh look</th><th>sh do</th><th>agent</th><th>other</th><th>failed</th><th>subagents</th><th>tokens out / thinking</th><th></th></tr>
+{{range .Reports}}<tr><td>{{.End.Format "Jan 2 15:04:05"}}</td><td>{{.Machine}}</td><td>{{short .Session}}</td><td>{{minutes .Start .End}}</td><td>{{.Calls.Read}}</td><td>{{.Calls.Search}}</td><td>{{.Calls.Web}}</td><td>{{.Calls.Edit}}</td><td>{{.Calls.ShellLook}}</td><td>{{.Calls.ShellDo}}</td><td>{{.Calls.Agent}}</td><td>{{.Calls.Other}}</td><td>{{if .Failed}}<span class="fail">{{.Failed}}</span>{{else}}0{{end}}</td><td>{{.Subagents}}</td><td>{{with .Tokens}}{{.Out}} / {{.Thinking}}{{else}}<span class="dim">none</span>{{end}}</td><td>{{if .Interrupted}}<span class="fail">interrupted</span>{{end}}</td></tr>
+{{else}}<tr><td colspan="16" class="dim">no reports yet</td></tr>{{end}}
+</table>
+
 <h2>Last {{len .Events}} events</h2>
 <table>
 <tr><th>received</th><th>machine</th><th>session</th><th>project</th><th>hook</th><th>tool</th><th>ok</th></tr>
