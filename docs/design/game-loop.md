@@ -158,9 +158,32 @@ To keep the roster from splitting the game:
 ### 3.4 Shapes the world (with the team)
 
 The guild's world changes every week based on how **everyone's agents together** worked:
-many failures → a plague event and a plague raid; heavy reading → a hidden dungeon opens; long
-thinking → a puzzle raid; a quiet week → peace: the base grows faster, the market is busy. One
-person barely moves a team-wide average, and no kind of week is better, only different.
+many failures → a plague event and a plague raid; heavy looking → a hidden dungeon opens; heavy
+doing → a siege raid; long thinking → a puzzle raid; a quiet week → peace: the base grows
+faster, the shop has extra stock. No kind of week is better, only different.
+
+**Rules (user's picks, 2026-12-19):**
+
+- **One member, one vote.** Each member's week counts once, by what was unusual about it
+  compared with their own normal (as in 3.1), never by how many turns they had. In a guild of 4
+  a heavy user can't decide the week alone. A solo player is a guild of one.
+- **Never a productivity tracker (hard rule).** Nobody sees another member's turns, calls,
+  failures, tokens or working hours, per day or per week. Guildmates see heroes (class,
+  personality name, level, gear, Hall of Legends) and game moments only. The weekly world shows
+  the guild's blend, never who caused it.
+- **The weekly event** starts on Monday from the week before and lasts a week: a world modifier
+  (e.g. plague twists on every swarm), sometimes a new place (a hidden dungeon), and the
+  week's **guild raid**.
+- **Guild raid, asynchronous:** one raid boss with a shared HP pool for the week. Any member
+  spends a card (any kind) to send their hero in for an auto-battle round; the damage stays.
+  Beat it before the week ends. Boss HP scales with the guild's size.
+- **Raid rewards are the same for everyone who sent in at least one card.** No damage ranking
+  among colleagues.
+- **Guild hall:** every member's hero and Hall of Legends, and a **feed of moments** (a
+  legendary found, a gatekeeper beaten, a notice handed in, a retirement) with emoji
+  reactions. No chat: the team already has one.
+- **Farewell party:** guildmates can spend a card to join a retiring hero's farewell boss
+  (5.2), for a share of its trophy.
 
 ### 3.5 Optional: the trail (runner-up idea)
 
@@ -189,7 +212,7 @@ What the player decides:
 | picking a region | risk vs reward: harder regions drop better loot |
 | during the encounter | the 1–3 choices that matter (see 4.1) |
 | after | which loot to keep, how to build around the personality, what to upgrade |
-| any time | base, dungeons, guild, market (as those modes arrive) |
+| any time | base, dungeons, guild (as those modes arrive) |
 
 Session shapes: **30 s** (collect loot, equip, back to the agent), **2–3 min** (play one card),
 **15 min** (a few cards, the base, a dungeon run). All are fine and none is punished.
@@ -345,6 +368,7 @@ Every feature, before it's built, answers these with "no":
 - Does any turn shape, length or token count give more power or reward than another?
 - Does the feature add anything to the agent's context or call a model?
 - Is the agent's only effect text a player can skip?
+- Could anyone use it to see how much or when a colleague works?
 
 ---
 
