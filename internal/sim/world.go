@@ -208,6 +208,61 @@ func (w *World) Rotate(id int) error {
 	return nil
 }
 
+// Move puts a piece with its top-left at (x, y), same facing, keeping its state (items,
+// machine, stock). It fails like Place and leaves the world unchanged then.
+func (w *World) Move(id, x, y int) error {
+	p := w.byID[id]
+	if p == nil {
+		return ErrNoPiece
+	}
+	if p.Kind == Intake {
+		return fmt.Errorf("%w: intakes can't be moved", ErrBadPiece)
+	}
+	moved := *p
+	moved.X, moved.Y = x, y
+	if err := w.check(&moved, id); err != nil {
+		return err
+	}
+	w.mark(p, 0)
+	p.X, p.Y = x, y
+	w.mark(p, id)
+	w.order = nil
+	return nil
+}
+
+// SetRecipe switches an assembler to another recipe (same recipe: nothing happens).
+// The machine stays valid by dropping what the new recipe can't use: a running job
+// of the old recipe is lost with the inputs it took, and buffered inputs the new
+// recipe doesn't use go; those it does use are kept up to two batches. Finished
+// goods in the output buffer still leave.
+func (w *World) SetRecipe(id int, recipe string) error {
+	p := w.byID[id]
+	if p == nil {
+		return ErrNoPiece
+	}
+	if p.Kind != Assembler {
+		return fmt.Errorf("%w: only assemblers have a recipe", ErrBadPiece)
+	}
+	r, ok := assemblerRecipe(recipe)
+	if !ok {
+		return fmt.Errorf("%w: unknown recipe %q", ErrBadPiece, recipe)
+	}
+	if p.Recipe == recipe {
+		return nil
+	}
+	p.Recipe = recipe
+	if m := p.M; m != nil {
+		m.Job, m.Left = "", 0
+		for it, n := range m.In {
+			m.In[it] = min(n, 2*r.In[it])
+		}
+		if m.In.Total() == 0 && m.Out.Total() == 0 {
+			p.M = nil
+		}
+	}
+	return nil
+}
+
 // Remove takes a piece off the floor, with any items on it.
 func (w *World) Remove(id int) error {
 	p := w.byID[id]

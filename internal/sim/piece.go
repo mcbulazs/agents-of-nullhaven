@@ -58,13 +58,18 @@ const (
 	Assembler
 	Dock
 	Intake // placed by the game for a session, never by the player
+	// Recycler, Boiler and Storage are inert until P4: they take no items and do nothing.
+	Recycler
+	Boiler
+	Storage
 	numKinds
 )
 
-var kindNames = [numKinds]string{"", "conveyor", "splitter", "merger", "smelter", "assembler", "dock", "intake"}
+var kindNames = [numKinds]string{"", "conveyor", "splitter", "merger", "smelter", "assembler", "dock", "intake",
+	"recycler", "boiler", "storage"}
 
 // baseSize is a kind's footprint (width, height) when facing N; E and W swap them.
-var baseSize = [numKinds][2]int{{}, {1, 1}, {1, 1}, {1, 1}, {2, 2}, {2, 2}, {2, 3}, {2, 1}}
+var baseSize = [numKinds][2]int{{}, {1, 1}, {1, 1}, {1, 1}, {2, 2}, {2, 2}, {2, 3}, {2, 1}, {2, 2}, {2, 2}, {2, 2}}
 
 func (k Kind) String() string {
 	if k < numKinds {

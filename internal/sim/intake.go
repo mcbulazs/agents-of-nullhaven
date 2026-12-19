@@ -8,6 +8,7 @@ type Session struct {
 	Ended  bool   `json:"ended,omitempty"`  // SessionEnd seen: no port until it comes back
 	Opened int64  `json:"opened,omitempty"` // World.Seq when it last opened
 	Queue  []Item `json:"queue,omitempty"`  // waiting to come out of the port, oldest first
+	Turn   Counts `json:"turn"`             // items its events gave since its intake last opened
 
 	Recent []int64 `json:"recent,omitempty"` // event times (unix ms) in the trailing minute
 	Carry  int     `json:"carry,omitempty"`  // half-rate remainder, see resources.go
@@ -68,6 +69,7 @@ func (w *World) SetOpen(ids []string) {
 			w.Seq++
 			s.Opened = w.Seq
 			s.Ended = false
+			s.Turn = Counts{}
 		}
 		s.Open = open[s.ID]
 	}
@@ -128,15 +130,20 @@ func (w *World) forget() {
 	w.Sessions = kept
 }
 
-// Enqueue adds items to session id's queue, up to IntakeQueueMax.
-func (w *World) Enqueue(id string, items ...Item) {
+// Enqueue adds items to session id's queue, up to IntakeQueueMax, and returns how many
+// fit. The session's turn tally counts those.
+func (w *World) Enqueue(id string, items ...Item) int {
 	s := w.session(id)
+	n := 0
 	for _, it := range items {
 		if len(s.Queue) >= IntakeQueueMax {
-			return
+			break
 		}
 		s.Queue = append(s.Queue, it)
+		s.Turn[it]++
+		n++
 	}
+	return n
 }
 
 // updateIntake puts the next waiting item out every IntakeEvery ticks while the

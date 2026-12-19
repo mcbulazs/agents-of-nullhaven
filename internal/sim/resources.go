@@ -29,6 +29,14 @@ func ItemFor(tool string, ok bool) Item {
 	return CopperOre
 }
 
+// Gave is what one event gave the factory.
+type Gave struct {
+	Item    Item   // PostToolUse: the raw material
+	N       int    // PostToolUse: how many were queued (0 when rate-limited or the queue is full)
+	Shipped Counts // Stop that shipped: what left the docks
+	Ship    bool   // the event shipped (Shipped may still be empty)
+}
+
 // Apply feeds one event to the factory. Whether an intake is open is not decided
 // here but by the event store (SetOpen), which knows about late and duplicate events.
 //
@@ -37,7 +45,7 @@ func ItemFor(tool string, ok bool) Item {
 //   - SessionEnd takes the session's port off the floor.
 //
 // A stale Stop or SessionEnd (late, out of order) only registers the session.
-func (w *World) Apply(ev Event) {
+func (w *World) Apply(ev Event) (g Gave) {
 	switch ev.Hook {
 	case HookUserPromptSubmit:
 		w.session(ev.Session)
@@ -45,13 +53,14 @@ func (w *World) Apply(ev Event) {
 		s := w.session(ev.Session)
 		n := s.amount(ev.At)
 		it := ItemFor(ev.Tool, ev.OK)
+		g.Item = it
 		for i := 0; i < n; i++ {
-			w.Enqueue(ev.Session, it)
+			g.N += w.Enqueue(ev.Session, it)
 		}
 	case HookStop:
 		w.session(ev.Session)
 		if !ev.Stale {
-			w.Ship()
+			g.Shipped, g.Ship = w.Ship(), true
 		}
 	case HookSessionEnd:
 		if ev.Stale {
@@ -60,6 +69,7 @@ func (w *World) Apply(ev Event) {
 			w.EndSession(ev.Session)
 		}
 	}
+	return g
 }
 
 // amount is how many items an event at time at gives, counting it towards the

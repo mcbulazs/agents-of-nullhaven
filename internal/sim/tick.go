@@ -44,7 +44,7 @@ func (w *World) give(c [2]int, d Dir, it Item) bool {
 // outputs lists the cells a piece hands items into, with the direction they travel.
 func (p *Piece) outputs() (cells [][2]int, dirs []Dir) {
 	switch p.Kind {
-	case Dock:
+	case Dock, Recycler, Boiler, Storage:
 		return nil, nil
 	case Splitter:
 		for _, d := range []Dir{p.Dir.Left(), p.Dir, p.Dir.Right()} {
