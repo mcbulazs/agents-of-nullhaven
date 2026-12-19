@@ -5,11 +5,25 @@ import { commander } from "../build/store";
 import { buildStore } from "../build/store";
 import { size } from "../geometry";
 import { startMove } from "../build/controller";
-import type { Counts, ItemName } from "../proto";
+import type { Counts } from "../proto";
 import { useFactory } from "../store";
+import type { ItemName, Piece } from "../proto";
+import { itemNames } from "../theme";
+import {
+  BOILER_TIP,
+  OUTPUTS,
+  SORTER_FILTERS,
+  boilerChip,
+  boilerRows,
+  dockRows,
+  recyclerChip,
+  recyclerRows,
+  splitterBlocked,
+  storageChip,
+  storageRows,
+} from "./panels";
 import {
   KIND_NAME,
-  P4_NOTE,
   editable,
   pieceChip,
   pieceRows,
@@ -110,8 +124,25 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
   }, [key, floor, gw, gh]);
 
   if (!piece) return null;
-  const chip = pieceChip(piece, sessions, catalog);
-  const rows = pieceRows(piece, sessions, catalog);
+  const pieceMap = useFactory((s) => s.pieces);
+  const chip =
+    piece.kind === "boiler"
+      ? boilerChip(piece)
+      : piece.kind === "recycler"
+        ? recyclerChip(piece)
+        : piece.kind === "storage"
+          ? storageChip(piece)
+          : pieceChip(piece, sessions, catalog);
+  const rows =
+    piece.kind === "boiler"
+      ? boilerRows(piece, pieceMap.values())
+      : piece.kind === "recycler"
+        ? recyclerRows(piece, research)
+        : piece.kind === "storage"
+          ? storageRows(piece)
+          : piece.kind === "dock"
+            ? dockRows(piece, catalog.prices)
+            : pieceRows(piece, sessions, catalog);
   const ed = editable(piece.kind);
   const job = piece.machine?.job;
 
@@ -158,7 +189,8 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
           ))}
         </div>
       )}
-      {P4_NOTE[piece.kind] && <p className="insp-tip">{P4_NOTE[piece.kind]}</p>}
+      {piece.kind === "splitter" && <Filters piece={piece} unlocked={research.includes(SORTER_FILTERS)} />}
+      {piece.kind === "boiler" && <p className="insp-tip">{BOILER_TIP}</p>}
       {(piece.kind === "smelter" || piece.kind === "assembler") && slowed(piece) && <p className="insp-tip">{SLOWED_TIP}</p>}
       {ed && (
         <div className="insp-buttons">
@@ -174,5 +206,41 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
         </div>
       )}
     </div>
+  );
+}
+
+/** Splitter outputs: pick the one item each takes (Sorter filters), or any. */
+function Filters({ piece, unlocked }: { piece: Piece; unlocked: boolean }) {
+  const blocked = splitterBlocked(piece);
+  const set = (out: 0 | 1 | 2, item: ItemName | "") => void commander.run([{ type: "filter", id: piece.id, out, item }]);
+  return (
+    <>
+      <div className="insp-label">OUTPUTS</div>
+      <div className="insp-rows">
+        {OUTPUTS.map((name, i) => (
+          <div key={name} className="insp-row">
+            <span>{name}</span>
+            {unlocked ? (
+              <select
+                className="filter-pick"
+                value={piece.filter?.[i] ?? ""}
+                onChange={(e) => set(i as 0 | 1 | 2, e.target.value as ItemName | "")}
+              >
+                <option value="">any</option>
+                {itemNames.map((it) => (
+                  <option key={it} value={it}>
+                    {it.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="mono dim">any</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {blocked && <p className="insp-tip danger">{blocked}</p>}
+      {!unlocked && <p className="insp-tip">Research Sorter filters to pick what each output takes.</p>}
+    </>
   );
 }

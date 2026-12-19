@@ -186,20 +186,10 @@ export function pieceChip(p: Piece, sessions: readonly Session[], catalog: Pick<
       const n = p.items?.length ?? 0;
       return { label: n ? `${n} item${n === 1 ? "" : "s"}` : "empty", tone: "dim" };
     }
-    case "recycler":
-    case "boiler":
-    case "storage":
-      return { label: "works in P4", tone: "dim" };
     default:
       return null;
   }
 }
-
-export const P4_NOTE: Partial<Record<Kind, string>> = {
-  recycler: "Turns slag back into ore. Accepts nothing yet: belts into it back up.",
-  boiler: "Burns coal for power. Accepts nothing yet: belts into it back up.",
-  storage: "Holds items for orders. Accepts nothing yet: belts into it back up.",
-};
 
 /** Seconds left on the running job, one decimal. */
 export function jobSeconds(left: number | undefined): string {

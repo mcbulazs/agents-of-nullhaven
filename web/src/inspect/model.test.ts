@@ -56,7 +56,6 @@ describe("piece chips and rows", () => {
   it("dock, conveyor, recycler", () => {
     expect(pieceChip({ ...base, kind: "dock", stock: { gear: 3, circuit: 1 } }, [])?.label).toBe("hold: 4 items");
     expect(pieceChip({ ...base, kind: "conveyor" }, [])?.label).toBe("empty");
-    expect(pieceChip({ ...base, kind: "recycler" }, [])?.label).toBe("works in P4");
   });
   it("intake from its session", () => {
     const p: Piece = { ...base, kind: "intake", session: "s" };

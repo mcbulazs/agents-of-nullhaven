@@ -119,3 +119,26 @@ export function linePlacements(
   const n = (horizontal ? Math.abs(dx) : Math.abs(dy)) + 1;
   return Array.from({ length: n }, (_, i) => ({ x: from[0] + vx * i, y: from[1] + vy * i, dir }));
 }
+
+/** Copied from internal/sim/tuning.go: how many cells around its footprint a lit boiler powers. */
+export const BOILER_REACH = 2;
+
+export const NEEDS_POWER: ReadonlySet<Kind> = new Set<Kind>(["smelter", "assembler", "recycler"]);
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The cells a boiler at p powers (its footprint grown by BOILER_REACH), as in sim's Powered. */
+export function boilerArea(p: Placed): Rect {
+  const [w, h] = size(p.kind, p.dir);
+  return { x: p.x - BOILER_REACH, y: p.y - BOILER_REACH, w: w + 2 * BOILER_REACH, h: h + 2 * BOILER_REACH };
+}
+
+export function overlaps(p: Placed, r: Rect): boolean {
+  const [w, h] = size(p.kind, p.dir);
+  return p.x < r.x + r.w && p.x + w > r.x && p.y < r.y + r.h && p.y + h > r.y;
+}
