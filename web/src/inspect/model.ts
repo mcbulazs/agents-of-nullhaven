@@ -1,5 +1,5 @@
 // Pure inspector helpers: what to show for a piece, and where the popover goes. No DOM.
-import type { Counts, ItemName, Kind, Machine, Piece, Session } from "../proto";
+import type { Catalog, Counts, ItemName, Kind, Machine, Piece, Session } from "../proto";
 import { TicksPerSecond } from "../state";
 
 export const KIND_NAME: Record<Kind, string> = {
@@ -21,6 +21,8 @@ export interface RecipeDef {
   in: Counts;
   out: Counts;
   ticks: number;
+  needs?: string; // research node that unlocks it
+  price?: number; // ₵ per shipped output
 }
 
 // Copied from internal/sim/tuning.go (SmelterRecipes, AssemblerRecipes).
@@ -28,18 +30,36 @@ export const SMELTER_RECIPES: readonly RecipeDef[] = [
   { name: "iron_plate", label: "Iron plate", in: { iron_ore: 1 }, out: { iron_plate: 1 }, ticks: 2 * TicksPerSecond },
   { name: "copper_wire", label: "Copper wire", in: { copper_ore: 1 }, out: { copper_wire: 1 }, ticks: 2 * TicksPerSecond },
 ];
-export const ASSEMBLER_RECIPES: readonly RecipeDef[] = [
-  { name: "gear", label: "Gear", in: { iron_plate: 2 }, out: { gear: 1 }, ticks: 3 * TicksPerSecond },
-  { name: "circuit", label: "Circuit", in: { iron_plate: 1, copper_wire: 2 }, out: { circuit: 1 }, ticks: 5 * TicksPerSecond },
-];
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Penpot's price labels; labels only until P4 gives them meaning. */
-export const RECIPE_PRICE: Record<string, number> = { gear: 20, circuit: 90 };
+/** Assembler recipes from the server's catalog, priced by their output. */
+export function assemblerRecipes(catalog: Pick<Catalog, "recipes" | "prices">): RecipeDef[] {
+  return (catalog.recipes ?? []).map((r) => {
+    const out = Object.keys(r.out)[0] as ItemName | undefined;
+    return {
+      name: r.name,
+      label: cap(itemLabel(r.name)),
+      in: r.in,
+      out: r.out,
+      ticks: r.ticks,
+      needs: r.needs,
+      price: out ? catalog.prices[out] : undefined,
+    };
+  });
+}
 
-export function recipesFor(kind: Kind, recipe?: string): readonly RecipeDef[] {
+const NO_CATALOG = { recipes: [], prices: {} };
+
+export function recipesFor(kind: Kind, recipe?: string, catalog: Pick<Catalog, "recipes" | "prices"> = NO_CATALOG): readonly RecipeDef[] {
   if (kind === "smelter") return SMELTER_RECIPES;
-  if (kind === "assembler") return ASSEMBLER_RECIPES.filter((r) => r.name === recipe);
+  if (kind === "assembler") return assemblerRecipes(catalog).filter((r) => r.name === recipe);
   return [];
+}
+
+/** Whether a recipe is still locked, and the name of the research that unlocks it. */
+export function recipeLock(r: RecipeDef, research: readonly string[], catalog: Pick<Catalog, "tree">): string | null {
+  if (!r.needs || research.includes(r.needs)) return null;
+  return catalog.tree.find((n) => n.id === r.needs)?.name ?? r.needs;
 }
 
 export type Tone = "working" | "dim" | "danger" | "done";
@@ -90,11 +110,11 @@ export function machineChip(m: Machine | undefined, rs: readonly RecipeDef[]): C
   return { label: "idle", tone: "dim" };
 }
 
-export function pieceChip(p: Piece, sessions: readonly Session[]): Chip | null {
+export function pieceChip(p: Piece, sessions: readonly Session[], catalog: Pick<Catalog, "recipes" | "prices"> = NO_CATALOG): Chip | null {
   switch (p.kind) {
     case "smelter":
     case "assembler":
-      return machineChip(p.machine, recipesFor(p.kind, p.recipe));
+      return machineChip(p.machine, recipesFor(p.kind, p.recipe, catalog));
     case "dock": {
       const n = total(p.stock);
       return { label: `hold: ${n} item${n === 1 ? "" : "s"}`, tone: n ? "working" : "dim" };

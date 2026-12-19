@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beginDrag, cancel, endMove, ghosts, initialBuild, moveGhosts, pickTool, rotateGhost, runDir, select, startMove, toolForKey } from "./controller";
+import { beginDrag, cancel, priceGhosts, endMove, ghosts, initialBuild, moveGhosts, pickTool, rotateGhost, runDir, select, startMove, toolForKey } from "./controller";
 
 const world = (occupied: [number, number][] = [], w = 16, h = 12) => ({
   w,
@@ -106,5 +106,18 @@ describe("move mode", () => {
     expect(moveGhosts(s, w2, piece, { x: 0, y: 5 })[0]!.ok).toBe(false); // reserved column
     expect(moveGhosts(s, w2, piece, null)).toEqual([]);
     expect(moveGhosts(initialBuild, w2, piece, { x: 6, y: 5 })).toEqual([]);
+  });
+});
+
+describe("priceGhosts", () => {
+  const g = (kind: "smelter" | "conveyor", ok = true) => ({ kind, x: 0, y: 0, dir: "E" as const, ok });
+  it("marks what the credits can't cover, in order", () => {
+    const out = priceGhosts([g("smelter"), g("smelter"), g("conveyor")], { smelter: 40 }, 50);
+    expect(out.map((x) => [x.ok, x.note])).toEqual([[true, undefined], [false, "₵40 needed"], [true, undefined]]);
+  });
+  it("leaves misfits and free pieces alone", () => {
+    const bad = g("smelter", false);
+    expect(priceGhosts([bad], { smelter: 40 }, 0)[0]).toBe(bad);
+    expect(priceGhosts([g("conveyor")], {}, 0)[0]!.ok).toBe(true);
   });
 });

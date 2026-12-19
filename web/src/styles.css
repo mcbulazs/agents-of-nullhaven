@@ -224,10 +224,11 @@ body {
 }
 .recipe-cards {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .recipe-card {
-  flex: 1;
+  flex: 1 1 130px;
   box-sizing: border-box;
   padding: 8px 10px;
   text-align: left;
@@ -789,4 +790,21 @@ button.rp.link {
   font-size: 12px;
   color: var(--dim);
   opacity: 0.8;
+}
+.tile .cost {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font: 400 9px var(--font-mono);
+  color: var(--working);
+}
+.tile.poor > svg {
+  opacity: 0.35;
+}
+.tile.poor .cost {
+  color: var(--danger);
+}
+.recipe-card.locked {
+  opacity: 0.5;
+  cursor: default;
 }

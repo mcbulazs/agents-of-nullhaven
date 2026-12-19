@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Machine, Piece } from "../proto";
 import {
-  ASSEMBLER_RECIPES,
   SMELTER_RECIPES,
+  assemblerRecipes,
+  recipeLock,
   formatCounts,
   machineChip,
   pieceChip,
@@ -11,8 +12,18 @@ import {
   recipesFor,
 } from "./model";
 
-const gear = recipesFor("assembler", "gear");
-const circuit = recipesFor("assembler", "circuit");
+// As the server's catalog sends them (internal/sim/tuning.go).
+export const CATALOG = {
+  recipes: [
+    { name: "gear", in: { iron_plate: 2 }, out: { gear: 1 }, ticks: 30 },
+    { name: "circuit", in: { iron_plate: 1, copper_wire: 2 }, out: { circuit: 1 }, ticks: 50, needs: "circuits" },
+    { name: "lens", in: { crystal: 1, circuit: 1 }, out: { lens: 1 }, ticks: 80, needs: "crystal_lens" },
+  ],
+  prices: { gear: 20, circuit: 90, lens: 250 },
+  tree: [{ id: "circuits", name: "Circuits", text: "", cost: 8 }],
+};
+const gear = recipesFor("assembler", "gear", CATALOG);
+const circuit = recipesFor("assembler", "circuit", CATALOG);
 
 describe("machine chip", () => {
   it("working while a job runs", () => {
@@ -62,8 +73,13 @@ describe("piece chips and rows", () => {
     ]);
     expect(formatCounts({})).toBe("empty");
   });
-  it("recipes come from the sim definitions", () => {
-    expect(ASSEMBLER_RECIPES.map((r) => r.name)).toEqual(["gear", "circuit"]);
+  it("assembler recipes come from the catalog, priced and locked", () => {
+    const rs = assemblerRecipes(CATALOG);
+    expect(rs.map((r) => [r.name, r.label, r.price])).toEqual([["gear", "Gear", 20], ["circuit", "Circuit", 90], ["lens", "Lens", 250]]);
+    expect(recipeLock(rs[0]!, [], CATALOG)).toBeNull();
+    expect(recipeLock(rs[1]!, [], CATALOG)).toBe("Circuits");
+    expect(recipeLock(rs[1]!, ["circuits"], CATALOG)).toBeNull();
+    expect(recipeLock(rs[2]!, [], CATALOG)).toBe("crystal_lens");
     expect(recipesFor("conveyor")).toEqual([]);
   });
 });

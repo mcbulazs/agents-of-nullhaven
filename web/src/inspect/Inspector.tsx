@@ -10,12 +10,12 @@ import { useFactory } from "../store";
 import {
   KIND_NAME,
   P4_NOTE,
-  RECIPE_PRICE,
   editable,
   pieceChip,
   pieceRows,
   placePopover,
-  ASSEMBLER_RECIPES,
+  assemblerRecipes,
+  recipeLock,
   SMELTER_RECIPES,
   type RecipeDef,
 } from "./model";
@@ -37,8 +37,8 @@ function Side({ c }: { c: Counts }) {
   );
 }
 
-function RecipeCard({ r, active, price, onPick }: { r: RecipeDef; active: boolean; price: boolean; onPick?: () => void }) {
-  const caption = price ? `${r.label} · ₵${RECIPE_PRICE[r.name] ?? "?"}` : `${r.label} · ${r.ticks / 10} s`;
+function RecipeCard({ r, active, price, lock, onPick }: { r: RecipeDef; active: boolean; price: boolean; lock?: string | null; onPick?: () => void }) {
+  const caption = lock ? `research ${lock}` : price ? `${r.label} · ₵${r.price ?? "?"}` : `${r.label} · ${r.ticks / 10} s`;
   const body = (
     <>
       <div className="rc-flow">
@@ -49,6 +49,12 @@ function RecipeCard({ r, active, price, onPick }: { r: RecipeDef; active: boolea
       <div className="rc-cap">{caption}</div>
     </>
   );
+  if (lock)
+    return (
+      <div className="recipe-card locked" title={`${r.label}: research ${lock} to unlock`}>
+        {body}
+      </div>
+    );
   return onPick ? (
     <button type="button" className={"recipe-card" + (active ? " active" : "")} aria-pressed={active} onClick={onPick}>
       {body}
@@ -61,6 +67,8 @@ function RecipeCard({ r, active, price, onPick }: { r: RecipeDef; active: boolea
 export function Inspector({ id, floor }: { id: number; floor: React.RefObject<FloorHandle | null> }) {
   const piece = useFactory((s) => s.pieces.get(id));
   const sessions = useFactory((s) => s.sessions);
+  const catalog = useFactory((s) => s.catalog);
+  const research = useFactory((s) => s.research);
   const gw = useFactory((s) => s.w);
   const gh = useFactory((s) => s.h);
   const ref = useRef<HTMLDivElement>(null);
@@ -100,7 +108,7 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
   }, [key, floor, gw, gh]);
 
   if (!piece) return null;
-  const chip = pieceChip(piece, sessions);
+  const chip = pieceChip(piece, sessions, catalog);
   const rows = pieceRows(piece, sessions);
   const ed = editable(piece.kind);
   const job = piece.machine?.job;
@@ -115,11 +123,12 @@ export function Inspector({ id, floor }: { id: number; floor: React.RefObject<Fl
         <>
           <div className="insp-label">RECIPE</div>
           <div className="recipe-cards">
-            {ASSEMBLER_RECIPES.map((r) => (
+            {assemblerRecipes(catalog).map((r) => (
               <RecipeCard
                 key={r.name}
                 r={r}
                 price
+                lock={piece.recipe === r.name ? null : recipeLock(r, research, catalog)}
                 active={piece.recipe === r.name}
                 onPick={piece.recipe === r.name ? undefined : () => pick(r.name)}
               />

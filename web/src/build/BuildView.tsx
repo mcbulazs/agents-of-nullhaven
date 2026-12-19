@@ -12,6 +12,7 @@ import {
   moveGhosts,
   startMove,
   pickTool,
+  priceGhosts,
   rotateGhost,
   runDir,
   select,
@@ -37,7 +38,7 @@ function floorGhosts(hover: { x: number; y: number } | null) {
   const b = buildStore.get();
   const fs = factoryStore.getState();
   if (b.moving != null) return moveGhosts(b, fs, fs.pieces.get(b.moving), hover);
-  return ghosts(b, fs, hover);
+  return priceGhosts(ghosts(b, fs, hover), fs.catalog.costs, fs.credits);
 }
 
 function isTyping(t: EventTarget | null): boolean {
@@ -145,6 +146,8 @@ export function BuildView() {
       e.currentTarget.setPointerCapture(e.pointerId);
       buildStore.set(beginDrag(b, c));
     } else {
+      const g = floorGhosts(c)[0];
+      if (g?.note) return showToast(`not enough ₵: ${g.note}`);
       void commander.run([placeCmd(b.tool, c.x, c.y, b.dir)]);
     }
   };
@@ -154,7 +157,7 @@ export function BuildView() {
     const b = buildStore.get();
     if (!b.drag || !b.tool) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    const run = ghosts(b, factoryStore.getState(), hover.current);
+    const run = floorGhosts(hover.current);
     buildStore.set({ ...b, drag: null, dir: runDir(run, b.dir) });
     const cmds = run.filter((g) => g.ok).map((g): Command => placeCmd(g.kind, g.x, g.y, g.dir));
     if (cmds.length) void commander.run(cmds);

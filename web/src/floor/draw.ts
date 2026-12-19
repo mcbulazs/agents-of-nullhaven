@@ -11,7 +11,7 @@ import { beltItemPoint, CELL, chevronPhase, dirAngle, intakeLabelPos, rotLocal }
 export interface Overlay {
   hover?: { x: number; y: number } | null;
   /** A piece about to be placed; ok = fits (green) or not (red). */
-  ghost?: { kind: Piece["kind"]; x: number; y: number; dir: Piece["dir"]; ok: boolean }[] | null;
+  ghost?: { kind: Piece["kind"]; x: number; y: number; dir: Piece["dir"]; ok: boolean; note?: string }[] | null;
   selected?: number | null;
   /** Piece being moved: drawn dimmed in place until the move lands. */
   dim?: number | null;
@@ -136,6 +136,21 @@ function drawGhost(ctx: CanvasRenderingContext2D, g: NonNullable<Overlay["ghost"
   ctx.fillStyle = color;
   arrow(ctx, 0, -8, 7);
   ctx.restore();
+  if (g.note) {
+    ctx.save();
+    ctx.font = "600 11px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const tw = ctx.measureText(g.note).width + 12;
+    const ty = g.y * CELL - 4;
+    ctx.fillStyle = "rgba(15,17,21,0.9)";
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, ty - 18, tw, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = ui.danger;
+    ctx.fillText(g.note, cx, ty - 3);
+    ctx.restore();
+  }
 }
 
 /** Upward-pointing filled triangle with its tip at (x, y - r) and half width r. */

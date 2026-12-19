@@ -87,6 +87,23 @@ export interface GhostPiece {
   y: number;
   dir: Dir;
   ok: boolean;
+  /** Set when the piece fits but the ₵ don't: "₵40 needed". */
+  note?: string;
+}
+
+/**
+ * Marks ghosts the player can't pay for (running total, in order), with "₵n needed".
+ * The server stays the judge; this only shows it before the click.
+ */
+export function priceGhosts(gs: GhostPiece[], costs: Partial<Record<Kind, number>>, credits: number): GhostPiece[] {
+  let left = credits;
+  return gs.map((g) => {
+    const c = costs[g.kind] ?? 0;
+    if (!g.ok || c <= 0) return g;
+    if (c > left) return { ...g, ok: false, note: `₵${c} needed` };
+    left -= c;
+    return g;
+  });
 }
 
 /** What the floor shows for the tool at the hover cell: one piece, or the whole drag run. */
