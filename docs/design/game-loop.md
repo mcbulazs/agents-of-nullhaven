@@ -74,13 +74,13 @@ Rules (user's picks, 2026-12-19):
 - **Parallel sessions** (user's picks, 2026-12-19): every session's turn is its own card,
   exactly as if they had run one after the other. Two sessions feeding the same hero give that
   hero two cards; sessions feeding different heroes are two separate journeys that never
-  interact. The per-player cap holds either way, so parallel work is neither rewarded nor
+  interact. The hero's cap holds either way, so parallel work is neither rewarded nor
   punished.
 - **Subagents** are not sessions: their calls count toward the parent session's turn.
 - **Interrupted turns** (the user stops the agent, so no Stop arrives) end at the next prompt
   or after 10 minutes of silence, and make a card like any other.
 - **Bots:** each connection has a "counts for the game" switch. Machines that run agents from
-  scripts or CI are switched off so they never use up the player's cap.
+  scripts or CI are switched off so they never use up a hero's cap.
 - **Same turn, same encounter:** the turn's numbers seed the details. The card shows why it is
   what it is, in one line.
 
@@ -114,19 +114,19 @@ agent *is* the hero; the player picks each hero's class (4.1).
 
 To keep the roster from splitting the game:
 
-- **Per hero:** class, personality, level, its own gear and inventory, its own gold. No
+- **Per hero:** class, personality, level, its own gear and inventory, its own gold, its own
+  daily cap (5.0). No
   trading or moving items between heroes (user's call, 2026-12-19; maybe later).
-- **Per player (shared):** the base, the guild, the daily cap.
+- **Per player (shared):** the base, the guild.
 - A card made by an agent is played by that agent's hero.
-- More agents give variety, never more power: the cap is per player, and a one-agent player
-  has the full game.
+- More agents give more journeys, never a stronger hero; a one-agent player has the full game.
 - Checked later with colleagues: whether players see the agent as the hero or would rather be
   the hero with the agent beside them (the "companion" alternative, kept in reserve).
 
 ### 3.3 Pace
 
 - One finished turn = one encounter card, whatever its length or token count.
-- **Daily cap:** about 10 cards a day (a normal day has 10–30 turns, so heavy users hit it).
+- **Daily cap, per hero:** about 10 cards a day (a normal day has 10–30 turns, so heavy users hit it).
   Turns past the cap still show in the journal but make no card.
 - **Rested:** unused cap carries over, up to +5 the next day, so a light day doesn't fall behind.
 - Cards wait (up to the cap plus rested) until the player plays them; none expire.
@@ -218,6 +218,22 @@ passive: a small card fight (turn-based, gear = deck).
   reset (start over stronger) once the ladder tops out.
 - **Currencies (first guess):** XP, gold (loot sales, encounter rewards), materials (base
   upgrades). Nothing bought with real money.
+
+### 5.0 Pacing (user's picks, 2026-12-19)
+
+- **Targets** (a workday gives 8–10 cards): day 1 about 5 levels, a second region, a first
+  epic; week 1 about level 15 and 3–4 regions; month 1 about level 30. Something new on most
+  visits.
+- **Risk per card:** play it in the highest unlocked region (aim ~65% wins with a decent build,
+  best loot) or one below (~90%, weaker loot).
+- **Abilities:** at levels 5, 10, 15… pick 1 of 3 class abilities or passives.
+- **Regions open through a gatekeeper:** challenge it by spending any card, of any kind; win
+  and the next region opens, lose and try again later. Never gated on an encounter kind.
+- **Cap per hero** (not per player): each hero's journey is independent. A player with more
+  agents gets more play, but no hero gets stronger for it. Known gap: extra connections on one
+  machine would give more cards; fine among colleagues, revisit before going public.
+- **Long-term (open):** neither a hard max ("level 60, done") nor a curve that slows to a crawl
+  ("nothing left"). See the proposal under open questions.
 
 ### 5.1 Loot (first draft, 2026-12-19; may change)
 
