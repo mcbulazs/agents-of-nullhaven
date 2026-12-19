@@ -576,6 +576,14 @@ week (the marker is detected; the last real interrupts were in November). 6 turn
 previous one in their session (a prompt typed while the agent was busy): kept as separate
 turns.
 
+**Final review** (most capable model): no privacy leak, no blocking path. Fixed what it found:
+an oddly typed record no longer drops the rest of the turns in bash; a turn's end now covers
+background subagents still working after Stop (so a later copy replaces the first); bash and
+PowerShell agree on odd shapes (all in the golden file now); the server stores a copy rebuilt
+from the checked values, not the raw body. Known gaps: a background subagent that finishes
+more than two prompts later is only partly counted; PowerShell skips a record whose keys
+differ only by case (bash takes it).
+
 **PC:** pending (the user runs the dump on the PC).
 
 **Plugin check** (Claude Code docs, 2026-12-19): a plugin can ship our hooks (Stop,
