@@ -1,0 +1,64 @@
+# Battle prototype (phase A, step 3, throwaway)
+
+One static page that answers two questions: do the Boss and the Swarm feel different, and do
+the choices matter? Plain shapes on purpose. Nothing here is the real game; it gets thrown
+away after the verdict (results in `docs/design/game-loop.md` section 12).
+
+```bash
+docker compose --profile proto up -d proto      # http://192.168.0.20:8089
+docker compose run --rm protocheck              # headless balance check (exit 1 if a check fails)
+docker compose run --rm protocheck node check.js items   # what stances and epics are worth
+docker compose run --rm protocheck node check.js tune    # refit the TUNE knobs (~10 min)
+```
+
+## Files
+
+- `js/engine.js`: the fight. Pure and seeded (no DOM, no clock): the same seed and the same
+  presses give the same fight, so the page and the node check run the same code.
+- `js/items.js`: pick 1 of 3 after a win (common, rare, epic: Opener, Second wind, Steady hand).
+- `js/ui.js`: the page (setup, cards, canvas side view, loot, a run of 5 cards).
+- `check.js`: the headless check (node).
+- `../../tools/shot/proto-battle.mjs`: smoke test in a headless browser (plays one Boss and one
+  Swarm, saves screenshots, fails on page errors).
+
+## How a fight works
+
+- **Hero**: class (Blade, Bow, Spark), stance (Careful, Steady, All-in), 2 potions, and the
+  personality (x: Look ↔ Do, y: Deliberate ↔ Quick). A direct hero swings faster and takes a
+  little more damage; a patient one swings slower and hits openings harder. A quick hero
+  charges faster and drinks earlier; a deliberate one waits for the moment.
+- **Boss**: 1–3 blows, then a telegraphed **wind-up** (slam), then **exposed**; sometimes a
+  **shield** after that. The player's one choice is when to fire the class ability: into the
+  wind-up it interrupts the slam, into the exposed boss it hits ×2.6, into the shield it's
+  wasted, otherwise ×0.75. Below 30% the boss enrages.
+- **Swarm**: a trickle, an announced pack, another trickle, then an announced horde of 10–13.
+  Only the front 4 can strike. The class ability fires by itself (front three); the player's
+  one choice is the single-use **Nova**, which hits everything on the field.
+- **Resolve** plays the rest with the hero's own default (its personality): never into a
+  shield, waits for the exposed boss for up to 6 s if deliberate; Nova at a group of 6
+  (quick) to 8 (deliberate).
+
+## Balance
+
+`check.js` plays every class × personality corner (Steady stance, first region) with three
+policies: **good** (interrupts wind-ups, saves the Nova for the horde), **Resolve** (the
+hero's default) and **careless** (presses the move the moment it lights up). It checks:
+
+1. good > Resolve ≥ careless in every cell, both kinds;
+2. Boss vs Swarm win rate on Resolve within ±5 points in every cell.
+
+The `TUNE` table in `engine.js` makes 2 hold: per kind a difficulty, and per class a damage
+factor plus three personality knobs (direct, quick, centre) that even out how much each
+temperament gets from each kind. `node check.js tune` refits them by bisection (Resolve at
+65% in every cell). Re-run it after any change to the fight rules.
+
+Lessons from tuning (they apply to the real game):
+- Outcomes were cliffs at first (a cell at 0% or 100%). Three things made win rates smooth:
+  one per-fight roll of enemy strength (±20%), timers that carry their remainder (resetting
+  to the full interval rounded 0.7 s up to 8 ticks for some heroes: a 14% damage jump from a
+  0.1 slider move), and abilities that wait for a group instead of firing on a fixed beat
+  (which made results depend on the charge time like a beat frequency).
+- Each personality axis pays off differently per kind (patient heroes love the boss's
+  openings; quick heroes waste the single Nova). Parity per class × personality needs a small
+  calibration table per kind. The real game will need the same, refit whenever content
+  changes.
