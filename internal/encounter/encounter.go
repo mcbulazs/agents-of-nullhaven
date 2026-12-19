@@ -71,6 +71,10 @@ type Calibration struct {
 	// Prior is the normal a new hero starts from; it weighs as much as PriorTurns real turns.
 	Prior      Normal
 	PriorTurns float64
+	// Centre and Spread place the personality: a 14-day average at Centre is the middle of
+	// the chart, Centre ± Spread its edge. A new hero starts at Centre and settles over its
+	// first PriorTurns turns.
+	Centre, Spread Position
 }
 
 // ClaudeCode is the calibration for Claude Code, from the user's laptop week (Dec 12–19,
@@ -83,6 +87,8 @@ var ClaudeCode = Calibration{
 		SD:   [NumKinds]float64{0.25, 0.25, 0.08, 0.25},
 	},
 	PriorTurns: 10,
+	Centre:     Position{X: 0, Y: 0},
+	Spread:     Position{X: 0.5, Y: 0.5},
 }
 
 // Signals are a turn's four shares, each 0..1, indexed by Kind.
@@ -182,6 +188,7 @@ type past struct {
 	end  time.Time
 	sig  Signals
 	kind Kind
+	pos  turnPos
 }
 
 // NewHero starts a hero with no history.
@@ -213,7 +220,7 @@ func (h *Hero) Next(t Turn) Card {
 	}
 	c.Helpers = min(t.Subagents, maxHelpers)
 	c.Reason = reason(h.cal, c, first)
-	h.past = append(h.past, past{end: t.End, sig: sig, kind: c.Kind})
+	h.past = append(h.past, past{end: t.End, sig: sig, kind: c.Kind, pos: turnPosition(t, sig)})
 	return c
 }
 
