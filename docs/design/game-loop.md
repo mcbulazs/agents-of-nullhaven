@@ -253,6 +253,29 @@ Why this one: it's the only option where personality really works, it fits every
 it survives being interrupted, and it's the Shakes & Fidget lineage. Runner-up if it plays too
 passive: a small card fight (turn-based, gear = deck).
 
+### 4.2 The first session (user's picks, 2026-12-19)
+
+What a brand-new player sees in their first ~5 minutes. Goal: they get "my agent makes my
+levels" without being told, and leave with a quick win and a next goal.
+
+1. **Join (~1 min):** an invite link from a colleague (or the setup page), then one command that
+   installs the hook. Nothing to read.
+2. **First cards from past turns:** with the player's OK, the installer reads the agent's
+   local history (counts and kinds only, exactly what the hook would have sent) and turns
+   the **last 3 turns into the first 3 cards**, and gives the personality a starting point.
+   No history: a training card instead, and the personality starts in the middle.
+3. **The reveal (~10 s):** the cards fly in, each with its one-line reason ("Explore: lots of
+   reading"). This is the moment that teaches the core idea.
+4. **Try, then choose:** the first fight is a short sampler in which the hero switches class
+   each round (melee, ranged, caster); then the player picks a class and a name (generated,
+   editable).
+5. **First real fight, guided:** one highlighted prompt at the moment that matters ("Now:
+   fire your ability"). The first region is tuned so a new hero almost always wins.
+6. **Reward:** pick 1 of 3 items, one of them at least rare; equip it; level 2 right after.
+7. **Send-off:** "Send your agent a prompt. When it finishes, your hero gets a new card."
+   The region's gatekeeper is shown as the next goal; abilities, the guild hall and the rest
+   appear as they unlock, never all at once.
+
 ---
 
 ## 5 · Progression
