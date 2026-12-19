@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beltItemPoint, cellAt, CELL, chevronPhase, rotLocal } from "./layout";
+import { beltItemPoint, cellAt, CELL, chevronPhase, intakeLabelPos, rotLocal } from "./layout";
 
 describe("cellAt", () => {
   const rect = { left: 100, top: 50, width: 768, height: 576 };
@@ -47,5 +47,12 @@ describe("chevronPhase", () => {
       expect(p).toBeGreaterThanOrEqual(0);
       expect(p).toBeLessThan(1);
     }
+  });
+});
+
+describe("intakeLabelPos", () => {
+  it("sits right of the intake on its top row, even in the first row", () => {
+    expect(intakeLabelPos(0, 0, 1)).toEqual([CELL + 4, 2]);
+    expect(intakeLabelPos(0, 2, 1)).toEqual([CELL + 4, 2 * CELL + 2]);
   });
 });

@@ -5,7 +5,7 @@ import type { FactoryState } from "../state";
 import { BeltSpeed, beltItemPositions, TicksPerSecond, TileLen, ticksSince } from "../state";
 import { ui } from "../theme";
 import { drawItem } from "./items";
-import { beltItemPoint, CELL, chevronPhase, dirAngle, rotLocal } from "./layout";
+import { beltItemPoint, CELL, chevronPhase, dirAngle, intakeLabelPos, rotLocal } from "./layout";
 
 /** Things the floor shows on top of the factory; later tasks fill these in. */
 export interface Overlay {
@@ -201,10 +201,19 @@ function drawIntakeLabel(ctx: CanvasRenderingContext2D, p: Piece, s: FactoryStat
   const text = sess ? `${sess.machine} · ${sess.project}` : (p.session ?? "").slice(0, 8);
   if (!text) return;
   ctx.font = "10px 'JetBrains Mono', monospace";
+  // beside the intake, on its top row: intakes sit flush in column 0, so above them is the floor
+  // edge or the intake before
+  const [w] = size(p.kind, p.dir);
+  const [x, y] = intakeLabelPos(p.x, p.y, w);
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = "rgba(15,17,21,0.85)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, tw + 8, 14, 3);
+  ctx.fill();
   ctx.fillStyle = ui.working;
   ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(text, p.x * CELL + INSET, p.y * CELL - 5);
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + 4, y + 7.5);
 }
 
 function drawPiece(ctx: CanvasRenderingContext2D, p: Piece, s: FactoryState, now: number) {

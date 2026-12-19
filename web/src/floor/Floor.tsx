@@ -70,7 +70,13 @@ export function Floor({ overlay, ref, onPointerMove, onPointerLeave, ...handlers
     invalidateRef.current = invalidate;
     const unsub = factoryStore.subscribe(invalidate);
     invalidate();
+    // a paused floor has no loop: redraw when the pixel ratio changes (zoom, other monitor) or the canvas font arrives
+    window.addEventListener("resize", invalidate);
+    let gone = false;
+    document.fonts?.load("10px 'JetBrains Mono'").then(() => !gone && invalidate());
     return () => {
+      gone = true;
+      window.removeEventListener("resize", invalidate);
       unsub();
       if (raf) cancelAnimationFrame(raf);
       invalidateRef.current = () => {};

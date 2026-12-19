@@ -17,7 +17,7 @@ const factory = [
   ...belts([1, 2], 3, "E"),
   R("splitter", 3, 3, "E"),
   R("conveyor", 3, 2, "N"),
-  R("conveyor", 3, 1, "N"),
+  R("conveyor", 3, 1, "E"), // plan says N, but N would run off the top; the turn is E
   ...belts([4, 5], 3, "E"),
   ...belts([4, 5, 6, 7, 8, 9], 1, "E"),
   R("conveyor", 10, 1, "S"),

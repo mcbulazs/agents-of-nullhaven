@@ -59,3 +59,8 @@ export function chevronPhase(nowMs: number, speedCellsPerSec: number, perCell: n
   const p = (nowMs / 1000) * (speedCellsPerSec * perCell);
   return p - Math.floor(p);
 }
+
+/** Top-left pixel of an intake's label: just right of the intake, level with its top edge. */
+export function intakeLabelPos(x: number, y: number, w: number): [number, number] {
+  return [(x + w) * CELL + 4, y * CELL + 2];
+}
