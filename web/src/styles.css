@@ -363,8 +363,8 @@ button.recipe-card:hover {
 .statusbar .danger {
   color: var(--danger);
 }
-.statusbar .tick {
-  opacity: 0.6;
+.statusbar .throughput {
+  color: var(--dim);
 }
 .sidebar {
   width: 340px;
@@ -444,4 +444,57 @@ button.recipe-card:hover {
 .tally {
   font-size: 9.5px;
   letter-spacing: -0.02em;
+}
+.orders-label {
+  margin-top: 24px;
+}
+.order {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  background: var(--panel2);
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+}
+.order.ready {
+  border-color: var(--done);
+}
+.order-head,
+.order-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.order-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.order-turns {
+  font: 400 10px var(--font-mono);
+  color: var(--dim);
+}
+.order.ready .order-turns {
+  color: var(--done);
+}
+.order-bar {
+  height: 6px;
+  margin: 10px 0 8px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.order-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--working);
+}
+.order.ready .order-bar i {
+  background: var(--done);
+}
+.order-foot {
+  font: 400 12px var(--font-mono);
+}
+.order-reward {
+  color: var(--working);
 }

@@ -1,4 +1,4 @@
-import type { Counts, FeedEntry, ItemName, Session } from "../proto";
+import type { Counts, FeedEntry, ItemName, Order, Session } from "../proto";
 import type { FactoryState } from "../state";
 
 /** A done signal counts as "just finished" for this long (ms). */
@@ -164,11 +164,56 @@ export function feedOpacity(i: number): number {
   return Math.max(0.3, 1 - i * 0.1);
 }
 
-export function statusText(s: Pick<FactoryState, "connected" | "running" | "sessions">): { kind: "danger" | "working" | "dim"; text: string } {
+/** "power 100%", or "2 machines short on power"; empty when nothing needs power. */
+export function powerText(p: { powered: number; total: number }): string {
+  if (p.total <= 0) return "";
+  const short = p.total - p.powered;
+  if (short <= 0) return "power 100%";
+  return `${short} ${short === 1 ? "machine" : "machines"} short on power`;
+}
+
+export function statusText(
+  s: Pick<FactoryState, "connected" | "running" | "sessions"> & Partial<Pick<FactoryState, "power">>,
+): { kind: "danger" | "working" | "dim"; text: string } {
   if (!s.connected) return { kind: "danger", text: "Disconnected · reconnecting…" };
   if (s.running) {
     const n = openSessions(s.sessions).length;
-    return { kind: "working", text: `Factory running · ${n} ${n === 1 ? "intake" : "intakes"} open` };
+    const power = s.power ? powerText(s.power) : "";
+    return { kind: "working", text: ["Factory running", power, `${n} ${n === 1 ? "intake" : "intakes"} open`].filter(Boolean).join(" · ") };
   }
   return { kind: "dim", text: "Factory paused · waiting for your next prompt" };
+}
+
+export function throughputText(n: number): string {
+  return `Throughput ${fmtNum(n)} items/min`;
+}
+
+/** "30 gears", "1 lens", "50 slag" (slag has no plural). */
+export function amountText(item: ItemName, n: number): string {
+  return `${fmtNum(n)} ${item === "slag" ? ITEM_LABEL[item] : plural(item, n)}`;
+}
+
+export interface OrderCard {
+  id: number;
+  title: string; // "Ship 30 gears", "Recycle 50 slag"
+  turns: string; // "3 turns left", "last turn", "ready"
+  ready: boolean;
+  frac: number; // 0..1 for the bar
+  progress: string; // "18 / 30"
+  reward: string; // "₵ 400 · RP 6"
+}
+
+export function orderCard(o: Order): OrderCard {
+  const ready = o.progress >= o.target;
+  const title = o.kind === "recycle" ? `Recycle ${amountText(o.item, o.target)}` : `Ship ${amountText(o.item, o.target)}`;
+  const turns = ready ? "ready" : o.turns <= 1 ? "last turn" : `${o.turns} turns left`;
+  return {
+    id: o.id,
+    title,
+    turns,
+    ready,
+    frac: o.target > 0 ? Math.min(1, Math.max(0, o.progress / o.target)) : 0,
+    progress: `${fmtNum(Math.min(o.progress, o.target))} / ${fmtNum(o.target)}`,
+    reward: o.rp > 0 ? `₵ ${fmtNum(o.credits)} · RP ${fmtNum(o.rp)}` : `₵ ${fmtNum(o.credits)}`,
+  };
 }

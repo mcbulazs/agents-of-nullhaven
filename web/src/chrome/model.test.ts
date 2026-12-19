@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FeedEntry, Session } from "../proto";
-import { agoText, feedOpacity, feedRow, feedRows, fmtElapsed, fmtNum, intakeCards, pillState, statusText, tally } from "./model";
+import type { FeedEntry, Order, Session } from "../proto";
+import { agoText, feedOpacity, feedRow, feedRows, fmtElapsed, fmtNum, intakeCards, orderCard, pillState, powerText, statusText, tally, throughputText } from "./model";
 
 const sess = (o: Partial<Session>): Session => ({ id: "a", open: false, ended: false, queue: 0, turn: {}, machine: "laptop", project: "p", opened_at: 0, ...o });
 const NOW = 1_000_000_000;
@@ -121,5 +121,42 @@ describe("statusText", () => {
     expect(statusText({ connected: true, running: true, sessions: o }).text).toBe("Factory running · 2 intakes open");
     expect(statusText({ connected: true, running: false, sessions: [] }).text).toBe("Factory paused · waiting for your next prompt");
     expect(statusText({ connected: false, running: true, sessions: o })).toEqual({ kind: "danger", text: "Disconnected · reconnecting…" });
+  });
+});
+
+const order = (o: Partial<Order>): Order => ({ id: 1, kind: "ship", item: "gear", target: 30, progress: 18, turns: 3, credits: 400, rp: 6, ...o });
+
+describe("orderCard", () => {
+  it("ship order in progress", () => {
+    expect(orderCard(order({}))).toEqual({ id: 1, title: "Ship 30 gears", turns: "3 turns left", ready: false, frac: 0.6, progress: "18 / 30", reward: "₵ 400 · RP 6" });
+  });
+  it("singular, last turn, slag", () => {
+    expect(orderCard(order({ item: "lens", target: 1, progress: 0, turns: 1 })).title).toBe("Ship 1 lens");
+    expect(orderCard(order({ turns: 1 })).turns).toBe("last turn");
+    expect(orderCard(order({ kind: "recycle", item: "slag", target: 50, progress: 12 })).title).toBe("Recycle 50 slag");
+    expect(orderCard(order({ item: "iron_plate", target: 20 })).title).toBe("Ship 20 iron plates");
+  });
+  it("ready at target, bar and count capped", () => {
+    const c = orderCard(order({ kind: "recycle", item: "slag", target: 50, progress: 53, credits: 150, rp: 4 }));
+    expect(c).toMatchObject({ ready: true, turns: "ready", frac: 1, progress: "50 / 50", reward: "₵ 150 · RP 4" });
+  });
+  it("no RP, big numbers", () => {
+    expect(orderCard(order({ rp: 0, credits: 1200 })).reward).toBe("₵ 1,200");
+  });
+});
+
+describe("status bar", () => {
+  const base = { connected: true, running: true, sessions: [sess({ open: true }), sess({ id: "b", open: true })] };
+  it("power in the running line", () => {
+    expect(statusText({ ...base, power: { powered: 4, total: 4 } }).text).toBe("Factory running · power 100% · 2 intakes open");
+    expect(statusText({ ...base, power: { powered: 3, total: 4 } }).text).toBe("Factory running · 1 machine short on power · 2 intakes open");
+    expect(statusText({ ...base, power: { powered: 0, total: 0 } }).text).toBe("Factory running · 2 intakes open");
+  });
+  it("power text", () => {
+    expect(powerText({ powered: 1, total: 4 })).toBe("3 machines short on power");
+    expect(powerText({ powered: 0, total: 0 })).toBe("");
+  });
+  it("throughput", () => {
+    expect(throughputText(32)).toBe("Throughput 32 items/min");
   });
 });

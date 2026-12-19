@@ -1,16 +1,17 @@
 import { useFactory } from "../store";
-import { fmtNum, statusText } from "./model";
+import { statusText, throughputText } from "./model";
 
 export function StatusBar() {
   const connected = useFactory((s) => s.connected);
   const running = useFactory((s) => s.running);
   const sessions = useFactory((s) => s.sessions);
-  const tick = useFactory((s) => s.tick);
-  const st = statusText({ connected, running, sessions });
+  const power = useFactory((s) => s.power);
+  const throughput = useFactory((s) => s.throughput);
+  const st = statusText({ connected, running, sessions, power });
   return (
     <footer className="statusbar">
       <span className={st.kind}>{st.text}</span>
-      <span className="tick">tick {fmtNum(tick)}</span>
+      <span className="throughput">{throughputText(throughput)}</span>
     </footer>
   );
 }

@@ -1,6 +1,7 @@
 import { useFactory } from "../store";
 import { itemTextColor, ui } from "../theme";
 import { useNow } from "./clock";
+import { Orders } from "./Orders";
 import { feedOpacity, feedRows, intakeCards } from "./model";
 
 export function Sidebar() {
@@ -25,6 +26,7 @@ export function Sidebar() {
           </div>
         </div>
       ))}
+      <Orders />
       <div className="side-label feed-label">LIVE FEED</div>
       <div className="feed">
         {rows.map((r, i) => (
