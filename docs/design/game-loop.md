@@ -232,8 +232,47 @@ passive: a small card fight (turn-based, gear = deck).
 - **Cap per hero** (not per player): each hero's journey is independent. A player with more
   agents gets more play, but no hero gets stronger for it. Known gap: extra connections on one
   machine would give more cards; fine among colleagues, revisit before going public.
-- **Long-term (open):** neither a hard max ("level 60, done") nor a curve that slows to a crawl
-  ("nothing left"). See the proposal under open questions.
+- **Long-term:** neither a hard max ("level 60, done") nor a curve that slows to a crawl
+  ("nothing left"), and no seasons (user's call). Instead, layered:
+  1. levels 1–50 over ~2 months, then endless paragon levels at a steady pace (one about every
+     2 days, a small permanent choice each), never slowing further;
+  2. an endless region ladder past the hand-made regions: tiers with one or two readable
+     modifiers ("enemies are faster", "double gold"), harder and with higher item levels;
+  3. collection: a codex of every legendary (a higher item level counts as a new record),
+     class and personality mastery, titles;
+  4. weekly renewal: the team-shaped world event and a guild raid;
+  5. **retiring** (5.2), the optional reset.
+
+### 5.2 Retiring: the hero hands in its notice (user's idea, 2026-12-19)
+
+The optional reset, played for laughs.
+
+- **Hand in notice:** the player announces the hero will retire. The notice period is
+  **5 active days** (days on which the hero got a card), so a holiday doesn't eat it.
+- **The notice period is an event:**
+  - **farewell bosses** found only in this period, one more each active day (names depend on the
+    setting; in a dev parody: the exit interview, the handover document, the farewell cake).
+    Any card can be spent on them, of any kind. Beating them gives extra legacy points and
+    a farewell trophy for the Hall;
+  - **the successor shadows the hero:** a level-1 trainee tags along in every fight, mostly
+    in the way (neutral: different, not easier or harder). It "learns" the abilities it sees
+    used; at the end the player picks one of them for the successor to start with.
+- **Withdrawing the notice** is allowed any time ("counter-offer accepted"), with no penalty
+  beyond a joke title.
+- **On the last day** the hero walks into the **Hall of Legends** (level, gear, titles, best
+  region, trophies; never deleted) and the successor takes over the same connection, so the
+  agent's personality carries on.
+- **The successor inherits:** legacy points (from deepest region tier, level, legendaries
+  found, farewell bosses) for a permanent legacy tree (more XP, better rarity odds, an extra
+  ability pick, a second potion slot…); **one heirloom** item with its effect kept and its item
+  level reset low; the learned ability; a free class change.
+- **Why retire:** each successor climbs faster and further; some things open only after
+  retiring (a second heirloom slot, successor-only legendaries, harder region modifiers,
+  legacy titles). When the climb gets slow, that's the cue. One hero forever stays allowed.
+- **Legacy is per hero line** (the Claude line and the Codex line each build their own),
+  matching "two heroes, two journeys" and no trading.
+- **Timing:** first retirement worth it around level 40–50 (~2 months in), then every 3–5
+  weeks for players who like it.
 
 ### 5.1 Loot (first draft, 2026-12-19; may change)
 
