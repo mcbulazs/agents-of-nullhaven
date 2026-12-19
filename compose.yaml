@@ -31,3 +31,43 @@ services:
       - .:/src
     command: ["go", "test", "./..."]
     profiles: ["tools"]
+
+  # Web UI (Vite + React). No Node on the host; node_modules lands in ./web/node_modules.
+  #   docker compose --profile web up -d web     # dev server on :5173, proxies to app
+  #   docker compose run --rm webtest            # tsc --noEmit + vitest
+  #   docker compose run --rm webbuild           # build into internal/web/dist/app
+  web:
+    image: node:24-alpine
+    working_dir: /src/web
+    user: "1000:1000"
+    environment: &webenv
+      HOME: /tmp
+      npm_config_cache: /src/.cache/npm
+    volumes:
+      - .:/src
+    ports:
+      - "5173:5173" # dev only
+    command: ["sh", "-c", "npm ci && npm run dev"]
+    depends_on:
+      - app
+    profiles: ["web"]
+
+  webtest:
+    image: node:24-alpine
+    working_dir: /src/web
+    user: "1000:1000"
+    environment: *webenv
+    volumes:
+      - .:/src
+    command: ["sh", "-c", "npm ci && npm run typecheck && npm test"]
+    profiles: ["tools"]
+
+  webbuild:
+    image: node:24-alpine
+    working_dir: /src/web
+    user: "1000:1000"
+    environment: *webenv
+    volumes:
+      - .:/src
+    command: ["sh", "-c", "npm ci && npm run build"]
+    profiles: ["tools"]

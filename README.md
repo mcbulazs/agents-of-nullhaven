@@ -14,6 +14,9 @@ Status: P2 (simulation core) done. See `docs/spec.md` and `docs/plans/`.
 - `internal/factory`: the runner. Feeds new events from the log to the world, ticks
   10/s while an intake is open, saves a snapshot (table `factory`) on pause, every 30 s
   and on shutdown.
+- `web/`: the React UI (Vite + TypeScript + Vitest). Built into `internal/web/dist/app`
+  (git-ignored), which `internal/web` embeds and the server serves at `/`; without a build
+  it serves a placeholder page.
 - `internal/store`, `internal/server`, `internal/intake`, `internal/auth`: ingest (P1).
 - `testdata/scenarios`: recorded event streams; `testdata/layouts/starter.json`: the
   factory the scenario tests run.
@@ -27,3 +30,14 @@ cp .env.example .env               # then set TOKEN_PEPPER (openssl rand -hex 32
 docker compose up -d --build app   # server on :8088 (debug page: /debug)
 docker compose run --rm test       # go test ./...
 ```
+
+Web UI (no Node on the host; `node_modules` is created in `web/` by the container):
+
+```sh
+docker compose --profile web up -d web   # Vite dev server on :5173, proxies /ws /api /debug to app
+docker compose run --rm webtest          # tsc --noEmit + vitest
+docker compose run --rm webbuild         # build into internal/web/dist/app; rebuild app to embed it
+```
+
+The release image builds the UI in a `node` stage of the Dockerfile and embeds it in the Go
+binary before `go build`.

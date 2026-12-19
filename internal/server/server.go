@@ -10,6 +10,7 @@ import (
 
 	"github.com/mcbulazs/tokenworks/internal/auth"
 	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/tokenworks/internal/web"
 )
 
 // Server holds the dependencies of the HTTP handlers.
@@ -39,10 +40,8 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	})
 	s.mux.HandleFunc("POST /api/events", s.postEvent)
 	s.mux.HandleFunc("GET /debug", s.getDebug)
-	// No game UI yet (P3): send the root to the debug page.
-	s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/debug", http.StatusFound)
-	})
+	// The React app and its SPA fallback; the routes above take precedence.
+	s.mux.Handle("/", web.Handler())
 	return s
 }
 

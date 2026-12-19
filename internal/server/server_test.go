@@ -137,3 +137,26 @@ func TestRateLimit(t *testing.T) {
 		t.Fatalf("after refill: %d", c.Code)
 	}
 }
+
+func TestServesApp(t *testing.T) {
+	e := newEnv(t)
+	get := func(p string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		e.srv.ServeHTTP(w, httptest.NewRequest("GET", p, nil))
+		return w
+	}
+	for _, p := range []string{"/", "/research"} {
+		if w := get(p); w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), "text/html") {
+			t.Errorf("%s: %d %v", p, w.Code, w.Header())
+		}
+	}
+	if w := get("/assets/missing.js"); w.Code != 404 {
+		t.Errorf("missing asset: %d", w.Code)
+	}
+	if w := get("/healthz"); w.Code != 200 || w.Body.String() != "ok\n" {
+		t.Errorf("healthz: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/debug"); w.Code != 200 {
+		t.Errorf("debug: %d", w.Code)
+	}
+}

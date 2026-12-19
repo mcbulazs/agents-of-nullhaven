@@ -1,0 +1,6 @@
+.git
+.cache
+.env
+data
+web/node_modules
+internal/web/dist/app

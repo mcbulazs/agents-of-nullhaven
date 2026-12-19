@@ -31,14 +31,6 @@ func TestDebugPage(t *testing.T) {
 	}
 }
 
-func TestRootRedirectsToDebug(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newEnv(t).srv.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
-	if rec.Code != 302 || rec.Header().Get("Location") != "/debug" {
-		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-}
-
 type fakeFactory struct{ w *sim.World }
 
 func (f fakeFactory) View(fn func(*sim.World, bool)) { fn(f.w, true) }

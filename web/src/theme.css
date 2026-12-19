@@ -1,0 +1,26 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel2: #1e222b;
+  --line: #2a2f3a;
+  --text: #e8eaee;
+  --dim: #8a93a3;
+  --working: #ffb547;
+  --done: #4ade80;
+  --hazard: #f5c518;
+  --danger: #f2545b;
+
+  --item-iron-ore: #a9b4c2;
+  --item-copper-ore: #e0874f;
+  --item-coal: #4a4f59;
+  --item-crystal: #8b7cf6;
+  --item-slag: #8a6a45;
+  --item-iron-plate: #7e8b99;
+  --item-copper-wire: #f0a46b;
+  --item-gear: #c9d2dc;
+  --item-circuit: #3fb68b;
+
+  --font-head: "Chakra Petch", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
