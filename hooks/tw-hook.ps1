@@ -23,6 +23,14 @@ $ErrorActionPreference = 'Stop'
 $reTime = '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$'
 $reId = '^[A-Za-z0-9-]{1,64}$'
 
+# Windows PowerShell 5.1 can't open paths over 260 characters, and Claude Code's folder names
+# for scratch workspaces get that long (with \subagents\... added). The \\?\ prefix lifts the
+# limit; .NET's own file calls accept it.
+function Get-LongPath([string]$p) {
+    if ($env:OS -ceq 'Windows_NT' -and $p -cmatch '^[A-Za-z]:\\' ) { return '\\?\' + $p }
+    return $p
+}
+
 function Read-Lines($path, [int]$from = 0) {
     # Claude Code may be writing the file: open it shared.
     $fs = New-Object IO.FileStream $path, 'Open', 'Read', 'ReadWrite'
@@ -218,7 +226,8 @@ function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string
 # Reports for a transcript. $all = every turn, else the last two (the hook's case: the one
 # that just ended, and the one before it in case it was interrupted).
 function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all, [string]$machine) {
-    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
+    $file = Get-LongPath $file
+    if (-not [IO.File]::Exists($file)) { return }
     $lines = Read-Lines $file
     $from = 0
     if (-not $all) {
@@ -234,13 +243,14 @@ function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all
     $recs = ConvertFrom-Lines $lines $from
 
     $subs = New-Object Collections.Hashtable ([StringComparer]::Ordinal)
-    $dir = Join-Path ($file -replace '\.jsonl$', '') 'subagents'
-    if (Test-Path -LiteralPath $dir -PathType Container) {
-        foreach ($meta in (Get-ChildItem -LiteralPath $dir -Filter '*.meta.json' -File)) {
-            try { $tu = Get-Str (([IO.File]::ReadAllText($meta.FullName)) | ConvertFrom-Json).toolUseId } catch { continue }
+    $dir = [IO.Path]::Combine(($file -replace '\.jsonl$', ''), 'subagents')
+    if ([IO.Directory]::Exists($dir)) {
+        $metas = [IO.Directory]::GetFiles($dir, '*.meta.json'); [Array]::Sort($metas, [StringComparer]::Ordinal)
+        foreach ($meta in $metas) {
+            try { $tu = Get-Str (([IO.File]::ReadAllText($meta)) | ConvertFrom-Json).toolUseId } catch { continue }
             if (-not $tu -or $tu -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { continue }
-            $sub = $meta.FullName -replace '\.meta\.json$', '.jsonl'
-            if (-not (Test-Path -LiteralPath $sub -PathType Leaf)) { continue }
+            $sub = $meta -replace '\.meta\.json$', '.jsonl'
+            if (-not [IO.File]::Exists($sub)) { continue }
             if (-not $subs.ContainsKey($tu)) { $subs[$tu] = New-Object Collections.Generic.List[object] }
             $subs[$tu].AddRange((ConvertFrom-Lines (Read-Lines $sub)))
         }
