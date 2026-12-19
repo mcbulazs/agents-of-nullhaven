@@ -5,6 +5,7 @@ package factory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -27,6 +28,11 @@ type Runner struct {
 	store *store.Store
 	now   func() time.Time
 	wake  chan struct{}
+	cmds  chan command  // commands for the run loop
+	done  chan struct{} // closed when Run returns
+
+	subMu sync.Mutex
+	subs  map[*Subscription]struct{}
 
 	mu       sync.Mutex
 	world    *sim.World
@@ -34,6 +40,13 @@ type Runner struct {
 	running  bool
 	dirty    bool // changed since the last save
 	lastSave time.Time
+	feed     []FeedEntry // the last feedKeep, oldest first
+}
+
+// command is a function for the run loop to run on the world.
+type command struct {
+	fn    func(w *sim.World) error
+	reply chan error
 }
 
 // New loads the saved factory, or starts an empty one that skips the events already
@@ -42,7 +55,8 @@ func New(ctx context.Context, st *store.Store, now func() time.Time) (*Runner, e
 	if now == nil {
 		now = time.Now
 	}
-	r := &Runner{store: st, now: now, wake: make(chan struct{}, 1)}
+	r := &Runner{store: st, now: now, wake: make(chan struct{}, 1), cmds: make(chan command),
+		done: make(chan struct{}), subs: map[*Subscription]struct{}{}}
 	f, ok, err := st.LoadFactory(ctx)
 	if err != nil {
 		return nil, err
@@ -102,20 +116,41 @@ func (r *Runner) Step(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
+	var ch Change
 	r.mu.Lock()
 	for _, e := range evs {
-		r.world.Apply(sim.Event{Session: e.Session, Hook: e.Hook, Tool: e.Tool, OK: e.OK, At: e.At.UnixMilli(), Stale: e.Stale})
+		ev := sim.Event{Session: e.Session, Hook: e.Hook, Tool: e.Tool, OK: e.OK, At: e.At.UnixMilli(), Stale: e.Stale}
+		g := r.world.Apply(ev)
 		r.cursor = e.ID
 		r.dirty = true
+		ch.World = true
+		if fe, ok := feedEntry(e.ID, e.At, ev, g); ok {
+			r.feed = append(r.feed, fe)
+			ch.Feed = true
+			if g.Ship {
+				ch.Done = append(ch.Done, e.Session)
+			}
+		}
+	}
+	if len(r.feed) > feedKeep {
+		r.feed = append(r.feed[:0], r.feed[len(r.feed)-feedKeep:]...)
 	}
 	r.world.SetOpen(open)
+	was := r.running
 	r.running = r.world.AnyOpen()
+	ch.Toggle = r.running != was
 	if r.running {
 		r.world.Step()
 		r.dirty = true
 	}
 	ran := r.running
 	r.mu.Unlock()
+	if ran || ch.Toggle {
+		ch.World = true
+	}
+	if ch.World || ch.Feed || ch.Toggle || len(ch.Done) > 0 {
+		r.notify(ch)
+	}
 
 	if r.dirty && (!ran || r.now().Sub(r.lastSave) >= saveEvery) {
 		if err := r.Save(ctx); err != nil {
@@ -143,9 +178,57 @@ func (r *Runner) Save(ctx context.Context) error {
 	return nil
 }
 
+// Do runs fn on the world in the Run goroutine, between steps, with the world
+// locked, and returns fn's error. A nil result marks the world changed; a command
+// never ticks the world. It works while the factory is paused or running. Do
+// returns ctx.Err() if ctx ends first (fn may still have run) and an error if Run
+// has returned. fn must not keep the world.
+func (r *Runner) Do(ctx context.Context, fn func(w *sim.World) error) error {
+	c := command{fn: fn, reply: make(chan error, 1)}
+	select {
+	case r.cmds <- c:
+	case <-r.done:
+		return ErrStopped
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case err := <-c.reply: // the loop always answers a command it took
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// ErrStopped is what Do returns once Run has returned.
+var ErrStopped = errors.New("factory runner stopped")
+
+// command runs one command. It leaves the timer alone, so the tick rate holds. A
+// paused factory has no Step coming that would save the change, so it saves here.
+func (r *Runner) command(ctx context.Context, c command) {
+	r.mu.Lock()
+	err := c.fn(r.world)
+	if err == nil {
+		r.dirty = true
+	}
+	paused := !r.running
+	r.mu.Unlock()
+	c.reply <- err
+	if err != nil {
+		return
+	}
+	r.notify(Change{World: true})
+	if paused {
+		if err := r.Save(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("factory save after command", "err", err)
+		}
+	}
+}
+
 // Run steps every 100 ms while the factory runs and waits for Wake (or 1 s) while it
 // is paused, until ctx is done; then it saves.
 func (r *Runner) Run(ctx context.Context) {
+	defer close(r.done)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	ran := false
@@ -160,6 +243,9 @@ func (r *Runner) Run(ctx context.Context) {
 				slog.Error("factory save on shutdown", "err", err)
 			}
 			return
+		case c := <-r.cmds:
+			r.command(ctx, c)
+			continue
 		case <-timer.C:
 		case <-wake:
 		}
