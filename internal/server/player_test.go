@@ -27,6 +27,8 @@ type fakeGitHub struct {
 func (e *env) github() *fakeGitHub {
 	f := &fakeGitHub{}
 	e.srv.joins = rate.NewLimiter(rate.Inf, 1) // the test clock never advances
+	e.srv.signins = rate.NewLimiter(rate.Inf, 1)
+	e.srv.pages = rate.NewLimiter(rate.Inf, 1)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
 		f.hits++

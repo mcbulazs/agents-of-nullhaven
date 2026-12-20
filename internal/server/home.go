@@ -25,7 +25,20 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hero", http.StatusSeeOther)
 		return
 	}
-	s.html(w, homeTmpl, map[string]string{"Operator": s.Operator})
+	// Public heroes by name; nothing else about them.
+	ps, err := s.store.PublicPlayers(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	pg := struct {
+		Operator string
+		Heroes   []string
+	}{Operator: s.Operator}
+	for _, p := range ps {
+		pg.Heroes = append(pg.Heroes, p.Name)
+	}
+	s.html(w, homeTmpl, pg)
 }
 
 // html renders a page with the headers every game page gets.

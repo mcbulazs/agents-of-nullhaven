@@ -17,11 +17,14 @@ import (
 
 // Prefixes of the secrets a player holds.
 const (
-	InvitePrefix = "aon_"
+	InvitePrefix  = "aon_"
+	InstallPrefix = "aoc_" // install codes: one computer, one hour
 )
 
 var (
-	reCode = regexp.MustCompile(`^aon_[a-z0-9]{1,100}$`)
+	reCode    = regexp.MustCompile(`^aon_[a-z0-9]{1,100}$`)
+	reInstall = regexp.MustCompile(`^aoc_[a-z0-9]{1,100}$`)
+	reName    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,23}$`) // a player's name
 	// What a base address may look like: it is pasted into shell and PowerShell scripts.
 	reBase = regexp.MustCompile(`^https?://[A-Za-z0-9.:\[\]-]{1,253}$`)
 )

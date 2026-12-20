@@ -31,7 +31,7 @@ type Server struct {
 	// machine's turns), the old /api/events and the shelved factory UI. Off on a server with
 	// players (game-loop.md 7: nobody sees how much or when a colleague works).
 	Dev bool
-	// PublicURL is the address players reach the server at (installers and page links);
+	// PublicURL is the address players reach the server at (installers and sign-in links);
 	// empty: the request's host.
 	PublicURL string
 	// Operator names who runs the server, on the public pages.
@@ -41,7 +41,7 @@ type Server struct {
 	// ProtoURL, if set, links the battle prototype from the player page.
 	ProtoURL string
 
-	joins, pages *rate.Limiter // routes without a token, all clients together
+	joins, signins, pages *rate.Limiter // routes without a token, all clients together
 
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
@@ -53,7 +53,7 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 		now = time.Now
 	}
 	s := &Server{mux: http.NewServeMux(), store: st, hasher: h, now: now, limiters: map[int64]*rate.Limiter{},
-		joins: rate.NewLimiter(2, 10), pages: rate.NewLimiter(20, 60)}
+		joins: rate.NewLimiter(2, 10), signins: rate.NewLimiter(5, 30), pages: rate.NewLimiter(20, 60)}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
@@ -70,6 +70,10 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /auth/github/callback", s.getCallback)
 	s.mux.HandleFunc("POST /logout", s.postLogout)
 	s.mux.HandleFunc("GET /hero", s.getHero)
+	s.mux.HandleFunc("POST /hero/machines/new", s.postNewMachine)
+	s.mux.HandleFunc("POST /hero/machines/{id}/remove", s.postRemoveMachine)
+	s.mux.HandleFunc("POST /hero/public", s.postPublic)
+	s.mux.HandleFunc("GET /h/{name}", s.getPublicHero)
 	s.mux.HandleFunc("POST /hero/reports/delete", s.postDeleteReports)
 	s.mux.HandleFunc("POST /hero/leave", s.postLeave)
 	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
@@ -104,10 +108,11 @@ func (s *Server) dev(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// allowJoin and allowPage apply the shared limits of the routes that need no token (a
-// flood of junk joins doesn't lock players out of their pages).
-func (s *Server) allowJoin() bool { return s.joins.AllowN(s.now(), 1) }
-func (s *Server) allowPage() bool { return s.pages.AllowN(s.now(), 1) }
+// allowJoin, allowSignin and allowPage apply the shared limits of the routes that need no
+// token (a flood of junk joins doesn't lock players out of signing in or their pages).
+func (s *Server) allowJoin() bool   { return s.joins.AllowN(s.now(), 1) }
+func (s *Server) allowSignin() bool { return s.signins.AllowN(s.now(), 1) }
+func (s *Server) allowPage() bool   { return s.pages.AllowN(s.now(), 1) }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
 

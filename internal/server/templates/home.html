@@ -14,6 +14,9 @@
 encounter card for your hero. This server runs a closed test among colleagues.</p>
 <p><a href="/login"><button type="button" class="primary">Sign in with GitHub</button></a></p>
 <p class="dim">New here? You need an invite from whoever runs this server.</p>
+{{if .Heroes}}<h2>Heroes</h2>
+<ul>{{range .Heroes}}<li><a href="/h/{{.}}">{{.}}</a></li>{{end}}</ul>
+{{end}}
 <h2>What it knows about you</h2>
 <p>The hook sends one small report per finished agent turn: counts and kinds of tool calls,
 failures, subagents and token counts. Never prompts, answers, file paths, commands, tool names

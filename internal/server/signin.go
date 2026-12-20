@@ -157,7 +157,7 @@ func (s *Server) githubReady() bool { return s.GitHub != nil && s.GitHub.Configu
 
 // getLogin sends the browser to GitHub with a fresh state.
 func (s *Server) getLogin(w http.ResponseWriter, r *http.Request) {
-	if !s.allowJoin() {
+	if !s.allowSignin() {
 		s.tooMany(w)
 		return
 	}
@@ -178,7 +178,7 @@ func (s *Server) tooMany(w http.ResponseWriter) {
 // getInvite shows what the game keeps and a sign-in button. It spends nothing: link
 // previews open it too.
 func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
-	if !s.allowJoin() {
+	if !s.allowSignin() {
 		s.tooMany(w)
 		return
 	}
@@ -193,7 +193,7 @@ func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
 
 // getCallback is where GitHub sends the browser back.
 func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
-	if !s.allowJoin() {
+	if !s.allowSignin() {
 		s.tooMany(w)
 		return
 	}

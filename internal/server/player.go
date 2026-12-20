@@ -1,13 +1,17 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mcbulazs/tokenworks/internal/auth"
 	"github.com/mcbulazs/tokenworks/internal/encounter"
 	"github.com/mcbulazs/tokenworks/internal/store"
 	"github.com/mcbulazs/tokenworks/internal/turns"
@@ -16,11 +20,17 @@ import (
 // The player page (/hero): shown to the signed-in player only.
 // It shows only this player's own hero and data, never anyone else's (game-loop.md 7).
 
-var playerTmpl = template.Must(template.New("player.html").Funcs(template.FuncMap{
+var heroFuncs = template.FuncMap{
 	"when": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
 	"dotX": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
 	"dotY": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
-}).ParseFS(templates, "templates/player.html", "templates/style.css.html"))
+}
+
+var playerTmpl = template.Must(template.New("player.html").Funcs(heroFuncs).
+	ParseFS(templates, "templates/player.html", "templates/personality.html", "templates/style.css.html"))
+
+// InstallCodeTTL is how long an install code works (once).
+const InstallCodeTTL = time.Hour
 
 type pageCard struct {
 	Kind, Twist string
@@ -39,7 +49,10 @@ type playerPage struct {
 	More       int        // cards not shown
 	Reports    []store.Report
 	Machines   []store.Machine
-	Deleted    string // a notice after a delete
+	Notice     string // a notice after an action
+	Public     bool
+	Base       string // the server's address, for the install commands
+	Install    string // a fresh install code, shown once; empty otherwise
 	Operator   string
 	ProtoURL   string
 	Retention  int // days
@@ -62,34 +75,17 @@ func (s *Server) hero(w http.ResponseWriter, r *http.Request) (store.Player, boo
 	return p, ok
 }
 
-// getHero shows the hero, its cards and every stored report of the signed-in player.
-func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.hero(w, r)
-	if !ok {
-		return
-	}
-	ctx := r.Context()
-	reports, err := s.store.PlayerReports(ctx, p.ID)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	machines, err := s.store.PlayerMachines(ctx, p.ID)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	// One hero per player: every machine of theirs feeds it.
+// heroOf replays the reports through a hero, one hero per player: every machine of theirs
+// feeds it. cards is newest first and is for the owner's page only.
+func (s *Server) heroOf(name string, reports []store.Report) (pos encounter.Position, cards []pageCard) {
 	var ts []encounter.Turn
 	for _, rep := range reports {
 		t := turns.FromReport(rep)
-		t.Hero = p.Name
+		t.Hero = name
 		ts = append(ts, t)
 	}
 	ts = turns.Merge(nil, ts) // in order of their end
 	hero := encounter.NewHero(encounter.ClaudeCode)
-	page := playerPage{Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
-		Machines: machines, Retention: int(store.ReportRetention.Hours() / 24)}
 	for _, t := range ts {
 		c := hero.Next(t)
 		// The card names its kind; the reason need not say it again.
@@ -101,22 +97,163 @@ func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
 		if c.Twist != encounter.None {
 			pc.Twist = c.Twist.String()
 		}
-		page.Cards = append(page.Cards, pc)
+		cards = append(cards, pc)
 	}
-	slices.Reverse(page.Cards)
+	slices.Reverse(cards)
+	return hero.Position(s.now()), cards
+}
+
+// getHero shows the hero, its cards and every stored report of the signed-in player.
+func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.hero(w, r)
+	if !ok {
+		return
+	}
+	s.renderHero(w, r, p, func(pg *playerPage) {
+		switch r.URL.Query().Get("done") {
+		case "reports":
+			pg.Notice = "Your reports are deleted. New turns still make cards; leave the game to stop that."
+		case "removed":
+			pg.Notice = "Removed a computer: it can't send reports any more. Its past cards stay with your hero."
+		case "public":
+			pg.Notice = "Saved."
+		}
+	})
+}
+
+// renderHero builds the owner's page; tweak may add a notice or an install code.
+func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Player, tweak func(*playerPage)) {
+	ctx := r.Context()
+	reports, err := s.store.PlayerReports(ctx, p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	machines, err := s.store.PlayerMachines(ctx, p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	page := playerPage{Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
+		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
+	page.Position, page.Cards = s.heroOf(p.Name, reports)
+	page.Corner = page.Position.Name()
+	page.Tendencies = page.Position.Tendencies()
 	if n := len(page.Cards); n > maxCards {
 		page.More, page.Cards = n-maxCards, page.Cards[:maxCards]
 	}
-	page.Position = hero.Position(s.now())
-	page.Corner = page.Position.Name()
-	page.Tendencies = page.Position.Tendencies()
 	slices.Reverse(reports)
 	page.Reports = reports
-	switch r.URL.Query().Get("done") {
-	case "reports":
-		page.Deleted = "Your reports are deleted. New turns still make cards; leave the game to stop that."
+	if tweak != nil {
+		tweak(&page)
 	}
 	s.html(w, playerTmpl, page)
+}
+
+// postNewMachine makes a one-time install code and shows it in the answer itself: it is
+// kept nowhere in the clear, so the page can't be shown again.
+func (s *Server) postNewMachine(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	p, ok := s.hero(w, r)
+	if !ok {
+		return
+	}
+	code := auth.NewSecret(InstallPrefix, 16)
+	now := s.now().UTC()
+	if err := s.store.CreateInstallCode(r.Context(), p.ID, s.hasher.Hash(code), now, now.Add(InstallCodeTTL)); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.renderHero(w, r, p, func(pg *playerPage) { pg.Install = code })
+}
+
+// postRemoveMachine revokes one of the player's own computers; anyone else's id is a 404.
+func (s *Server) postRemoveMachine(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	p, ok := s.hero(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch err := s.store.RemoveMachine(r.Context(), p.ID, id, s.now().UTC()); {
+	case errors.Is(err, store.ErrNotFound):
+		http.NotFound(w, r)
+		return
+	case err != nil:
+		s.internal(w, err)
+		return
+	}
+	http.Redirect(w, r, "/hero?done=removed", http.StatusSeeOther)
+}
+
+// postPublic saves the "show my hero to everyone" checkbox (absent = off).
+func (s *Server) postPublic(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	p, ok := s.hero(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	if err := s.store.SetPublic(r.Context(), p.ID, r.PostFormValue("public") == "on"); err != nil {
+		s.internal(w, err)
+		return
+	}
+	http.Redirect(w, r, "/hero?done=public", http.StatusSeeOther)
+}
+
+// publicPage is what everyone may see of a public hero: nothing but the hero itself. No
+// cards, counts, dates, computers or GitHub login (game-loop.md 7).
+type publicPage struct {
+	Name       string
+	Position   encounter.Position
+	Corner     string
+	Tendencies []string
+	Operator   string
+}
+
+var publicTmpl = template.Must(template.New("public.html").Funcs(heroFuncs).
+	ParseFS(templates, "templates/public.html", "templates/personality.html", "templates/style.css.html"))
+
+// getPublicHero shows a public hero. A private hero and a name nobody has answer the same.
+func (s *Server) getPublicHero(w http.ResponseWriter, r *http.Request) {
+	if !s.allowPage() {
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		return
+	}
+	name := r.PathValue("name")
+	if !reName.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	p, err := s.store.PlayerByName(r.Context(), name)
+	if err != nil || !p.Public {
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			slog.Error("public hero lookup failed", "err", err)
+		}
+		http.NotFound(w, r)
+		return
+	}
+	reports, err := s.store.PlayerReports(r.Context(), p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	pg := publicPage{Name: p.Name, Operator: s.Operator}
+	pg.Position, _ = s.heroOf(p.Name, reports)
+	pg.Corner = pg.Position.Name()
+	pg.Tendencies = pg.Position.Tendencies()
+	s.html(w, publicTmpl, pg)
 }
 
 // postDeleteReports deletes every report of the player; the hook keeps working.
@@ -135,8 +272,8 @@ func (s *Server) postDeleteReports(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/hero?done=reports", http.StatusSeeOther)
 }
 
-// postLeave deletes the player and everything their machines sent; their tokens and page
-// link stop working.
+// postLeave deletes the player and everything their machines sent; their tokens
+// stop working.
 func (s *Server) postLeave(w http.ResponseWriter, r *http.Request) {
 	if !s.sameOrigin(w, r) {
 		return

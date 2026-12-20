@@ -1,0 +1,201 @@
+package server
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mcbulazs/tokenworks/internal/auth"
+)
+
+var reInstallIn = regexp.MustCompile(`aoc_[a-z0-9]+`)
+
+func TestAddComputer(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Dev = false
+	e.srv.PublicURL = "http://example.com"
+	gh := e.github()
+	anna := e.signedUp(gh, "anna", 11, "anna-gh")
+
+	body := anna.do("GET", "/hero", "").Body.String()
+	if !strings.Contains(body, "add the computer you code on") || strings.Contains(body, "aoc_") {
+		t.Errorf("empty page:\n%s", body)
+	}
+	rec := anna.do("POST", "/hero/machines/new", "")
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("add: %d %v", rec.Code, rec.Header())
+	}
+	body = rec.Body.String()
+	code := reInstallIn.FindString(body)
+	if code == "" {
+		t.Fatalf("no code:\n%s", body)
+	}
+	for _, want := range []string{
+		"curl -fsSL http://example.com/install.sh | bash -s -- " + code,
+		"&amp; ([scriptblock]::Create((irm http://example.com/install.ps1))) " + code,
+		"works once", "1 hour"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+	// A reload shows no code: it is kept only as a hash.
+	if strings.Contains(anna.do("GET", "/hero", "").Body.String(), "aoc_") {
+		t.Error("code shown again")
+	}
+	ctx := context.Background()
+	h := e.srv.hasher
+	j, err := e.st.JoinWithInstallCode(ctx, h.Hash(code), h.Hash(auth.NewToken()), e.now.Add(59*time.Minute))
+	if err != nil || j.Player.Name != "anna" || j.Machine != "anna-1" {
+		t.Fatalf("join: %+v %v", j, err)
+	}
+	if body := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "anna-1") || !strings.Contains(body, "/hero/machines/") {
+		t.Error("new computer not listed with Remove")
+	}
+	// A second code expires after an hour.
+	code2 := reInstallIn.FindString(anna.do("POST", "/hero/machines/new", "").Body.String())
+	if _, err := e.st.JoinWithInstallCode(ctx, h.Hash(code2), h.Hash(auth.NewToken()), e.now.Add(time.Hour)); err == nil {
+		t.Error("code worked at 1h")
+	}
+}
+
+func TestRemoveComputer(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Dev = false
+	gh := e.github()
+	annaTok := e.join("anna")
+	bobTok := e.join("bob")
+	anna := e.signedUp(gh, "anna", 11, "anna-gh")
+	e.signedUp(gh, "bob", 22, "bob-gh")
+	ctx := context.Background()
+	ap, _ := e.st.PlayerByGitHubID(ctx, 11)
+	bp, _ := e.st.PlayerByGitHubID(ctx, 22)
+	am, _ := e.st.PlayerMachines(ctx, ap.ID)
+	bm, _ := e.st.PlayerMachines(ctx, bp.ID)
+	if len(am) != 1 || len(bm) != 1 {
+		t.Fatalf("machines %v %v", am, bm)
+	}
+	idPath := func(id int64) string { return "/hero/machines/" + strings.TrimSpace(string(rune('0'+id))) + "/remove" }
+	if am[0].ID > 9 || bm[0].ID > 9 {
+		t.Fatal("test assumes single-digit ids")
+	}
+	if rec := anna.do("POST", idPath(bm[0].ID), ""); rec.Code != 404 {
+		t.Errorf("bob's machine: %d", rec.Code)
+	}
+	if rr := e.postReport(bobTok, with("machine", `"bob-1"`)); rr.Code != 200 {
+		t.Errorf("bob's token after anna's attempt: %d", rr.Code)
+	}
+	if rec := anna.do("POST", "/hero/machines/x/remove", ""); rec.Code != 404 {
+		t.Errorf("bad id: %d", rec.Code)
+	}
+	rec := anna.do("POST", idPath(am[0].ID), "")
+	if rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=removed" {
+		t.Fatalf("remove: %d %v", rec.Code, rec.Header())
+	}
+	body := anna.do("GET", "/hero?done=removed", "").Body.String()
+	if strings.Contains(body, "anna-1") || !strings.Contains(body, "past cards stay") {
+		t.Errorf("after remove:\n%s", body)
+	}
+	if rr := e.postReport(annaTok, with("machine", `"anna-1"`)); rr.Code != 401 {
+		t.Errorf("revoked token: %d", rr.Code)
+	}
+	if rec := anna.do("POST", idPath(am[0].ID), ""); rec.Code != 404 {
+		t.Errorf("remove twice: %d", rec.Code)
+	}
+}
+
+func TestPublicHero(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Dev = false
+	gh := e.github()
+	annaTok := e.join("anna")
+	e.join("bob")
+	zed := e.signedUp(gh, "zed", 33, "zed-gh-login")
+	anna := e.signedUp(gh, "anna", 11, "anna-gh-login")
+	bob := e.signedUp(gh, "bob", 22, "bob-gh-login")
+	if rr := e.postReport(annaTok, with("machine", `"anna-1"`)); rr.Code != 200 {
+		t.Fatal(rr.Body)
+	}
+	_ = bob
+
+	// Everyone is private at first: the same 404 as for a name that doesn't exist.
+	priv, none := e.do("GET", "/h/anna", ""), e.do("GET", "/h/nobody", "")
+	if priv.Code != 404 || none.Code != 404 || priv.Body.String() != none.Body.String() || priv.Header().Get("Content-Type") != none.Header().Get("Content-Type") {
+		t.Fatalf("private vs unknown: %d %q / %d %q", priv.Code, priv.Body, none.Code, none.Body)
+	}
+	if rec := e.do("GET", "/h/Bad..Name", ""); rec.Code != 404 {
+		t.Errorf("bad name: %d", rec.Code)
+	}
+	if strings.Contains(e.do("GET", "/", "").Body.String(), "Heroes") {
+		t.Error("heroes section with no public hero")
+	}
+
+	// Toggle on (zed and anna), look at the public page.
+	for _, b := range []*browser{zed, anna} {
+		if rec := b.do("POST", "/hero/public", "public=on"); rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=public" {
+			t.Fatalf("public on: %d %v", rec.Code, rec.Header())
+		}
+	}
+	if body := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "checked") || !strings.Contains(body, "/h/anna") {
+		t.Error("checkbox not checked")
+	}
+	rec := e.do("GET", "/h/anna", "")
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, "<h1>anna</h1>") || !strings.Contains(body, "<svg") || !strings.Contains(body, "<ul>") {
+		t.Fatalf("public page: %d\n%s", rec.Code, body)
+	}
+	// Nothing of the work, the machines or the account.
+	for _, bad := range []string{"anna-1", "anna-gh-login", "p-1", "2026", "UTC", `class="card`, "report", "Training", "computer", "Remove", "11", "tokens", "a50df38e", "Reason"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("public page contains %q", bad)
+		}
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Error("cache header")
+	}
+	// Home: public ones only, alphabetical, plain links.
+	home := e.do("GET", "/", "").Body.String()
+	ia, iz := strings.Index(home, `<a href="/h/anna">`), strings.Index(home, `<a href="/h/zed">`)
+	if ia < 0 || iz < 0 || ia > iz || strings.Contains(home, "/h/bob") {
+		t.Errorf("home heroes:\n%s", home)
+	}
+	if strings.Contains(home, "gh-login") {
+		t.Error("home shows a GitHub login")
+	}
+
+	// Toggle off: back to 404 and off the list.
+	if rec := anna.do("POST", "/hero/public", ""); rec.Code != 303 {
+		t.Fatal(rec.Code)
+	}
+	if rec := e.do("GET", "/h/anna", ""); rec.Code != 404 {
+		t.Errorf("after off: %d", rec.Code)
+	}
+	if strings.Contains(e.do("GET", "/", "").Body.String(), "/h/anna") {
+		t.Error("still listed")
+	}
+}
+
+func TestHeroPostsGuarded(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Dev = false
+	gh := e.github()
+	e.join("anna")
+	anna := e.signedUp(gh, "anna", 11, "anna-gh")
+	paths := []string{"/hero/machines/new", "/hero/machines/1/remove", "/hero/public"}
+	for _, p := range paths {
+		anna.origin = "https://evil.example"
+		if rec := anna.do("POST", p, "public=on"); rec.Code != 403 {
+			t.Errorf("cross-site %s: %d", p, rec.Code)
+		}
+		anna.origin = "http://example.com"
+		out := e.browser() // not signed in
+		if rec := out.do("POST", p, "public=on"); rec.Code != 303 || rec.Header().Get("Location") != "/" {
+			t.Errorf("signed out %s: %d %v", p, rec.Code, rec.Header())
+		}
+	}
+	ap, _ := e.st.PlayerByGitHubID(context.Background(), 11)
+	if ap.Public {
+		t.Error("cross-site or signed-out POST changed the hero")
+	}
+}

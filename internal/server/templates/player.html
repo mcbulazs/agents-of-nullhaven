@@ -13,23 +13,11 @@
 <h1>{{.Name}}'s hero</h1>
 <p class="dim">Agents of Nullhaven · closed test · signed in as @{{.Login}}
 <form method="post" action="/logout"><button class="plain">Log out</button></form></p>
-{{if .Deleted}}<p class="notice">{{.Deleted}}</p>{{end}}
+{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
 
 <h2>Personality</h2>
 <div class="row">
-<svg width="240" height="160" viewBox="0 0 240 160" role="img" aria-label="personality: {{.Corner}}">
-  <rect x="20" y="20" width="200" height="120" rx="4" fill="#1c1e26" stroke="#2a2d38"/>
-  <line x1="120" y1="20" x2="120" y2="140" stroke="#2f3340"/>
-  <line x1="20" y1="80" x2="220" y2="80" stroke="#2f3340"/>
-  <g fill="#7b8394" font-size="10" font-family="system-ui, sans-serif">
-    <text x="24" y="32">Tactician</text><text x="216" y="32" text-anchor="end">Brawler</text>
-    <text x="24" y="134">Scout</text><text x="216" y="134" text-anchor="end">Reckless</text>
-    <text x="120" y="13" text-anchor="middle">deliberate</text><text x="120" y="155" text-anchor="middle">quick</text>
-    <text x="16" y="84" text-anchor="end" transform="rotate(-90 12 80)">patient</text>
-    <text x="228" y="84" transform="rotate(90 228 80)" text-anchor="middle">direct</text>
-  </g>
-  <circle cx="{{dotX .Position}}" cy="{{dotY .Position}}" r="7" fill="#f5c451" stroke="#14151b" stroke-width="2"/>
-</svg>
+{{template "chart" .}}
 <div>
 <p style="margin-top:0"><b>{{.Corner}}</b></p>
 <ul>{{range .Tendencies}}<li>{{.}}</li>{{end}}</ul>
@@ -37,6 +25,41 @@
 It changes what you play, never how well you do.</p>
 </div>
 </div>
+
+<h2>My computers</h2>
+{{if .Install}}
+<div class="box" id="install">
+<p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
+shows it only now (reload and it's gone: add another computer for a new one).</p>
+<p>Linux / macOS (needs jq and curl):</p>
+<pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}</pre>
+<p>Windows (PowerShell):</p>
+<pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}</pre>
+</div>
+{{end}}
+{{if .Machines}}
+<table>
+<tr><th>computer</th><th>joined</th><th>last report</th><th></th></tr>
+{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{when .LastSeen}}{{end}}</td>
+<td><form method="post" action="/hero/machines/{{.ID}}/remove"><button class="plain">Remove</button></form></td></tr>
+{{end}}
+</table>
+<p class="dim">Remove stops a computer's reports at once; its past cards stay with your hero. To uninstall the
+hook there too, delete the three <code>tw-hook</code> entries from <code>~/.claude/settings.json</code>
+(<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>
+{{else if not .Install}}
+<p>Your hero gets cards from your agent's work: add the computer you code on.</p>
+{{end}}
+<form method="post" action="/hero/machines/new"><button class="primary">Add a computer</button></form>
+
+<h2>Public or private</h2>
+<form method="post" action="/hero/public">
+<p><label><input type="checkbox" name="public" value="on"{{if .Public}} checked{{end}}> Show my hero to everyone</label>
+<button class="plain">Save</button></p>
+</form>
+<p class="dim">A public hero shows its name, class, personality and tendencies, on the start page list
+and at <code>/h/{{.Name}}</code>. Never your cards, how much or when you work, or your computers.
+Off by default; off, that page is a 404.</p>
 
 <h2>Cards</h2>
 {{if .Cards}}
@@ -54,14 +77,9 @@ first real card. Send Claude Code a prompt: when it finishes, your hero gets a c
 throwaway test of how fights feel).</p>{{end}}
 
 <h2>My data</h2>
-<p>Everything the server holds about you: your name, your computers, and the reports below,
+<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), and the reports below,
 exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
 them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a></p>
-<table>
-<tr><th>computer</th><th>joined</th><th>last report</th><th>status</th></tr>
-{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{when .LastSeen}}{{end}}</td><td>{{if .Revoked}}revoked{{else}}active{{end}}</td></tr>
-{{end}}
-</table>
 <details>
 <summary>{{len .Reports}} reports</summary>
 {{range .Reports}}<pre>{{.Body}}</pre>
