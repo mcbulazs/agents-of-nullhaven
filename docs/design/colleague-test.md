@@ -109,6 +109,7 @@ services:
       - "traefik.http.routers.aon.entrypoints=websecure"
       - "traefik.http.services.aon.loadbalancer.server.port=8080"
       - "com.centurylinklabs.watchtower.enable=true"
+      - "dashboard.name=Agents of Nullhaven"
 
 networks:
   traefik:
@@ -129,6 +130,10 @@ Watchtower pulls `:latest`, so every push to main reaches the colleagues within 
 main working during the test. Admin
 commands run in the container: `docker exec aon /tokenworks invite anna`, `... players`,
 `... link anna` (a new page link for a lost one).
+
+The homelab dashboard picks it up by itself: the `web` group from the folder, the link and
+the uptime check from the Traefik Host rule, the name from `dashboard.name`, and the image
+build from GitHub Actions. No Umami script: the pages stay free of analytics.
 
 ## Day 5 and day 10
 
