@@ -1,5 +1,12 @@
 # tokenworks
 
+> **Now: Agents of Nullhaven** (the hero game, `docs/design/game-loop.md`), phase A. The game
+> server serves the installers (`/install.sh`, `/install.ps1`), invite joins (`/api/join`),
+> each player's private page (`/p/<link>`) and the battle prototype (`/proto/`). Admin:
+> `tokenworks invite <name>`, `players`, `link <name>`. The debug page, the old event log and
+> the factory below run only with `DEV=1` (the dev compose sets it). Colleague test and
+> deploy: `docs/design/colleague-test.md`. What follows is the shelved factory game.
+
 A factory game you play while Claude Code works. Claude Code hooks send event metadata (tool
 name, success, session id; never prompts, paths or file contents) to a Go server, which turns
 them into factory resources. The factory only runs while Claude is working.
