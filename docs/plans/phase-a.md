@@ -122,3 +122,72 @@ page that shows their hero and first cards; the prototype is reachable; the test
   user runs the server commands (given as a list). Ask about adding it to the dashboard.
 - **A4.4** `docs/design/colleague-test.md`: the invite text, the install steps, what to ask on
   day 5 and day 10, what counts as passing the stop rule.
+
+## Step 5 · Accounts: sign in with GitHub
+Why (user, 2026-12-20, after deploying): a private link in a config file is no front door for a
+page people should come back to on their own. Pulled forward from phase B (game-loop.md 11:
+"sign-in by GitHub/Google or an email link"). User's picks: **GitHub sign-in**, **sign in
+first** (the invite makes the account, the page adds computers), **page links dropped**.
+
+Done when: a colleague opens their invite link, signs in with GitHub, lands on their hero, adds
+a computer with the one-time command the page shows, and finds the page again later from
+aon.bulazs.com with "Sign in with GitHub". No `/p/` links remain.
+
+Design:
+- **GitHub OAuth app** (the user makes it: callback `PUBLIC_URL/auth/github/callback`), keys
+  `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` in `.env`. No scopes: only the public profile. The
+  server keeps the GitHub user **id** (the key; logins can be renamed) and **login** (shown as
+  "signed in as @x"). The GitHub access token is used once and never stored. GitHub endpoints
+  are fields, so tests run against a fake GitHub (httptest).
+- **Sign-in flow:** `GET /login` sets a short-lived `aon_state` cookie (random, HttpOnly,
+  10 min) and redirects to GitHub; `GET /auth/github/callback` checks state against the
+  cookie, exchanges the code, reads `/user`, then: a known GitHub id → signed in; an unknown
+  one with a pending invite cookie → the invite is spent, the player gets that GitHub id;
+  otherwise "This server is invite-only" (nothing stored).
+- **Invites:** `tokenworks invite <name>` prints an invite **link** `PUBLIC_URL/invite/aon_…`
+  (7 days, one use). `GET /invite/<code>` only shows the page with "Sign in with GitHub to
+  join" and sets an `aon_invite` cookie (10 min); nothing is spent on GET (link previews). An
+  invite for an existing player with no GitHub id binds that hero (this is how the operator
+  keeps their own hero); an invite for a player who already has one is refused by the CLI.
+- **Logins:** table `logins` (the name `sessions` is the agent sessions): token hash, player,
+  created, expires (30 days, sliding on use, refreshed at most once a day). Cookie `aon_s`:
+  HttpOnly, SameSite=Lax, Secure when the base URL is https. `POST /logout` deletes the row.
+- **Pages:** `GET /` shows the home page with "Sign in with GitHub", or redirects a signed-in
+  player to `/hero` (in DEV, `/` stays the factory SPA; `/hero` works there too). `/hero` is
+  today's player page plus **My computers**: each machine with its last report time and
+  "Remove" (revokes its token), and **Add a computer**: a one-time install code
+  (`aoc_…`, 1 hour, one use) shown with the bash and PowerShell commands.
+- **Every POST from a page** (logout, add/remove a computer, delete reports, leave) needs the
+  login cookie and an `Origin` equal to the base URL (`Sec-Fetch-Site: same-origin` also
+  accepted); otherwise 403. Leave also deletes the player's logins and invites.
+- **Installer:** `/api/join` takes install codes (not invites) and answers `{machine, token}`;
+  the installer prints "Your hero: <base> (sign in with GitHub)" instead of a page link; no
+  `TW_PAGE` in hook.env. Rate limits: the joins limiter covers `/login`, the callback and
+  `/invite/`.
+- **Migration 006:** players + `github_id INTEGER UNIQUE`, `github_login TEXT`; tables
+  `logins` and `install_codes` (player, code hash, created, expires, used); `UPDATE players SET
+  link_hash = NULL` (the column stays, unused: SQLite can't drop a UNIQUE column). Pending
+  invites stay valid (they become sign-up invites).
+- **Rules check (game-loop.md 7):** GitHub sign-in adds an identity but nothing about the work;
+  the page says what is kept (GitHub id and login) and Leave deletes it. Nothing about when a
+  player signs in or opens the page is logged (the day 5/10 answers stay asked, not logged).
+
+Tasks (commit each, tests green in `docker compose run --rm test`):
+- **A5.1** Migration 006 and store: players by GitHub id, bind on invite, logins (create,
+  look up and slide, delete), install codes (create, spend into a machine), remove a machine;
+  drop the link functions. Store tests.
+- **A5.2** GitHub OAuth client (`internal/ghauth`): authorize URL, code exchange, `/user`;
+  timeouts; tested against a fake GitHub.
+- **A5.3** Server sign-in: `/login`, callback, `/invite/{code}`, `/logout`, the login
+  middleware, the Origin check, `/` and `/hero`; `/p/` routes removed. Server tests with the
+  fake GitHub: invite → sign up, return visit, invite-only refusal, bad or missing state,
+  expired and spent invites, logout, another player's data unreachable, cross-site POST refused.
+- **A5.4** Hero page: My computers (remove) and Add a computer (install code + commands);
+  templates; screenshot check desktop and mobile.
+- **A5.5** Installer and `/api/join` on install codes, no page link; installer tests (bash and
+  pwsh) updated.
+- **A5.6** CLI (`invite` prints the link and refuses a bound player, `link` removed, `players`
+  shows the GitHub login), serve.go reads the GitHub keys; colleague-test.md (OAuth app setup,
+  `.env` keys, new invite text and flow), game-loop.md 12, memory. Then the final review on
+  the most capable model, the deploy commands, and the user rebinds their hero with
+  `tokenworks invite bulazs`.
