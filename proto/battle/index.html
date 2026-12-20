@@ -8,7 +8,7 @@
 </head>
 <body>
   <header>
-    <h1>Agents of Nullhaven <span>battle prototype · throwaway</span></h1>
+    <h1>Agents of Nullhaven <span>battle prototype · throwaway · <a href="gallery.html">art style test: gallery</a></span></h1>
     <div id="runinfo"></div>
   </header>
 
@@ -35,6 +35,7 @@
             <div id="presets" class="presets"></div>
           </div>
           <canvas id="chart" width="150" height="150"></canvas>
+          <canvas id="preview" width="200" height="200" title="your hero"></canvas>
           <div>
             <div id="corner" class="corner"></div>
             <ul id="tend"></ul>
@@ -55,7 +56,7 @@
 
     <!-- 3. the fight -->
     <section id="fight" class="hidden">
-      <canvas id="stage" width="960" height="400"></canvas>
+      <canvas id="stage" width="960" height="480"></canvas>
       <div class="hud">
         <button id="move" class="move" disabled>Fire</button>
         <button id="resolve">Resolve</button>
@@ -80,7 +81,7 @@
   </main>
 
   <footer>
-    Space fires the move · R resolves · plain shapes on purpose: this page answers "do the kinds feel different, do the choices matter".
+    Space fires the move · R resolves · art is a style test (pixel art, see ART.md), not final.
   </footer>
   <script type="module" src="js/ui.js"></script>
 </body>

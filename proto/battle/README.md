@@ -1,8 +1,10 @@
 # Battle prototype (phase A, step 3, throwaway)
 
 One static page that answers two questions: do the Boss and the Swarm feel different, and do
-the choices matter? Plain shapes on purpose. Nothing here is the real game; it gets thrown
-away after the verdict (results in `docs/design/game-loop.md` section 12).
+the choices matter? Nothing here is the real game; it gets thrown away after the verdict
+(results in `docs/design/game-loop.md` section 12). Since 2026-12-20 it also carries the art
+tests (`ART.md`). The chosen direction is `lane.html`: FLUX paintings, pixelated, on the lane
+staging. `painted.html` and `gallery.html` are the rejected takes 3 and 2.
 
 ```bash
 docker compose --profile proto up -d proto      # http://192.168.0.20:8089
@@ -17,9 +19,20 @@ docker compose run --rm protocheck node check.js tune    # refit the TUNE knobs 
   presses give the same fight, so the page and the node check run the same code.
 - `js/items.js`: pick 1 of 3 after a win (common, rare, epic: Opener, Second wind, Steady hand).
 - `js/ui.js`: the page (setup, cards, canvas side view, loot, a run of 5 cards).
+- `js/pixel.js`: the art style test (pixel art): heroes, the Null Warden, null mites, shots, the stage.
+- `gallery.html`, `js/gallery.js`: every hero, gear tier and enemy state, animated.
+- `lane.html`, `js/lane.js`: the lane test (the chosen art direction): walk, swarm, horde, the
+  Warden; impact effects, five scrolling planes, synthesised sound. Simplified rules, not `engine.js`.
+- `tools/bake_lane.py`: bakes the pixel sprites in `art/lane/` from the FLUX cutouts in
+  `art/painted/` (runs in the ai-image container, command at the top of the file);
+  `tools/pixelate.py`: the first take-4 demo renders.
+- `painted.html`: take 3, painted stills.
+- `art/`: the pixelated backdrop (take 2), `painted/` FLUX cutouts, `lane/` baked sprites.
 - `check.js`: the headless check (node).
 - `../../tools/shot/proto-battle.mjs`: smoke test in a headless browser (plays one Boss and one
   Swarm, saves screenshots, fails on page errors).
+- `../../tools/shot/proto-lane.mjs`: smoke test for `lane.html` (plays every phase to the end,
+  saves screenshots to /out).
 
 ## How a fight works
 

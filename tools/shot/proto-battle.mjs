@@ -1,5 +1,5 @@
 // Smoke test for the battle prototype (proto/battle): plays a Boss and a Swarm card in a
-// headless browser, saves screenshots and fails on any page error.
+// headless browser, opens the art gallery, saves screenshots and fails on any page error.
 //   docker run --rm --network host -u 1000:1000 -e HOME=/tmp -v "$PWD":/src -w /src/tools/shot \
 //     mcr.microsoft.com/playwright:v1.65.0-noble node proto-battle.mjs [url] [outdir]
 import { chromium } from "playwright";
@@ -40,6 +40,11 @@ await page.waitForSelector("#after:not(.hidden)", { timeout: 30000 });
 await page.screenshot({ path: `${out}/7-after-swarm.png` });
 console.log("boss won:", won, "| swarm:", await page.textContent("#aftertitle"));
 console.log("gear:", await page.textContent("#gearlist"));
+
+// the art style test gallery
+await page.goto(new URL("gallery.html", url).href);
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/8-gallery.png`, fullPage: true });
 await browser.close();
 if (errors.length) {
   console.error("page errors:\n" + errors.join("\n"));

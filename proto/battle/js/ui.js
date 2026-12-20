@@ -5,6 +5,10 @@ import {
   step, tendencies,
 } from "./engine.js";
 import { EPICS, describe, equip, itemChoices } from "./items.js";
+import { drawHero as drawHeroPuppet, drawMite, drawPoof, drawShot, drawStage, drawWarden } from "./pixel.js";
+
+const backdrop = new Image();
+backdrop.src = "art/region-causeway-px.png";
 
 const $ = (id) => document.getElementById(id);
 const RUN_LEN = 5;
@@ -35,6 +39,24 @@ function renderSetup() {
   $("corner").textContent = cornerName(hero.x, hero.y);
   $("tend").innerHTML = tendencies(hero.x, hero.y).map((t) => `<li>${t}</li>`).join("");
   drawChart();
+}
+
+// the hero as it looks (and stands) with this class and personality
+function previewLoop(ts) {
+  const c = $("preview");
+  const pg = c.getContext("2d");
+  pg.clearRect(0, 0, c.width, c.height);
+  const t = ts / 1000;
+  const k = (t % 2.6) / 0.3; // attacks every 2.6 s
+  drawHeroPuppet(pg, 80, 180, { cls: hero.cls, px: hero.x, py: hero.y, t, attack: k <= 1 ? k : -1, ability: -1, hurt: -1, drink: -1, scale: 1.2 });
+  if (!$("setup").classList.contains("hidden")) requestAnimationFrame(previewLoop);
+  else previewRunning = false;
+}
+let previewRunning = false;
+function startPreview() {
+  if (previewRunning) return;
+  previewRunning = true;
+  requestAnimationFrame(previewLoop);
 }
 
 function drawChart() {
@@ -162,6 +184,10 @@ let fx = []; // floating texts {text, x, y, color, size, born, life}
 let banner = null; // {text, color, born}
 let lunge = 0; // hero lunge timer
 const flash = new Map(); // enemy id → time of last hit
+// puppet animation clocks (ms timestamps; 0 = not playing)
+const anim = { ability: 0, hurt: 0, drink: 0, slam: 0, jab: 0, bossDead: 0 };
+let shots = []; // {kind, from, to, born, dur, gold}
+let poofs = []; // {x, y, born}
 let endShownAt = 0;
 
 function startFight(kind) {
@@ -176,6 +202,9 @@ function startFight(kind) {
   banner = null;
   endShownAt = 0;
   flash.clear();
+  for (const k in anim) anim[k] = 0;
+  shots = [];
+  poofs = [];
   $("hint").textContent = kind === "boss"
     ? "One real choice: when to fire. The boss shows what it is about to do."
     : "One real choice: when to use the Nova (once a fight). Packs are announced.";
@@ -211,12 +240,13 @@ function resolveNow() {
 }
 
 // layout
-const W = 960, H = 400, GY = 300, HX = 190, BX = 740;
+const W = 960, H = 480, GY = 380, HX = 190, BX = 740;
 
 function enemyPos(state, e, i, now) {
   const col = Math.floor(i / 4), row = i % 4;
-  let x = 330 + col * 46 + (row % 2) * 12;
-  const y = GY - 22 - row * 40;
+  // four rows a little behind each other (row 0 is the front)
+  let x = 330 + col * 48 + (row % 2) * 20 + row * 8;
+  const y = GY - row * 15;
   const age = state.t - e.born;
   if (age < 1) x += (1 - age) * 500; // runs in from the right
   return { x, y };
@@ -227,10 +257,12 @@ function addFx(text, x, y, color, size = 16, life = 900) {
 }
 
 function targetPos(id) {
-  if (id === "boss") return { x: BX, y: GY - 110 };
+  if (id === "boss") return { x: BX - 20, y: GY - 110 };
   const list = fight.swarm.enemies.filter((e) => !e.dead || e.id === id);
   const i = list.findIndex((e) => e.id === id);
-  return i < 0 ? { x: 400, y: GY - 60 } : enemyPos(fight, list[i], i);
+  if (i < 0) return { x: 400, y: GY - 30 };
+  const p = enemyPos(fight, list[i], i);
+  return { x: p.x, y: p.y - 16 };
 }
 
 function handleEvents(events) {
@@ -243,30 +275,42 @@ function handleEvents(events) {
         addFx(String(e.amount) + (e.crit ? "!" : ""), p.x, p.y - 30, color, e.ability ? 24 : e.crit ? 19 : 15);
         flash.set(e.target, now);
         if (!e.ability && !e.skill) lunge = now;
+        else anim.ability = now;
+        shoot(p, !!(e.ability || e.skill), now);
         break;
       }
       case "hurt":
-        addFx("−" + e.amount, HX, GY - 120, "#e05656", e.from === "slam" ? 26 : 15);
+        addFx("−" + e.amount, HX, GY - 160, "#e05656", e.from === "slam" ? 26 : 15);
+        anim.hurt = now;
+        if (e.from === "slam") anim.slam = now;
+        else anim.jab = now;
         break;
       case "dodge":
-        addFx("dodge", HX, GY - 120, "#8b91a1", 13);
+        addFx("dodge", HX, GY - 160, "#8b91a1", 13);
         break;
       case "heal":
-        addFx(`+${e.amount} ${e.why}`, HX, GY - 140, "#4caf7d", 16, 1300);
+        addFx(`+${e.amount} ${e.why}`, HX, GY - 180, "#4caf7d", 16, 1300);
+        anim.drink = now;
         break;
       case "ability":
         if (e.tag) banner = { text: e.tag, color: e.tag === "Blocked" ? "#4fc3d9" : "#f0b429", born: now };
         break;
       case "skill":
-        addFx(CLASSES[fight.hero.cls].ability, HX + 60, GY - 150, "#f0b429", 14);
+        addFx(CLASSES[fight.hero.cls].ability, HX + 60, GY - 190, "#f0b429", 14);
         break;
       case "say":
         banner = { text: e.text, color: e.who === "boss" ? "#e05656" : "#f0b429", born: now };
         break;
       case "phase":
-        if (e.phase === "windup") addFx("winding up…", BX, GY - 200, "#ff8c42", 16, 1200);
-        if (e.phase === "shield") addFx("shield", BX, GY - 200, "#4fc3d9", 16, 1200);
-        if (e.phase === "exposed") addFx("open!", BX, GY - 200, "#f0d264", 16, 1200);
+        if (e.phase === "windup") addFx("winding up…", BX, GY - 250, "#ff8c42", 16, 1200);
+        if (e.phase === "shield") addFx("shield", BX, GY - 250, "#4fc3d9", 16, 1200);
+        if (e.phase === "exposed") addFx("open!", BX, GY - 250, "#f0d264", 16, 1200);
+        break;
+      case "kill":
+        if (e.target !== "boss") {
+          const p = targetPos(e.target);
+          poofs.push({ x: p.x, y: p.y + 16, born: now });
+        } else anim.bossDead = now;
         break;
       case "end":
         banner = { text: e.win ? "Victory" : e.why === "time" ? "Out of time" : "Defeated", color: e.win ? "#4caf7d" : "#e05656", born: now };
@@ -274,6 +318,14 @@ function handleEvents(events) {
         break;
     }
   }
+}
+
+// arrows for the bow, bolts for the spark, slashes for the blade
+function shoot(to, gold, now) {
+  const cls = fight.hero.cls;
+  const kind = cls === "bow" ? "arrow" : cls === "spark" ? "bolt" : "slash";
+  const from = { x: HX + 40, y: GY - 75 };
+  shots.push({ kind, from, to: { x: to.x, y: to.y }, born: now + (kind === "slash" ? 60 : 50), dur: kind === "slash" ? 220 : 170, gold });
 }
 
 function frame(ts) {
@@ -325,18 +377,15 @@ function bar(x, y, w, h, frac, color, back = "#2a2f3b") {
 
 function draw(now) {
   g.clearRect(0, 0, W, H);
-  // ground
-  g.fillStyle = "#1a1d25";
-  g.fillRect(0, GY, W, H - GY);
-  g.strokeStyle = "#2e3340";
-  g.beginPath();
-  g.moveTo(0, GY + 0.5);
-  g.lineTo(W, GY + 0.5);
-  g.stroke();
+  drawStage(g, backdrop, W, H, GY, now / 1000);
 
-  drawHero(now);
   if (fight.kind === "boss") drawBoss(now);
   else drawSwarm(now);
+  drawHero(now);
+  shots = shots.filter((s) => now - s.born < s.dur);
+  for (const s of shots) if (now >= s.born) drawShot(g, { ...s, k: (now - s.born) / s.dur });
+  poofs = poofs.filter((p) => now - p.born < 400);
+  for (const p of poofs) drawPoof(g, p.x, p.y, (now - p.born) / 400);
 
   // floating texts
   g.textAlign = "center";
@@ -344,9 +393,8 @@ function draw(now) {
   for (const f of fx) {
     const k = (now - f.born) / f.life;
     g.globalAlpha = 1 - k * k;
-    g.fillStyle = f.color;
     g.font = `bold ${f.size}px system-ui`;
-    g.fillText(f.text, f.x, f.y - k * 40);
+    outlined(f.text, f.x, f.y - k * 40, f.color);
   }
   g.globalAlpha = 1;
 
@@ -354,13 +402,14 @@ function draw(now) {
   if (banner && now - banner.born < 1600) {
     const k = (now - banner.born) / 1600;
     g.globalAlpha = 1 - k * k;
-    g.fillStyle = banner.color;
     g.font = "bold 30px system-ui";
-    g.fillText(banner.text, W / 2, 60);
+    outlined(banner.text, W / 2, 70, banner.color);
     g.globalAlpha = 1;
   }
 
-  // clock and info
+  // clock and info, on a plate so they read over the painting
+  g.fillStyle = "rgba(14,16,22,0.7)";
+  g.fillRect(0, 0, 300, fight.kind === "swarm" ? 86 : 30);
   g.textAlign = "left";
   g.fillStyle = "#8b91a1";
   g.font = "13px system-ui";
@@ -382,23 +431,37 @@ function draw(now) {
   }
 }
 
+function outlined(text, x, y, color) {
+  g.lineWidth = 4;
+  g.lineJoin = "round";
+  g.strokeStyle = "#0e1016";
+  g.strokeText(text, x, y);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
+}
+
+const since = (t0, now, dur) => (t0 && now - t0 < dur ? (now - t0) / dur : -1);
+
+function gearRarities() {
+  const r = {};
+  for (const it of hero.items || []) r[it.slot] = it.rarity;
+  return r;
+}
+
 function drawHero(now) {
   const h = fight.hero;
-  const l = now - lunge < 120 ? 18 : 0;
-  const x = HX + l;
-  g.fillStyle = h.hp > 0 ? { blade: "#6f8fbf", bow: "#5fae7a", spark: "#9a7ad6" }[h.cls] : "#444";
-  g.beginPath();
-  if (h.cls === "blade") g.rect(x - 28, GY - 70, 56, 70);
-  else if (h.cls === "bow") {
-    g.moveTo(x - 30, GY); g.lineTo(x, GY - 76); g.lineTo(x + 30, GY); g.closePath();
-  } else g.arc(x, GY - 36, 36, 0, Math.PI * 2);
-  g.fill();
+  drawHeroPuppet(g, HX, GY, {
+    cls: h.cls, px: hero.x, py: hero.y, t: now / 1000,
+    attack: since(lunge, now, 260), ability: since(anim.ability, now, 460),
+    hurt: since(anim.hurt, now, 260), drink: since(anim.drink, now, 700),
+    dead: h.hp <= 0, flash: now - anim.hurt < 70, gear: gearRarities(),
+  });
   // bars
-  bar(HX - 50, GY - 104, 100, 9, h.hp / h.maxHp, h.hp < 0.3 * h.maxHp ? "#e05656" : "#4caf7d");
+  bar(HX - 50, GY - 144, 100, 9, h.hp / h.maxHp, h.hp < 0.3 * h.maxHp ? "#e05656" : "#4caf7d");
   g.fillStyle = "#e4e6ec";
   g.font = "12px system-ui";
   g.textAlign = "center";
-  g.fillText(`${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}`, HX, GY - 110);
+  outlined(`${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}`, HX, GY - 150, "#e4e6ec");
   // charge: the move (and in the Swarm, the class ability that fires by itself)
   const moveCharge = fight.kind === "swarm" && fight.swarm.novaUsed ? 0 : h.charge;
   bar(HX - 50, GY + 14, 100, 7, moveCharge, canFire(fight) ? "#f0b429" : "#a07a20");
@@ -412,76 +475,50 @@ function drawHero(now) {
   for (let i = 0; i < 2; i++) {
     g.fillStyle = i < h.potions ? "#4caf7d" : "#2a2f3b";
     g.beginPath();
-    g.arc(HX + 66 + i * 14, GY - 99, 5, 0, Math.PI * 2);
+    g.arc(HX + 66 + i * 14, GY - 139, 5, 0, Math.PI * 2);
     g.fill();
   }
 }
 
 function drawBoss(now) {
   const b = fight.boss;
-  const hitFlash = now - (flash.get("boss") || 0) < 90;
-  const x = BX - 60, y = GY - 170, w = 120, h = 170;
-  let body = b.enraged ? "#c0392b" : "#8e3b3b";
-  if (b.hp <= 0) body = "#444";
-  g.fillStyle = hitFlash ? "#ffffff" : body;
-  g.fillRect(x, y, w, h);
-  // eyes
-  g.fillStyle = b.phase === "exposed" ? "#555" : "#ffd27a";
-  g.fillRect(x + 28, y + 36, 16, 8);
-  g.fillRect(x + w - 44, y + 36, 16, 8);
-  g.lineWidth = 4;
-  if (b.phase === "windup") {
+  drawWarden(g, BX, GY, {
+    t: now / 1000, phase: b.hp > 0 ? b.phase : "normal",
+    wind: b.phase === "windup" ? 1 - b.timer / b.phaseLen : 0, enraged: b.enraged,
+    flash: now - (flash.get("boss") || 0) < 90,
+    slam: since(anim.slam, now, 700), jab: since(anim.jab, now, 300),
+    dying: b.hp > 0 ? -1 : anim.bossDead ? Math.min(1, (now - anim.bossDead) / 1200) : 1,
+  });
+  const y = GY - 250;
+  if (b.phase === "windup" && b.hp > 0) {
     const k = 1 - b.timer / b.phaseLen;
-    g.strokeStyle = `rgba(255,140,66,${0.5 + 0.5 * Math.abs(Math.sin(now / 90))})`;
-    g.strokeRect(x - 6, y - 6, w + 12, h + 12);
-    g.fillStyle = "#ff8c42";
     g.font = "bold 42px system-ui";
     g.textAlign = "center";
-    g.fillText("!", BX, y - 20);
+    outlined("!", BX, y - 24, "#ff8c42");
     bar(BX - 60, y - 14, 120, 6, k, "#ff8c42");
-    g.font = "12px system-ui";
-    g.fillText("fire now to interrupt?", BX, y - 64);
-  } else if (b.phase === "shield") {
-    g.strokeStyle = "rgba(79,195,217,0.9)";
-    g.beginPath();
-    g.arc(BX, GY - 80, 120, Math.PI, 0);
-    g.stroke();
-    g.fillStyle = "rgba(79,195,217,0.12)";
-    g.fill();
-  } else if (b.phase === "exposed") {
-    g.strokeStyle = "#f0d264";
-    g.setLineDash([8, 6]);
-    g.strokeRect(x - 6, y - 6, w + 12, h + 12);
-    g.setLineDash([]);
+    g.font = "bold 13px system-ui";
+    outlined("fire now to interrupt?", BX, y - 70, "#ffb27a");
   }
-  g.lineWidth = 1;
   // HP bar top right
   bar(BX - 150, 18, 300, 12, b.hp / b.maxHp, b.enraged ? "#e05656" : "#c0392b");
   g.fillStyle = "#e4e6ec";
   g.font = "12px system-ui";
   g.textAlign = "center";
-  g.fillText(`Boss · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, BX, 46);
-  g.fillStyle = "#8b91a1";
-  g.fillText({ normal: "", windup: "winding up a slam", exposed: "exposed", shield: "shielded" }[b.phase], BX, GY + 24);
+  outlined(`Null Warden · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, BX, 46, "#e4e6ec");
+  outlined({ normal: "", windup: "winding up a slam", exposed: "exposed", shield: "shielded" }[b.phase], BX, GY + 24, "#c9ccd6");
 }
 
 function drawSwarm(now) {
   const list = fight.swarm.enemies.filter((e) => !e.dead);
-  list.forEach((e, i) => {
-    const p = enemyPos(fight, e, i, now);
-    const hitFlash = now - (flash.get(e.id) || 0) < 90;
-    g.fillStyle = hitFlash ? "#ffffff" : i < 4 ? "#b5523b" : "#7a3d31";
-    g.beginPath();
-    g.arc(p.x, p.y, 15, 0, Math.PI * 2);
-    g.fill();
-    if (e.recover > 0) {
-      g.strokeStyle = "#f0d264";
-      g.lineWidth = 2;
-      g.stroke();
-      g.lineWidth = 1;
-    }
-    bar(p.x - 14, p.y - 24, 28, 3, e.hp / e.maxHp, "#e05656");
-  });
+  // back rows first, so the front ones overlap them
+  const items = list.map((e, i) => ({ e, i, p: enemyPos(fight, e, i, now) })).sort((a, b) => a.p.y - b.p.y);
+  for (const { e, i, p } of items) {
+    drawMite(g, p.x, p.y, {
+      t: now / 1000, i: Number(e.id.slice(1)) || i, front: i < 4, open: e.recover > 0,
+      flash: now - (flash.get(e.id) || 0) < 90, scale: 0.85 + 0.05 * (3 - (i % 4)),
+    });
+    bar(p.x - 14, p.y - 40, 28, 3, e.hp / e.maxHp, "#e05656");
+  }
 }
 
 // ---------- after a fight ----------
@@ -537,9 +574,11 @@ function nextCard(last) {
     $("runinfo").textContent = "";
     renderSetup();
     show("setup");
+    startPreview();
   };
   show("after");
 }
 
 renderSetup();
 show("setup");
+startPreview();

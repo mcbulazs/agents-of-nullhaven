@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AoN · lane test (art take 4)</title>
+<style>
+  body { margin: 0; background: #15121c; color: #e8e2d4; font: 15px/1.4 system-ui, sans-serif; }
+  header { padding: 12px 20px; }
+  header a { color: #ffc53a; }
+  .wrap { position: relative; width: 960px; margin: 0 auto; }
+  canvas { display: block; width: 960px; height: 540px; image-rendering: pixelated;
+    border: 4px solid #3a2a1c; border-radius: 8px; box-shadow: 0 0 0 2px #120d08, 0 10px 40px #000a; }
+  .plate { position: absolute; top: 12px; min-width: 230px; background: #f3e6c8; color: #2a1d10;
+    border: 3px solid #5a3b1e; border-radius: 4px; padding: 4px 8px 6px; box-shadow: 0 3px 0 #2a1d10;
+    font: 700 14px ui-monospace, monospace; }
+  .plate small { font-weight: 400; color: #6b4a2a; }
+  .bar { height: 10px; background: #3b2a1a; border: 2px solid #2a1d10; margin-top: 3px; }
+  .bar i { display: block; height: 100%; background: #d8402e; box-shadow: inset 0 -3px 0 #9a2418; transition: width .2s; }
+  #pl { left: 16px; } #pr { right: 16px; text-align: right; }
+  #banner { position: absolute; left: 0; right: 0; top: 190px; text-align: center; pointer-events: none;
+    font: 900 40px ui-monospace, monospace; color: #fff2c0; text-shadow: 3px 3px 0 #2a1408, -2px -2px 0 #2a1408, 2px -2px 0 #2a1408, -2px 2px 0 #2a1408;
+    opacity: 0; transition: opacity .2s; }
+  #banner.on { opacity: 1; }
+  .controls { text-align: center; margin: 14px; }
+  button { font: 700 15px ui-monospace, monospace; padding: 8px 14px; margin: 0 3px; border-radius: 4px;
+    border: 3px solid #5a3b1e; background: #f3e6c8; color: #2a1d10; cursor: pointer; box-shadow: 0 3px 0 #2a1d10; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.hot { background: #ffc53a; }
+  .note { max-width: 960px; margin: 0 auto 30px; color: #b9b0a0; }
+  kbd { background: #2a2433; padding: 0 5px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>Agents of Nullhaven · lane test, art take 4 (FLUX painted, then pixelated) ·
+  <a href="painted.html">take 3</a> · <a href="gallery.html">take 2</a></header>
+<div class="wrap">
+  <canvas id="c" width="960" height="540"></canvas>
+  <div class="plate" id="pl"><span id="hname">Bram</span> <small id="hsub">Blade · lv 4</small><div class="bar"><i id="hhp"></i></div></div>
+  <div class="plate" id="pr" hidden><span id="fname">The Null Warden</span> <small id="fsub"></small><div class="bar"><i id="fhp"></i></div></div>
+  <div id="banner"></div>
+</div>
+<div class="controls">
+  <button id="ability">Ability <kbd>Space</kbd></button>
+  <button id="nova">Nova <kbd>N</kbd></button>
+  <button id="resolve">Resolve</button>
+  <button id="restart">Restart</button>
+  &nbsp;
+  <button id="cblade" class="hot">Blade</button>
+  <button id="cspark">Spark</button>
+  &nbsp;
+  <button id="mute">Sound: on</button>
+</div>
+<p class="note">Throwaway look test for the lane staging: the hero walks toward the null; a swarm, then a horde,
+renders in out of it, then the Warden. While the boss shows the hammer and its bar fills, the Ability interrupts
+it; once it's open (yellow), the Ability hits ×2.6. Nova clears the swarm once. Resolve plays on fast. Sound starts after your first click or key.
+The fight rules here are simplified, not the prototype's engine. All figures are FLUX paintings,
+posed at full size and then pixelated (<code>tools/bake_lane.py</code>).</p>
+<script type="module" src="js/lane.js"></script>
+</body>
+</html>

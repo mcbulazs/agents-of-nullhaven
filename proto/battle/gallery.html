@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AoN · art style test</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { max-width: 1240px; }
+    canvas { width: 100%; display: block; border-radius: 8px; border: 1px solid var(--line); image-rendering: pixelated; }
+    p { color: var(--dim); margin: 4px 0 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Agents of Nullhaven <span>art style test · <a href="index.html">back to the prototype</a></span></h1>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>12 heroes: class × personality</h2>
+      <p>Class is the player's pick (rows). Personality comes from the agent (columns): it sets the stance, the lean and how fast they bounce. They attack in turn.</p>
+      <canvas id="heroes" width="1200" height="560"></canvas>
+    </section>
+    <section class="panel">
+      <h2>Gear: no item, common, rare, epic</h2>
+      <p>Gear swaps a part or its trim (weapon, helmet, armour); epic weapons glow. Nothing is drawn twice.</p>
+      <canvas id="gear" width="1200" height="220"></canvas>
+    </section>
+    <section class="panel">
+      <h2>The Null Warden (boss) and null mites (swarm)</h2>
+      <p>Normal · winding up a slam · exposed (staggered, core open) · shielded · enraged. Null creatures have broken outlines and shed pixels.</p>
+      <canvas id="enemies" width="1200" height="300"></canvas>
+    </section>
+    <section class="panel">
+      <h2>On the stage</h2>
+      <p>The region dithering into the null at the right edge, where the enemies come from.</p>
+      <canvas id="stage" width="960" height="480"></canvas>
+    </section>
+  </main>
+  <script type="module" src="js/gallery.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+// Smoke test for the lane test page (proto/battle/lane.html): plays every phase, saves screenshots to /out.
+import { chromium } from "playwright";
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1000, height: 640 } });
+p.on("pageerror", e => console.log("ERR", String(e))); p.on("console", m => m.type()==="error" && console.log("CON", m.text()));
+await p.goto("http://localhost:8089/lane.html"); await p.waitForTimeout(1500);
+await p.screenshot({ path: "/out/l1-walk.png" });
+await p.waitForFunction(() => lane.st.arcs.length && lane.st.arcs[0].t > 0.05, null, { timeout: 20000 });
+await p.screenshot({ path: "/out/l2-hit.png" });
+await p.evaluate(() => { lane.st.mites = []; lane.st.next = ["walk", "boss"]; lane.startPhase("horde"); });
+await p.waitForTimeout(4200); await p.screenshot({ path: "/out/l3-horde.png" });
+await p.evaluate(() => { lane.st.mites = []; lane.st.spawnLeft = 0; lane.st.next = []; lane.startPhase("boss"); });
+await p.waitForFunction(() => lane.st.boss && lane.st.boss.state === "windup" && lane.st.boss.t > 1.2, null, { timeout: 20000 });
+await p.screenshot({ path: "/out/l4-windup.png" });
+await p.waitForFunction(() => lane.st.cracks.length > 0, null, { timeout: 20000 });
+await p.waitForTimeout(60); await p.screenshot({ path: "/out/l5-slam.png" });
+await p.waitForFunction(() => lane.st.boss && lane.st.boss.state === "exposed", null, { timeout: 20000 });
+await p.waitForTimeout(250); await p.screenshot({ path: "/out/l6-exposed.png" });
+await p.evaluate(() => lane.setSpeed(6)); await p.waitForFunction(() => lane.st.over, null, { timeout: 60000 });
+await p.waitForTimeout(500); await p.screenshot({ path: "/out/l7-end.png" });
+console.log("hero hp", await p.evaluate(() => lane.st.hero.hp));
+await b.close();

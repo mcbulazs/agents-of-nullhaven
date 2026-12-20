@@ -1,0 +1,83 @@
+{
+ "_frames": {
+  "hero": [
+   "idle",
+   "idle2",
+   "windup",
+   "strike",
+   "follow",
+   "hurt",
+   "recoil"
+  ],
+  "warden": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ],
+  "mite": [
+   "idle",
+   "idle2",
+   "lunge",
+   "hurt"
+  ]
+ },
+ "blade": {
+  "w": 73,
+  "h": 70,
+  "n": 7,
+  "ax": 27.0,
+  "ay": 70
+ },
+ "spark": {
+  "w": 63,
+  "h": 79,
+  "n": 7,
+  "ax": 36.5,
+  "ay": 79
+ },
+ "warden": {
+  "w": 129,
+  "h": 112,
+  "n": 6,
+  "ax": 63.5,
+  "ay": 112
+ },
+ "mite": {
+  "w": 32,
+  "h": 25,
+  "n": 4,
+  "ax": 15.5,
+  "ay": 25
+ },
+ "far": {
+  "w": 255,
+  "h": 200
+ },
+ "tree": {
+  "w": 92,
+  "h": 96
+ },
+ "fence": {
+  "w": 42,
+  "h": 40
+ },
+ "ruin": {
+  "w": 92,
+  "h": 78
+ },
+ "grass": {
+  "w": 35,
+  "h": 34
+ },
+ "fg": {
+  "w": 59,
+  "h": 58
+ },
+ "treeline": {
+  "w": 186,
+  "h": 31
+ }
+}

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AoN · art take 3: painted stills</title>
+<style>
+  body { margin: 0; background: #15121c; color: #e8e2d4; font: 15px/1.4 system-ui, sans-serif; }
+  header { padding: 14px 20px; }
+  header a { color: #ffc53a; }
+  .stage { position: relative; width: 1000px; height: 560px; margin: 0 auto; overflow: hidden;
+    border: 4px solid #3a2a1c; border-radius: 10px; box-shadow: 0 0 0 2px #120d08, 0 10px 40px #000a;
+    background: url(art/painted/backdrop.png) center 62% / cover; }
+  .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 55%, #0007); pointer-events: none; }
+  .fig { position: absolute; bottom: 10px; height: 400px; transition: transform .12s ease-out; z-index: 1;
+    filter: drop-shadow(0 6px 4px #0008); }
+  .fig img { height: 100%; display: block; }
+  #hero { left: 70px; }
+  #hero.spark { height: 420px; }
+  #foe { right: 40px; height: 440px; }
+  #foe img { transform: scaleX(-1); }
+  .lunge-r { transform: translateX(150px) rotate(4deg); }
+  .lunge-l { transform: translateX(-150px) rotate(-4deg); }
+  .hit { animation: hit .35s; }
+  @keyframes hit { 0%,100% { transform: none; filter: drop-shadow(0 6px 4px #0008); }
+    20% { transform: translateX(14px); filter: brightness(2.2) saturate(0) drop-shadow(0 0 8px #fff); }
+    50% { transform: translateX(-8px); } }
+  .plate { position: absolute; top: 16px; width: 330px; z-index: 2; background: #f3e6c8; color: #2a1d10;
+    border: 3px solid #5a3b1e; border-radius: 6px; padding: 6px 10px; box-shadow: 0 3px 0 #2a1d10; }
+  .plate b { font: 700 18px Georgia, serif; }
+  .plate small { display: block; color: #6b4a2a; }
+  .bar { height: 14px; background: #3b2a1a; border: 2px solid #2a1d10; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(#e85a4a, #a8261c); transition: width .3s; }
+  #pl { left: 16px; } #pr { right: 16px; text-align: right; }
+  .num { position: absolute; z-index: 3; font: 900 44px Georgia, serif; color: #fff2c0;
+    -webkit-text-stroke: 2px #2a1408; text-shadow: 0 3px 0 #2a1408; animation: up 1s forwards; pointer-events: none; }
+  .num.crit { color: #ffc53a; font-size: 60px; }
+  @keyframes up { from { transform: translateY(0) scale(.6); opacity: 1; } 30% { transform: translateY(-30px) scale(1.1); }
+    to { transform: translateY(-90px) scale(1); opacity: 0; } }
+  .controls { text-align: center; margin: 14px; }
+  button { font: 600 15px system-ui; padding: 8px 16px; margin: 0 4px; border-radius: 6px; border: 2px solid #5a3b1e;
+    background: #f3e6c8; color: #2a1d10; cursor: pointer; }
+  .note { max-width: 1000px; margin: 0 auto 30px; color: #b9b0a0; }
+</style>
+</head>
+<body>
+<header>Agents of Nullhaven · art take 3: painted stills generated with FLUX, Shakes &amp; Fidget-style fights · <a href="gallery.html">pixel take 2</a></header>
+<div class="stage" id="stage">
+  <div class="plate" id="pl"><b id="hname">Bram the Blade</b><small>Blade · Reckless · level 4</small><div class="bar"><i id="hhp" style="width:100%"></i></div></div>
+  <div class="plate" id="pr"><b>The Null Warden</b><small>Gatekeeper of the Causeway</small><div class="bar"><i id="fhp" style="width:100%"></i></div></div>
+  <div class="fig" id="hero"><img id="himg" src="art/painted/blade-cut.png" alt=""></div>
+  <div class="fig" id="foe"><img src="art/painted/warden-cut.png" alt=""></div>
+</div>
+<div class="controls">
+  <button onclick="setHero('blade')">Blade</button>
+  <button onclick="setHero('spark')">Spark</button>
+  <button onclick="running = !running">Pause / play</button>
+</div>
+<p class="note">Nothing moves but whole pictures: a lunge, a white hit flash, a shake and a number. The figures are
+cut out of a magenta background; the backdrop is one FLUX image. Throwaway test.</p>
+<script>
+const $ = (id) => document.getElementById(id);
+let running = true, hp = [100, 100], turn = 0;
+function setHero(k) {
+  $("himg").src = `art/painted/${k}-cut.png`;
+  $("hero").className = "fig " + k;
+  $("hname").textContent = k === "blade" ? "Bram the Blade" : "Wisp the Spark";
+  $("pl").querySelector("small").textContent = k === "blade" ? "Blade · Reckless · level 4" : "Spark · Tactician · level 4";
+}
+function num(target, n, crit) {
+  const r = $(target).getBoundingClientRect(), s = $("stage").getBoundingClientRect();
+  const d = document.createElement("div");
+  d.className = "num" + (crit ? " crit" : "");
+  d.textContent = n;
+  d.style.left = (r.left - s.left + r.width / 2 - 30 + Math.random() * 40) + "px";
+  d.style.top = (r.top - s.top + 80) + "px";
+  $("stage").appendChild(d);
+  setTimeout(() => d.remove(), 1000);
+}
+function strike(att, def, lunge, side) {
+  $(att).classList.add(lunge);
+  setTimeout(() => {
+    $(att).classList.remove(lunge);
+    $(def).classList.remove("hit"); void $(def).offsetWidth; $(def).classList.add("hit");
+    const crit = Math.random() < 0.2, n = Math.round((crit ? 2 : 1) * (8 + Math.random() * 7));
+    num(def, n, crit);
+    hp[side] = Math.max(0, hp[side] - n);
+    $(side ? "fhp" : "hhp").style.width = hp[side] + "%";
+  }, 140);
+}
+setInterval(() => {
+  if (!running) return;
+  if (hp[0] === 0 || hp[1] === 0) { hp = [100, 100]; $("hhp").style.width = $("fhp").style.width = "100%"; return; }
+  turn++ % 2 ? strike("foe", "hero", "lunge-l", 0) : strike("hero", "foe", "lunge-r", 1);
+}, 1100);
+</script>
+</body>
+</html>

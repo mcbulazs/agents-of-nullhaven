@@ -7,8 +7,26 @@ for now.
 
 The plan for the game's loop, decided in a design conversation with the user on 2026-12-19.
 It replaces the factory game (`docs/spec.md`, the Penpot file, and `core-loop.md`, now shelved).
-**The setting is not decided yet** beyond the name, which leans fantasy: words like hero,
-encounter, loot, world, base and guild are placeholders for whatever the theme turns out to be.
+**Setting (user's picks, 2026-12-20):**
+- **Tone:** a real fantasy world, played mostly straight with a wry Shakes & Fidget wink. Dev
+  jokes live only in names and set pieces (the null, the farewell cake), never in text you must
+  read: players skip lore, so the setting has to come through names, enemies and pictures.
+- **The null:** a nothing that unmakes whatever it touches. Nullhaven is the last safe land on
+  its edge. Regions are land taken back from it, a gatekeeper holds each border, and guild
+  territories are land a guild holds: climbing the region ladder is pushing the frontier.
+  Enemies come out of the null.
+- **Heroes are hired agents** on contract to the player's guild; the player is the guild master
+  who hands out the cards. That explains the name, the notice period, retiring and the successor.
+- **Art (user's pick, 2026-12-20, "the best so far, we can work with this"):** take 4 in
+  `proto/battle/ART.md`. Figures, props and backdrops are painted by FLUX (one style line for
+  every prompt), cut out of magenta, then pixelated (premultiplied area shrink, per-sprite
+  palette, 1-px ink outline; cyan outline for null creatures). Motion = the one painting posed
+  by squash and lean before pixelating, plus code effects (hit-stop, arcs, sparks, knockback,
+  render-in and unmaking by dither). A separate painting per pose was tried and rejected (the
+  character drifts). Lane staging with five planes (backdrop, distant treeline band, middle
+  props, ground, dark foreground grass), synthesised sound. Reference page:
+  `proto/battle/lane.html`. Vector (take 1), hand-placed pixels (take 2) and plain painted
+  stills (take 3) were rejected.
 
 Shaped like Shakes & Fidget in structure (a hero, short check-ins, side modes added over time),
 with our own world, art and rules.
@@ -283,6 +301,20 @@ The player's part:
   visit or when the agent finishes mid-fight. Resolving is never worse than a careless
   player, and a good player playing the choices does better.
 
+**How a fight looks (user's picks, 2026-12-20):**
+- **Staging: a lane to the null.** Figures on a wide strip; the hero stands left, enemies come
+  out of the null edge on the right (one big boss, or a crowd of small ones). In Waves and
+  Explore the backdrop scrolls and the hero moves deeper toward the null between fights. All
+  four kinds share this one layout. The user likes it but expects it to be hard to get right:
+  test it before committing art.
+- **Telegraphs** are drawn in code over one picture: an intent icon over the enemy, a filling
+  timing bar, a glow or shake (exposed = yellow crack glow, shield = cyan hex). No extra
+  poses per enemy.
+- **Personality** shows twice: each of the 12 heroes (class × personality) gets its own
+  picture, with its own pose and expression, and fights differently (when it strikes, when it drinks).
+- **Pace** (settles open question 8.2): a fight plays at a watchable speed (~1 min) with the
+  1–3 choices; Resolve finishes it any time; the end screen gives the result at a glance.
+
 Each encounter kind asks for a different skill:
 
 | Kind | The hero does | The player's choices |
@@ -458,9 +490,8 @@ Every feature, before it's built, answers these with "no":
 ## 8 · Open questions
 
 1. ~~How an encounter plays~~: decided, auto-battle with key choices (4.1).
-2. **Attention level:** mostly glance (30 s) or mostly play (2–3 min)? Auto-battle supports
-   both; the prototype shows which one feels better as the default.
-3. **Setting and theme** (the name is decided: Agents of Nullhaven; it leans fantasy). Before
+2. ~~Attention level~~: decided 2026-12-20, watch ~1 min with Resolve any time (4.1).
+3. ~~Setting and theme~~: decided 2026-12-20 (top of this doc); art still open. Before
    going public: a trademark and domain check for the name.
 4. **Cap size** (10?) and rested size (+5?).
 5. **Hook install:** a Claude Code plugin (one command inside Claude Code) or a script? Checked
