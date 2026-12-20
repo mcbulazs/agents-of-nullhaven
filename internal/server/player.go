@@ -55,7 +55,7 @@ func (s *Server) hero(w http.ResponseWriter, r *http.Request) (store.Player, boo
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return store.Player{}, false
 	}
-	p, ok := s.signedIn(r)
+	p, ok := s.signedIn(w, r)
 	if !ok {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	}

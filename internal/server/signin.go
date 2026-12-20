@@ -119,8 +119,10 @@ func cookieValue(r *http.Request, name string) string {
 	return c.Value
 }
 
-// signedIn finds the player of the login cookie (and slides the login's expiry).
-func (s *Server) signedIn(r *http.Request) (store.Player, bool) {
+// signedIn finds the player of the login cookie. The login's expiry slides in the store, so
+// the cookie is set again with a fresh Max-Age, or the browser would drop it after the first
+// 30 days whatever the store says.
+func (s *Server) signedIn(w http.ResponseWriter, r *http.Request) (store.Player, bool) {
 	v := cookieValue(r, cookieLogin)
 	if !strings.HasPrefix(v, LoginPrefix) || len(v) > 200 {
 		return store.Player{}, false
@@ -132,6 +134,7 @@ func (s *Server) signedIn(r *http.Request) (store.Player, bool) {
 		}
 		return store.Player{}, false
 	}
+	s.setCookie(w, r, cookieLogin, v, int(store.LoginTTL.Seconds()))
 	return p, true
 }
 

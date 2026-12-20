@@ -491,3 +491,35 @@ func TestCookieFlags(t *testing.T) {
 		}
 	}
 }
+
+// The login slides in the store, so the cookie must be set again with a fresh Max-Age or
+// the browser drops it after the first 30 days.
+func TestLoginCookieSlides(t *testing.T) {
+	e := newEnv(t)
+	gh := e.github()
+	anna := e.signedUp(gh, "anna", 11, "anna-gh")
+	tok := anna.cookies[cookieLogin].Value
+	for _, day := range []int{20, 40, 60} {
+		e.now = e.now.Add(20 * 24 * time.Hour)
+		rec := anna.do("GET", "/hero", "")
+		if rec.Code != 200 {
+			t.Fatalf("day %d: hero %d", day, rec.Code)
+		}
+		var got *http.Cookie
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == cookieLogin {
+				got = c
+			}
+		}
+		if got == nil || got.Value != tok || got.MaxAge != int(store.LoginTTL.Seconds()) ||
+			!got.HttpOnly || got.SameSite != http.SameSiteLaxMode || got.Path != "/" {
+			t.Fatalf("day %d: login cookie not set again: %+v", day, got)
+		}
+	}
+	// A signed-out visit sets no login cookie.
+	for _, c := range e.do("GET", "/hero", "").Result().Cookies() {
+		if c.Name == cookieLogin {
+			t.Error("login cookie set for a signed-out visitor")
+		}
+	}
+}

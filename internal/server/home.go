@@ -21,7 +21,7 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if _, ok := s.signedIn(r); ok {
+	if _, ok := s.signedIn(w, r); ok {
 		http.Redirect(w, r, "/hero", http.StatusSeeOther)
 		return
 	}
