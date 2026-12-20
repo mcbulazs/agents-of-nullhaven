@@ -51,14 +51,21 @@ func or(v, d string) string {
 	return v
 }
 
-var defaultHTTP = &http.Client{Timeout: 10 * time.Second}
+var defaultHTTP = &http.Client{Timeout: 10 * time.Second, CheckRedirect: noRedirect}
 
+// httpc never follows redirects: GitHub's endpoints do not redirect, and a
+// 307/308 would replay the form body (with the client secret) to wherever it
+// points. A redirect comes back as a non-2xx status and fails the call.
 func (c *Client) httpc() *http.Client {
 	if c.HTTP != nil {
-		return c.HTTP
+		cp := *c.HTTP
+		cp.CheckRedirect = noRedirect
+		return &cp
 	}
 	return defaultHTTP
 }
+
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // AuthURL is where to send the browser to sign in. No scope is requested.
 func (c *Client) AuthURL(state, redirectURI string) string {

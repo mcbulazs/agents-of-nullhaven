@@ -177,3 +177,29 @@ func TestConfigured(t *testing.T) {
 		t.Error("full config not configured")
 	}
 }
+
+func TestNoRedirects(t *testing.T) {
+	var hits int
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		r.ParseForm()
+		w.Write([]byte(`{"access_token":"tok123","id":1,"login":"a"}`))
+	}))
+	defer other.Close()
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/x", http.StatusTemporaryRedirect)
+	}))
+	defer redir.Close()
+	for _, h := range []*http.Client{nil, {Timeout: time.Second}} {
+		c := &Client{ClientID: "cid", ClientSecret: "s3cret", TokenURL: redir.URL, APIURL: redir.URL, HTTP: h}
+		if _, err := c.User(context.Background(), "c", "r"); err == nil {
+			t.Fatal("want error on redirect")
+		}
+		if _, err := c.fetchUser(context.Background(), "tok123"); err == nil {
+			t.Fatal("want error on redirect")
+		}
+	}
+	if hits != 0 {
+		t.Fatalf("redirect was followed %d times", hits)
+	}
+}
