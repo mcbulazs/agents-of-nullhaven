@@ -101,7 +101,7 @@ export const TUNE = {
 export function heroStats(hero) {
   const c = CLASSES[hero.cls];
   const st = STANCES[hero.stance];
-  const lvl = 1 + 0.06 * ((hero.level || 1) - 1);
+  const lvl = 1 + 0.03 * ((hero.level || 1) - 1);
   const sum = { power: 0, guard: 0, speed: 0, focus: 0, hp: 0 };
   const effects = new Set();
   for (const it of hero.items || []) {

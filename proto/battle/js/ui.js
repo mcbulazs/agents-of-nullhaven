@@ -95,14 +95,16 @@ $("start").onclick = () => {
   hero.level = 1;
   hero.xp = 0;
   hero.items = [];
-  run = { seed: Number($("seed").value) || 1, index: 0, results: [] };
+  // a fresh seed each run unless one is typed in (to replay a run)
+  const typed = Number($("seed").value);
+  run = { seed: typed || 1 + Math.floor(Math.random() * 1e6), index: 0, results: [] };
   showCards();
 };
 
 function runInfo() {
   if (!run) return "";
   const w = run.results.filter((r) => r.win).length;
-  return `${CLASSES[hero.cls].name} · ${cornerName(hero.x, hero.y)} · level ${hero.level} · card ${Math.min(run.index + 1, RUN_LEN)} of ${RUN_LEN} · ${w} won`;
+  return `${CLASSES[hero.cls].name} · ${cornerName(hero.x, hero.y)} · level ${hero.level} · card ${Math.min(run.index + 1, RUN_LEN)} of ${RUN_LEN} · ${w} won · seed ${run.seed}`;
 }
 
 function renderGear() {
@@ -119,7 +121,7 @@ const KIND_TEXT = {
 function showCards() {
   $("runinfo").textContent = runInfo();
   renderGear();
-  $("cardinfo").textContent = `(region 1, tier ${run.index + 1}; in the game your agent's turns make these)`;
+  $("cardinfo").textContent = `(tier ${run.index + 1}: enemies ${Math.round((0.8 + 0.2 * run.index - 1) * 100) >= 0 ? "+" : ""}${Math.round((0.8 + 0.2 * run.index - 1) * 100)}%; in the game your agent's turns make these)`;
   const row = $("cardrow");
   row.innerHTML = "";
   for (const kind of ["boss", "swarm"]) {
@@ -164,7 +166,9 @@ let endShownAt = 0;
 
 function startFight(kind) {
   const seed = run.seed * 1000 + run.index;
-  fight = createFight({ seed, kind, hero: { ...hero }, difficulty: 1 + 0.07 * run.index });
+  // card 1 is easy (game-loop.md 4.2), then enemies grow 20% a card so they keep pace with the
+  // hero's levels and items: on Resolve about 94% → 69% over the run, good play 96% → 84%
+  fight = createFight({ seed, kind, hero: { ...hero }, difficulty: 0.8 + 0.2 * run.index });
   auto = false;
   pendingFire = false;
   acc = 0;
@@ -360,7 +364,8 @@ function draw(now) {
   g.textAlign = "left";
   g.fillStyle = "#8b91a1";
   g.font = "13px system-ui";
-  g.fillText(`${fight.t.toFixed(0)}s`, 12, 20);
+  const strength = Math.round((fight.roll * fight.difficulty - 1) * 100);
+  g.fillText(`${fight.t.toFixed(0)}s · enemies this fight: ${strength >= 0 ? "+" : ""}${strength}%`, 12, 20);
   if (fight.kind === "swarm") {
     const sw = fight.swarm;
     const left = sw.spawns.length - sw.next + alive(fight);

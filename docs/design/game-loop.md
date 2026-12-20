@@ -734,5 +734,13 @@ running on the tuner's own seeds, the loss text promising half XP without giving
 a focused button, the setup not refreshing after a run, Opener at ×3 instead of ×2, no hint
 that the wind-up can be interrupted, the horde size not shown).
 
+**First play (2026-12-20):** the user died every time. The page always used seed 1, so
+every run replayed one fight with a +12% enemy roll that even perfect play barely won, and the
+run started at the tuned difficulty (meant for the highest region) and got harder after
+losses. Fixed: a fresh seed each run (type one to replay), the fight shows "enemies this
+fight: ±N%", and the run ramps from easy (card 1 at −20%) by +20% a card. Levels (+3%) and
+stat items (half of before) were snowballing: whole runs on Resolve now go 94% → 69% card by
+card, good play 96% → 84%, careless 68% → 19%. After that the user won.
+
 **User's verdict** (A3.6): pending. Questions: do the kinds feel different? Do the choices
 matter? Glance or play?

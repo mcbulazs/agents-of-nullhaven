@@ -6,11 +6,11 @@ import { mulberry32 } from "./engine.js";
 export const SLOTS = ["weapon", "armour", "helmet", "boots", "trinket"];
 
 const STATS = {
-  power: { name: "Power", step: 0.1, say: (v) => `+${Math.round(v * 100)}% damage` },
-  guard: { name: "Guard", step: 0.05, say: (v) => `−${Math.round(v * 100)}% damage taken` },
-  speed: { name: "Speed", step: 0.1, say: (v) => `+${Math.round(v * 100)}% attack speed` },
-  focus: { name: "Focus", step: 0.12, say: (v) => `+${Math.round(v * 100)}% charge, +${Math.round((v / 3) * 100)}% crit` },
-  hp: { name: "Vigour", step: 0.12, say: (v) => `+${Math.round(v * 100)}% HP` },
+  power: { name: "Power", step: 0.05, say: (v) => `+${Math.round(v * 100)}% damage` },
+  guard: { name: "Guard", step: 0.025, say: (v) => `−${Math.round(v * 100)}% damage taken` },
+  speed: { name: "Speed", step: 0.05, say: (v) => `+${Math.round(v * 100)}% attack speed` },
+  focus: { name: "Focus", step: 0.06, say: (v) => `+${Math.round(v * 100)}% charge, +${Math.round((v / 3) * 100)}% crit` },
+  hp: { name: "Vigour", step: 0.06, say: (v) => `+${Math.round(v * 100)}% HP` },
 };
 
 export const EPICS = {
