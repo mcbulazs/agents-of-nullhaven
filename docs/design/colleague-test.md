@@ -5,21 +5,38 @@ the hook, see their hero and first cards, and get the battle prototype for two w
 answers the stop rule's two questions: **do the card reasons feel true** ("that was about my
 turn"), and **does anyone come back on day 5 and day 10 without being asked**.
 
-What they get: the hook (one command), a private page with their hero's personality, a card
-for every finished agent turn with its one-line reason, "My data" and delete buttons, and a
-link to the throwaway battle prototype (a Boss or a Swarm fight). No accounts, no guild, no
-progress kept between fights yet: this is a test of the core idea, not the game.
+What they get: a GitHub sign-in, a hero page with their hero's personality, a card for every
+finished agent turn with its one-line reason, "My computers" (add one with a one-time install
+code, remove one), "My data" and delete buttons, a public or private checkbox for the hero, and a
+link to the throwaway battle prototype (a Boss or a Swarm fight). No guild, no progress kept
+between fights yet: this is a test of the core idea, not the game.
 
 ## Before the invites (the operator)
 
 1. The server is deployed (see Deploy below) and `https://aon.bulazs.com` shows the front page.
-2. For each colleague: `tokenworks invite <name>` (send the code one-to-one) on the server prints a one-time code (one
-   computer, 7 days) and the two install commands. A second computer needs a second invite.
-3. Be player one: `invite` yourself and run the installer on the laptop (and the Windows one on
-   the PC). It rewrites `hook.env`, so your own reports move from the dev server (:8088) to
-   the game server; your hook entries stay as they are (they already exist and point at
-   `~/.claude/hooks/tw-hook.*`, which the installer replaces with the served copy). Check
-   your page.
+2. Create the GitHub OAuth app once: github.com, Settings, Developer settings, OAuth Apps, New.
+   Name "Agents of Nullhaven", homepage `https://aon.bulazs.com`, callback
+   `https://aon.bulazs.com/auth/github/callback`, device flow off. Generate a client secret.
+   Put the client id and secret in the server's `.env` (see Deploy), then restart the container.
+3. For each colleague: `docker exec aon /tokenworks invite <name>` on the server prints a
+   one-time invite link (7 days; `-days N` changes it). Send it one-to-one. A name is the
+   hero's name; the colleague signs in with their own GitHub account.
+4. Be player one: your existing hero (`bulazs`) is not bound to a GitHub account yet, see
+   Upgrading below.
+
+### Upgrading the live server (accounts, A5)
+
+The live server runs the previous version (migration 5). Watchtower pulls `:latest` within a
+day, or run `docker compose pull && docker compose up -d` in `/srv/stacks/web/aon`.
+
+1. Create the GitHub OAuth app (step 2 above).
+2. Add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to `/srv/stacks/web/aon/.env` **before** the
+   new image starts (`sudo vim`). Without them the new server starts with sign-in off.
+3. Pull and restart (or wait for Watchtower). The log says `signin=github`.
+4. `docker exec aon /tokenworks invite bulazs`, open the printed link in a browser and sign in:
+   this binds your existing hero (and its computers) to your GitHub account.
+5. Existing machines keep working: their tokens are unchanged. The old `TW_PAGE` line in their
+   `hook.env` is ignored. The old page links (`/p/...`) are gone.
 
 ## The invite (copy, fill in, send one-to-one)
 
@@ -33,21 +50,23 @@ progress kept between fights yet: this is a test of the core idea, not the game.
 > commands or output. Field by field:
 > https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md.
 > Reports are deleted after 30 days, your page lists every one and has a delete button, and
-> nobody else (me included) gets any page about how much or when you work.
+> nobody else (me included) gets any page about how much or when you work. Your hero is
+> private unless you tick the public box on your hero page.
 >
-> **Install** (one command, about a minute; it asks once whether to send your last 3 turns so
-> your hero starts with cards, default no):
+> **Join** (about two minutes): open this link in a browser and sign in with GitHub. It works
+> once and expires in 7 days.
 >
-> Linux / macOS (needs `jq` and `curl`):
-> `curl -fsSL https://aon.bulazs.com/install.sh | bash -s -- <CODE>`
+> <INVITE LINK>
 >
-> Windows (PowerShell):
-> `& ([scriptblock]::Create((irm https://aon.bulazs.com/install.ps1))) <CODE>`
+> Then press **Add a computer** on your hero page and paste the command it shows into a terminal
+> on the computer you code on (Linux, macOS or Windows PowerShell). It asks once whether to send
+> your last 3 turns so your hero starts with cards, default no.
 >
-> It prints your hero's page link: that link is your login, keep it to yourself (don't paste
-> it into a chat that previews links: the preview bot would open your page).
-> Look at it whenever you like; there's also a little fight prototype linked from it. I'll
-> ask you three quick questions in a few days. Removing it: the "Leave" button on your page,
+> The link is personal: don't post it in a channel. (Opening it spends nothing, so a link
+> preview is harmless, but anyone who signs in with it first becomes your hero.)
+> I keep your GitHub id and user name, nothing else from GitHub. Look at your hero whenever you
+> like; there's also a little fight prototype linked from the page. I'll ask you three quick
+> questions in a few days. Removing it: the "Leave" button on your hero page deletes everything,
 > then delete the three `tw-hook` lines from Claude Code's `settings.json`.
 
 ## What the installer does
@@ -56,9 +75,10 @@ progress kept between fights yet: this is a test of the core idea, not the game.
 in. Both are short; a colleague's security team can read them before running.
 
 1. Checks Claude Code's `settings.json` is valid JSON (else stops before using the code).
-2. Trades the invite code at `POST /api/join` for a machine token (`<name>-1`, `-2`, ...) and,
-   on the first computer, the page link. The server keeps only hashes of both.
-3. Puts the hook in `~/.claude/hooks/` and its config (URL, token, machine, page link) in
+2. Trades the install code (`aoc_...`, from "Add a computer" on the hero page, one use) at
+   `POST /api/join` for a machine token (`<name>-1`, `-2`, ...). The server keeps only its hash.
+   Invite links (`aon_...`) are for signing in, not for the installer.
+3. Puts the hook in `~/.claude/hooks/` and its config (URL, token, machine) in
    `~/.config/tokenworks/hook.env` (`%APPDATA%\tokenworks\hook.env`; mode 600 on Linux/macOS).
 4. Adds the hook to `settings.json` for Stop, UserPromptSubmit and SessionEnd, async, once
    (a rerun doesn't double it), after a backup `settings.json.bak-aon-<time>`.
@@ -80,7 +100,7 @@ One container: the game server, with the battle prototype at `/proto/`. Image
 `ghcr.io/mcbulazs/agents-of-nullhaven:latest`, built by GitHub Actions on every push to main.
 Stack at `/srv/stacks/web/aon` (on the SSD; the nightly copy backs up `data/`). Web UI only,
 so no published ports; no Cloudflare Access (colleagues and their hooks must reach it
-without a login: the page links and machine tokens are the access control). `DEV` is never
+without a Cloudflare login: GitHub sign-in and machine tokens are the access control). `DEV` is never
 set there: it would open `/debug`, which lists every machine's turns.
 
 `compose.yaml`:
@@ -122,18 +142,49 @@ networks:
 TOKEN_PEPPER=<openssl rand -hex 32>
 PUBLIC_URL=https://aon.bulazs.com
 OPERATOR=<your name>
+GITHUB_CLIENT_ID=<from the GitHub OAuth app>
+GITHUB_CLIENT_SECRET=<from the GitHub OAuth app>
 ```
+
+Keys: `TOKEN_PEPPER`, `PUBLIC_URL`, `OPERATOR`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Set
+`PUBLIC_URL`: the sign-in callback address follows it (without it the server warns and uses
+the request's host).
 
 The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that user
 (`sudo install -d -o 65532 -g 65532 /srv/stacks/web/aon/data` before the first start).
 Watchtower pulls `:latest`, so every push to main reaches the colleagues within a day: keep
 main working during the test. Admin
-commands run in the container: `docker exec aon /tokenworks invite anna`, `... players`,
-`... link anna` (a new page link for a lost one).
+commands run in the container: `docker exec aon /tokenworks invite anna` (prints the invite
+link; refused if anna already has a GitHub account) and `... players` (name, GitHub login,
+public or private, joined date, number of computers; never report counts or times).
 
 The homelab dashboard picks it up by itself: the `web` group from the folder, the link and
 the uptime check from the Traefik Host rule, the name from `dashboard.name`, and the image
 build from GitHub Actions. No Umami script: the pages stay free of analytics.
+
+## What the server keeps
+
+Per player: the name, the **GitHub numeric id and user name** (nothing else from GitHub: no
+email, no repos; the OAuth token is used once at sign-in and dropped), whether the hero is
+public, the computers' token hashes, and the work reports (counts only, 30 days). Logins are a
+cookie, 30 days, sliding. "Leave and delete everything" deletes all of it, the GitHub id and
+user name included.
+
+## Public heroes
+
+A player can tick "public" on their hero page (default private). Then `/h/<name>` and the home
+page show the **hero only**: name, personality dot, corner and tendencies. Never cards, counts,
+dates, computers or the GitHub login. A private hero and a name nobody has look the same.
+
+Known limit: reports are deleted after 30 days and the personality is computed from the reports
+that are left, ending at the latest report (so an idle hero doesn't drift). An owner gone 16 to
+30 days can see their public hero's position shift as old reports expire, and after 30 days it
+shows "Still forming".
+
+## Admin commands
+
+`tokenworks serve`, `invite [-days N] [-url BASE] <player>`, `players`. (`link` is gone: there
+are no page links. A lost login is just signing in with GitHub again.)
 
 ## Day 5 and day 10
 

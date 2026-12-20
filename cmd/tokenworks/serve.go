@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mcbulazs/tokenworks/internal/factory"
+	"github.com/mcbulazs/tokenworks/internal/ghauth"
 	"github.com/mcbulazs/tokenworks/internal/intake"
 	"github.com/mcbulazs/tokenworks/internal/live"
 	"github.com/mcbulazs/tokenworks/internal/server"
@@ -31,6 +32,17 @@ func serve() error {
 	handler := server.New(st, h, nil)
 	handler.PublicURL = os.Getenv("PUBLIC_URL")
 	handler.Operator = os.Getenv("OPERATOR")
+	if id, secret := os.Getenv("GITHUB_CLIENT_ID"), os.Getenv("GITHUB_CLIENT_SECRET"); id != "" && secret != "" {
+		handler.GitHub = &ghauth.Client{ClientID: id, ClientSecret: secret}
+	}
+	signin := "off"
+	if handler.GitHub != nil {
+		signin = "github"
+		if handler.PublicURL == "" {
+			slog.Warn("PUBLIC_URL is not set: the GitHub callback address follows the request host; set PUBLIC_URL")
+		}
+	}
+	slog.Info("sign-in", "signin", signin)
 	if dir := server.ProtoDir(); dir != "" {
 		handler.Proto(dir) // the battle prototype at /proto/ (the release image has it)
 	}

@@ -1,9 +1,10 @@
 # tokenworks
 
 > **Now: Agents of Nullhaven** (the hero game, `docs/design/game-loop.md`), phase A. The game
-> server serves the installers (`/install.sh`, `/install.ps1`), invite joins (`/api/join`),
-> each player's private page (`/p/<link>`) and the battle prototype (`/proto/`). Admin:
-> `tokenworks invite <name>`, `players`, `link <name>`. The debug page, the old event log and
+> server serves the installers (`/install.sh`, `/install.ps1`), GitHub sign-in with
+> invite links, install-code joins (`/api/join`), each player's hero page (`/hero`, public
+> heroes at `/h/<name>`) and the battle prototype (`/proto/`). Admin:
+> `tokenworks invite <name>`, `players`. The debug page, the old event log and
 > the factory below run only with `DEV=1` (the dev compose sets it). Colleague test and
 > deploy: `docs/design/colleague-test.md`. What follows is the shelved factory game.
 

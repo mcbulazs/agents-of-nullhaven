@@ -3,6 +3,9 @@ services:
   app:
     build: .
     user: "1000:1000" # owns ./data on the laptop
+    # Sign-in locally: make a second GitHub OAuth app (callback
+    # http://localhost:8088/auth/github/callback) and put its GITHUB_CLIENT_ID and
+    # GITHUB_CLIENT_SECRET in the gitignored .env, with PUBLIC_URL=http://localhost:8088.
     env_file:
       - .env
     environment:

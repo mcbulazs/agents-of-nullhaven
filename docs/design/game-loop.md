@@ -826,3 +826,27 @@ Language Mode can't run the PowerShell hook (WSL or Git Bash instead).
 user joined first from both machines: laptop (`install.sh`) and the Windows PC (`install.ps1`,
 its first real run) report to one hero, 6 reports after the history backfill. **Open:** the
 colleague invites, then the day 5 and day 10 questions.
+
+### Step 5 · Accounts (2026-12-20)
+
+**Why:** the user, after deploying step 4: a link in a config file is no front door ("this
+won't work, we need authentication"); and hiding every player from everyone was too much, so
+it became a checkbox: public or private hero.
+
+**Built** (A5.1 to A5.6; operator steps in `colleague-test.md`):
+- Sign in with GitHub; an invite link `/invite/<code>` (made with `tokenworks invite <name>`)
+  creates the account at sign-in. Then "Add a computer" on the hero page shows the install
+  command with a one-time `aoc_` code; Remove deletes a computer's token. Page links are gone.
+- Public or private hero (default private): `/h/<name>` and the home page show the hero only.
+
+**Decided:** keep the GitHub id and login only, the OAuth token is used once and dropped;
+opening an invite link (GET) spends nothing, so link previews are harmless; sign in first, then
+add a computer; logins last 30 days, sliding; every POST must be same-origin; a public page
+shows the hero only (no cards, counts, dates, computers, login); the personality window ends at
+the player's latest report, so a public hero doesn't drift while the owner is away. Known limit:
+reports are deleted after 30 days, so an owner gone 16 to 30 days sees the public hero's
+position shift, and after 30 days it shows "Still forming".
+
+**Reviews caught:** a redirect could replay the client secret (no redirects now); a login or
+code was still valid at the exact expiry millisecond; the login cookie did not slide; a public
+hero with no recent reports drifted to the centre.

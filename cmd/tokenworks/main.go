@@ -17,17 +17,18 @@ commands:
   token list             list machines
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
-  invite [-days N] <player>
-                         make a one-time install code for a player (new or not) and print
-                         the install commands; each code joins one computer
-  players                list players and their machines
+  invite [-days N] [-url BASE] <player>
+                         make a one-time invite link for a player (new, or one who has not
+                         signed in yet) and print it; they open it and sign in with GitHub
+  players                list players: GitHub login, public or private hero, computers
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only)
   grant [-credits N] [-rp N] [-research a,b]
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
 environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required),
-  PUBLIC_URL (address in installers and page links), OPERATOR (who runs it, on the pages),
+  PUBLIC_URL (the server's address: installers, invite links, GitHub callback), OPERATOR (who
+  runs it, on the pages), GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET (sign-in with GitHub; unset = off),
   DEV=1 (debug page and the shelved factory: never on a server with players)
 `
 
