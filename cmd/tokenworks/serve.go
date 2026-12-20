@@ -31,6 +31,9 @@ func serve() error {
 	handler := server.New(st, h, nil)
 	handler.PublicURL = os.Getenv("PUBLIC_URL")
 	handler.Operator = os.Getenv("OPERATOR")
+	if dir := server.ProtoDir(); dir != "" {
+		handler.Proto(dir) // the battle prototype at /proto/ (the release image has it)
+	}
 	// DEV=1: the operator's own dev server, with the debug page and the shelved factory.
 	// Never on a server with players: /debug lists every machine's turns.
 	if os.Getenv("DEV") == "1" {
