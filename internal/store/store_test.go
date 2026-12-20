@@ -26,8 +26,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		}
 		var v int
 		s.db.QueryRow("PRAGMA user_version").Scan(&v)
-		if v != 5 {
-			t.Fatalf("user_version = %d, want 5", v)
+		if v != 6 {
+			t.Fatalf("user_version = %d, want 6", v)
 		}
 		s.Close()
 	}
