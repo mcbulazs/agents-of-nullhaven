@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>{{.Name}} · Agents of Nullhaven</title>
+<style>{{template "css"}}</style>
+</head>
+<body>
+<main>
+<h1>{{.Name}}'s hero</h1>
+<p class="dim">Agents of Nullhaven · closed test · this link is your login: keep it private</p>
+{{if .Deleted}}<p class="notice">{{.Deleted}}</p>{{end}}
+
+<h2>Personality</h2>
+<div class="row">
+<svg width="240" height="160" viewBox="0 0 240 160" role="img" aria-label="personality: {{.Corner}}">
+  <rect x="20" y="20" width="200" height="120" rx="4" fill="#1c1e26" stroke="#2a2d38"/>
+  <line x1="120" y1="20" x2="120" y2="140" stroke="#2f3340"/>
+  <line x1="20" y1="80" x2="220" y2="80" stroke="#2f3340"/>
+  <g fill="#7b8394" font-size="10" font-family="system-ui, sans-serif">
+    <text x="24" y="32">Tactician</text><text x="216" y="32" text-anchor="end">Brawler</text>
+    <text x="24" y="134">Scout</text><text x="216" y="134" text-anchor="end">Reckless</text>
+    <text x="120" y="13" text-anchor="middle">deliberate</text><text x="120" y="155" text-anchor="middle">quick</text>
+    <text x="16" y="84" text-anchor="end" transform="rotate(-90 12 80)">patient</text>
+    <text x="228" y="84" transform="rotate(90 228 80)" text-anchor="middle">direct</text>
+  </g>
+  <circle cx="{{dotX .Position}}" cy="{{dotY .Position}}" r="7" fill="#f5c451" stroke="#14151b" stroke-width="2"/>
+</svg>
+<div>
+<p style="margin-top:0"><b>{{.Corner}}</b></p>
+<ul>{{range .Tendencies}}<li>{{.}}</li>{{end}}</ul>
+<p class="dim">Your agent's way of working over the last 14 days sets how your hero fights.
+It changes what you play, never how well you do.</p>
+</div>
+</div>
+
+<h2>Cards</h2>
+{{if .Cards}}
+<ul class="cards">
+{{range .Cards}}<li class="card k-{{.Kind}}"><b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}} room</span>{{end}}
+  <span class="dim">· {{when .End}}</span><br><span class="reason">{{.Reason}}</span></li>
+{{end}}
+</ul>
+{{if .More}}<p class="dim">and {{.More}} older cards</p>{{end}}
+{{else}}
+<ul class="cards"><li class="card k-Waves"><b>Training</b><br>A practice fight while your hero waits for its
+first real card. Send Claude Code a prompt: when it finishes, your hero gets a card.</li></ul>
+{{end}}
+{{if .ProtoURL}}<p>Play a fight: <a href="{{.ProtoURL}}">the battle prototype</a> (a Boss or a Swarm; a
+throwaway test of how fights feel).</p>{{end}}
+
+<h2>My data</h2>
+<p>Everything the server holds about you: your name, your computers, and the reports below,
+exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
+them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a></p>
+<table>
+<tr><th>computer</th><th>joined</th><th>last report</th><th>status</th></tr>
+{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{when .LastSeen}}{{end}}</td><td>{{if .Revoked}}revoked{{else}}active{{end}}</td></tr>
+{{end}}
+</table>
+<details>
+<summary>{{len .Reports}} reports</summary>
+{{range .Reports}}<pre>{{.Body}}</pre>
+{{end}}
+</details>
+
+<h2>Delete</h2>
+<div class="box">
+<p><form method="post" action="{{.Link}}/reports/delete"><button>Delete my reports</button></form>
+<span class="dim">Removes every report now. The hook keeps sending new ones.</span></p>
+<form method="post" action="{{.Link}}/leave">
+<p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
+<button>Leave and delete everything</button></p>
+<p class="dim">Deletes your hero, reports, computers and this page; your tokens stop working.</p>
+</form>
+</div>
+
+<h2>Who runs this</h2>
+<p>{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by the person who invited you.{{end}}
+It is a test among colleagues. The game has no page, list or command that shows anyone how much
+or when you work, and never will. Like any server owner, the operator could open the database
+itself; the reports above are all it would find.</p>
+</main>
+</body>
+</html>

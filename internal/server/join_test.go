@@ -19,11 +19,18 @@ func (e *env) invite(name string) string {
 	return code
 }
 
-func (e *env) do(method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+func (e *env) req(method, path, body string) *http.Request {
+	return httptest.NewRequest(method, path, strings.NewReader(body))
+}
+
+func (e *env) serve(req *http.Request) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	e.srv.ServeHTTP(rec, req)
 	return rec
+}
+
+func (e *env) do(method, path, body string) *httptest.ResponseRecorder {
+	return e.serve(e.req(method, path, body))
 }
 
 func TestJoin(t *testing.T) {

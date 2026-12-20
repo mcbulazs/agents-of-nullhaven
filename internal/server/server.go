@@ -35,6 +35,8 @@ type Server struct {
 	PublicURL string
 	// Operator names who runs the server, on the public pages.
 	Operator string
+	// ProtoURL, if set, links the battle prototype from the player page.
+	ProtoURL string
 
 	open *rate.Limiter // join and player pages, all clients together
 
@@ -60,6 +62,9 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	for _, name := range []string{"tw-hook.sh", "tw-hook.ps1"} {
 		s.mux.HandleFunc("GET /hook/"+name, s.getScript(name))
 	}
+	s.mux.HandleFunc("GET /p/{link}", s.getPlayer)
+	s.mux.HandleFunc("POST /p/{link}/reports/delete", s.postDeleteReports)
+	s.mux.HandleFunc("POST /p/{link}/leave", s.postLeave)
 	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
 	s.mux.HandleFunc("GET /debug", s.dev(s.getDebug))
 	s.mux.HandleFunc("GET /ws", s.dev(func(w http.ResponseWriter, r *http.Request) {
