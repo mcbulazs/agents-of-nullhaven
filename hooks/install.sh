@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Agents of Nullhaven installer for Claude Code (Linux/macOS). Needs bash, jq and curl.
 #
-#   curl -fsSL __TW_URL__/install.sh | bash -s -- YOUR-INVITE-CODE
+#   curl -fsSL __TW_URL__/install.sh | bash -s -- YOUR-INSTALL-CODE
+#
+# Get the command from your hero page: sign in with GitHub, then "Add a computer".
 #
 # What it does, and nothing else:
-#   1. trades the one-time invite code for this computer's token (the game server makes it)
+#   1. trades the one-time install code for this computer's token (the game server makes it)
 #   2. puts the hook in ~/.claude/hooks/tw-hook.sh and its settings in
 #      ~/.config/tokenworks/hook.env (readable by you only)
 #   3. adds the hook to ~/.claude/settings.json for three events (Stop, UserPromptSubmit,
@@ -27,8 +29,11 @@ die() {
 	exit 1
 }
 
-[ -n "$code" ] || die "usage: curl -fsSL $url/install.sh | bash -s -- YOUR-INVITE-CODE"
-[[ "$code" =~ ^[A-Za-z0-9_-]{1,128}$ ]] || die "that doesn't look like an invite code: $code"
+[ -n "$code" ] || die "usage: curl -fsSL $url/install.sh | bash -s -- YOUR-INSTALL-CODE (get it from your hero page: Add a computer)"
+case "$code" in
+aon_*) die "That's an invite code: open your invite link in a browser, sign in with GitHub, then use Add a computer on your hero page." ;;
+esac
+[[ "$code" =~ ^aoc_[a-z0-9]{1,100}$ ]] || die "that doesn't look like an install code (get one from your hero page: Add a computer)"
 for c in jq curl; do
 	command -v "$c" >/dev/null || die "needs $c: install it, then run this again"
 done
@@ -46,7 +51,7 @@ if [ -e "$settings" ] && ! jq -e 'type == "object"' "$settings" >/dev/null 2>&1;
 	die "$settings is not a JSON object; fix it (or move it away) and run this again"
 fi
 
-# 1. The invite code for a token.
+# 1. The install code for a token.
 echo "Joining $url ..."
 status=$(curl -sS --max-time 20 -o "$tmp/join" -w '%{http_code}' -H 'Content-Type: application/json' \
 	--data-binary "$(jq -nc --arg c "$code" '{code: $c}')" "$url/api/join") || die "can't reach $url"
@@ -55,7 +60,6 @@ if [ "$status" != 200 ]; then
 fi
 machine=$(jq -r '.machine | strings | select(test("^[a-z0-9][a-z0-9-]{0,31}$"))' "$tmp/join")
 token=$(jq -r '.token | strings | select(test("^tw_[a-z0-9]{1,125}$"))' "$tmp/join")
-page=$(jq -r '.page // "" | strings' "$tmp/join")
 [ -n "$machine" ] && [ -n "$token" ] || die "the server's answer made no sense"
 
 # 2. The hook and its config.
@@ -66,7 +70,6 @@ install -m 755 "$tmp/tw-hook.sh" "$hook"
 (
 	umask 077
 	printf 'TW_URL=%s\nTW_TOKEN=%s\nTW_MACHINE=%s\n' "$url" "$token" "$machine" >"$tmp/hook.env"
-	[ -z "$page" ] || printf 'TW_PAGE=%s\n' "$page" >>"$tmp/hook.env"
 )
 mv "$tmp/hook.env" "$conf"
 chmod 600 "$conf"
@@ -87,9 +90,7 @@ jq --arg cmd "~/.claude/hooks/tw-hook.sh" '
 # Write through the file (not mv): a settings.json that is a link into dotfiles stays a link.
 cat "$tmp/settings.new" >"$settings"
 echo "Hook installed: $hook (machine $machine)"
-if [ -n "$page" ]; then
-	echo "Your hero's page (keep it private, it is your login): $page"
-fi
+echo "Your hero: $url (sign in with GitHub)"
 
 # 4. The history question. Only this computer's own sessions are read (a project folder
 # named after a local path, "-home-..." or "-Users-..."); the newest three transcripts give
@@ -132,10 +133,4 @@ case "$answer" in
 esac
 
 echo
-if [ -n "$page" ]; then
-	echo "Your hero's page (keep it private, it is your login): $page"
-	echo "(also saved in $conf)"
-else
-	echo "Your hero's page is the link from your first install (in $conf on that computer)."
-fi
 echo "Send Claude Code a prompt: when it finishes, your hero gets a new card."

@@ -30,7 +30,6 @@ type Player struct {
 	ID        int64
 	Name      string
 	CreatedAt time.Time
-	HasLink   bool
 	GitHubID  int64 // 0 = no GitHub account yet
 	// GitHubLogin is the GitHub user name at the last sign-in ("" if none).
 	GitHubLogin string
@@ -65,90 +64,10 @@ func (s *Store) AddInvite(ctx context.Context, name string, codeHash []byte, now
 	return created, err
 }
 
-// Joined is what a used invite gave: the new machine, and whether linkHash became the
-// player's page link (only on their first machine).
+// Joined is what a used install code gave: the player and the new machine's name.
 type Joined struct {
 	Player  Player
 	Machine string
-	NewLink bool
-}
-
-// Join uses an invite code: it makes a machine named "<player>-<n>" with the token hash, for
-// the code's player, and gives the player linkHash as their page link if they have none.
-func (s *Store) Join(ctx context.Context, codeHash, tokenHash, linkHash []byte, now time.Time) (Joined, error) {
-	var j Joined
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		var inv int64
-		var expires int64
-		var used sql.NullInt64
-		var link []byte
-		var created int64
-		err := tx.QueryRowContext(ctx, `SELECT i.id, i.expires_at, i.used_at, p.id, p.name, p.link_hash, p.created_at
-			FROM invites i JOIN players p ON p.id = i.player_id WHERE i.code_hash = ?`, codeHash).
-			Scan(&inv, &expires, &used, &j.Player.ID, &j.Player.Name, &link, &created)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			return ErrNotFound
-		case err != nil:
-			return err
-		case used.Valid:
-			return ErrInviteUsed
-		case now.UnixMilli() > expires:
-			return ErrInviteExpired
-		}
-		j.Player.CreatedAt = time.UnixMilli(created).UTC()
-		if _, err := tx.ExecContext(ctx, "UPDATE invites SET used_at = ? WHERE id = ?", now.UnixMilli(), inv); err != nil {
-			return err
-		}
-		for n := 1; ; n++ {
-			name := fmt.Sprintf("%s-%d", j.Player.Name, n)
-			var taken int
-			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM machines WHERE name = ?", name).Scan(&taken); err != nil {
-				return err
-			}
-			if taken == 0 {
-				j.Machine = name
-				break
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO machines (name, token_hash, created_at, player_id) VALUES (?, ?, ?, ?)",
-			j.Machine, tokenHash, now.UnixMilli(), j.Player.ID); err != nil {
-			return err
-		}
-		if link == nil {
-			if _, err := tx.ExecContext(ctx, "UPDATE players SET link_hash = ? WHERE id = ?", linkHash, j.Player.ID); err != nil {
-				return err
-			}
-			j.NewLink = true
-		}
-		j.Player.HasLink = true
-		return nil
-	})
-	return j, err
-}
-
-// SetPlayerLink gives a player a new page link; the old one stops working.
-func (s *Store) SetPlayerLink(ctx context.Context, name string, linkHash []byte) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE players SET link_hash = ? WHERE name = ?", linkHash, name)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-// PlayerByLinkHash finds the player whose page link this is.
-func (s *Store) PlayerByLinkHash(ctx context.Context, linkHash []byte) (Player, error) {
-	ps, err := s.queryPlayers(ctx, "WHERE link_hash = ?", linkHash)
-	if err != nil {
-		return Player{}, err
-	}
-	if len(ps) == 0 {
-		return Player{}, ErrNotFound
-	}
-	return ps[0], nil
 }
 
 // Players lists all players by name.
@@ -157,7 +76,7 @@ func (s *Store) Players(ctx context.Context) ([]Player, error) {
 }
 
 func (s *Store) queryPlayers(ctx context.Context, tail string, args ...any) ([]Player, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, name, link_hash IS NOT NULL, created_at, github_id, github_login, public FROM players "+tail, args...)
+	rows, err := s.db.QueryContext(ctx, "SELECT id, name, created_at, github_id, github_login, public FROM players "+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +87,7 @@ func (s *Store) queryPlayers(ctx context.Context, tail string, args ...any) ([]P
 		var created int64
 		var gh sql.NullInt64
 		var login sql.NullString
-		if err := rows.Scan(&p.ID, &p.Name, &p.HasLink, &created, &gh, &login, &p.Public); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &created, &gh, &login, &p.Public); err != nil {
 			return nil, err
 		}
 		p.GitHubID, p.GitHubLogin = gh.Int64, login.String
@@ -386,7 +305,7 @@ func (s *Store) CreateInstallCode(ctx context.Context, playerID int64, codeHash 
 
 // JoinWithInstallCode spends an install code: it makes a machine named "<player>-<n>" with
 // the token hash for the code's player. Errors: ErrNotFound (unknown code), ErrInviteUsed,
-// ErrInviteExpired (the same errors as invites). Joined.NewLink is always false.
+// ErrInviteExpired (the same errors as invites).
 func (s *Store) JoinWithInstallCode(ctx context.Context, codeHash, machineTokenHash []byte, now time.Time) (Joined, error) {
 	var j Joined
 	err := s.tx(ctx, func(tx *sql.Tx) error {

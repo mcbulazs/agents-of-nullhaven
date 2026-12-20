@@ -24,6 +24,7 @@ type env struct {
 	now     time.Time
 	tokens  map[string]string // machine -> token
 	invites map[string]int    // invites made per player name
+	codes   int               // install codes made
 }
 
 func newEnv(t *testing.T) *env {

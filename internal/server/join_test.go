@@ -43,15 +43,20 @@ func (e *env) do(method, path, body string) *httptest.ResponseRecorder {
 func TestJoin(t *testing.T) {
 	e := newEnv(t)
 	e.srv.PublicURL = "https://aon.example.com/"
-	code := e.invite("anna")
+	code := e.installCode("anna", time.Hour)
 
 	rec := e.do("POST", "/api/join", `{"code":"`+code+`"}`)
 	if rec.Code != 200 {
 		t.Fatalf("join: %d %s", rec.Code, rec.Body)
 	}
-	var out struct{ Machine, Token, Page string }
+	var raw map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &raw)
+	if _, has := raw["page"]; has || len(raw) != 2 {
+		t.Fatalf("answer has more than machine and token: %v", raw)
+	}
+	var out struct{ Machine, Token string }
 	json.Unmarshal(rec.Body.Bytes(), &out)
-	if out.Machine != "anna-1" || !strings.HasPrefix(out.Token, "tw_") || out.Page != "" {
+	if out.Machine != "anna-1" || !strings.HasPrefix(out.Token, "tw_") {
 		t.Fatalf("join answer = %+v", out)
 	}
 	// The token works for reports.
@@ -59,27 +64,35 @@ func TestJoin(t *testing.T) {
 		t.Fatalf("report with the new token: %d %s", rr.Code, rr.Body)
 	}
 
+	expired := e.installCode("anna", -time.Minute)
+	invite := e.invite("anna")
 	for _, c := range []struct {
-		body string
-		want int
+		name, body string
+		want       int
+		msg        string
 	}{
-		{`{"code":"` + code + `"}`, http.StatusGone},       // used
-		{`{"code":"aon_zzzzzzzzzzzzzzzzzzzzzzzzzz"}`, 404}, // unknown
-		{`{"code":"nope"}`, 400},
-		{`{"code":"` + code + `","x":1}`, 400},
-		{`{"code":` + strings.Repeat(" ", 2000) + `""}`, 413},
+		{"used", `{"code":"` + code + `"}`, http.StatusGone, "already used"},
+		{"expired", `{"code":"` + expired + `"}`, http.StatusGone, "expired"},
+		{"unknown", `{"code":"aoc_zzzzzzzzzzzzzzzzzzzzzzzzzz"}`, 404, "unknown"},
+		{"invite", `{"code":"` + invite + `"}`, 400, "that's an invite: open it in a browser to sign in, then use Add a computer on your hero page"},
+		{"nonsense", `{"code":"nope"}`, 400, "bad code"},
+		{"extra field", `{"code":"` + code + `","x":1}`, 400, "bad code"},
+		{"too big", `{"code":` + strings.Repeat(" ", 2000) + `""}`, 413, ""},
 	} {
-		if rec := e.do("POST", "/api/join", c.body); rec.Code != c.want {
-			t.Errorf("join %.40q: %d, want %d", c.body, rec.Code, c.want)
+		rec := e.do("POST", "/api/join", c.body)
+		if rec.Code != c.want || !strings.Contains(rec.Body.String(), c.msg) {
+			t.Errorf("%s: %d %s, want %d with %q", c.name, rec.Code, rec.Body, c.want, c.msg)
 		}
+	}
+	// The refused invite is still good for signing up.
+	if rec := e.do("GET", "/invite/"+invite, ""); rec.Code == 410 || rec.Code == 404 {
+		t.Errorf("invite spent by /api/join: %d", rec.Code)
 	}
 
 	// A second computer.
-	code2 := "aon_" + strings.Repeat("q", 26)
-	e.st.AddInvite(context.Background(), "anna", e.srv.hasher.Hash(code2), e.now, e.now.Add(time.Hour))
-	rec = e.do("POST", "/api/join", `{"code":"`+code2+`"}`)
+	rec = e.do("POST", "/api/join", `{"code":"`+e.installCode("anna", time.Hour)+`"}`)
 	json.Unmarshal(rec.Body.Bytes(), &out)
-	if rec.Code != 200 || out.Machine != "anna-2" || out.Page != "" {
+	if rec.Code != 200 || out.Machine != "anna-2" {
 		t.Fatalf("second join: %d %+v", rec.Code, out)
 	}
 }

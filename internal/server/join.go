@@ -45,8 +45,9 @@ func (s *Server) base(r *http.Request) string {
 	return "http://localhost"
 }
 
-// postJoin trades a one-time invite code for a machine token (shown once; only its hash is
-// kept). A5.5 moves it to install codes.
+// postJoin trades a one-time install code (aoc_..., from the hero page) for a machine token
+// (shown once; only its hash is kept). Invite codes (aon_...) are for signing up in a
+// browser and are refused here with a pointer.
 func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 	if !s.allowJoin() {
 		w.Header().Set("Retry-After", "1")
@@ -63,30 +64,36 @@ func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil || !reCode.MatchString(in.Code) {
-		httpError(w, http.StatusBadRequest, "that is not an invite code")
+	if err := dec.Decode(&in); err != nil {
+		httpError(w, http.StatusBadRequest, "bad code")
 		return
 	}
-	// The store still wants a link hash; nobody holds the secret behind this one.
-	tok, unusedLink := auth.NewToken(), auth.NewSecret("pl_", 32)
-	j, err := s.store.Join(r.Context(), s.hasher.Hash(in.Code), s.hasher.Hash(tok), s.hasher.Hash(unusedLink), s.now().UTC())
+	if !reInstall.MatchString(in.Code) {
+		if reCode.MatchString(in.Code) {
+			httpError(w, http.StatusBadRequest, "that's an invite: open it in a browser to sign in, then use Add a computer on your hero page")
+		} else {
+			httpError(w, http.StatusBadRequest, "bad code")
+		}
+		return
+	}
+	tok := auth.NewToken()
+	j, err := s.store.JoinWithInstallCode(r.Context(), s.hasher.Hash(in.Code), s.hasher.Hash(tok), s.now().UTC())
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		httpError(w, http.StatusNotFound, "unknown invite code")
+		httpError(w, http.StatusNotFound, "unknown install code")
 		return
 	case errors.Is(err, store.ErrInviteUsed):
-		httpError(w, http.StatusGone, "this invite code was already used: ask for a new one")
+		httpError(w, http.StatusGone, "this install code was already used: make a new one on your hero page")
 		return
 	case errors.Is(err, store.ErrInviteExpired):
-		httpError(w, http.StatusGone, "this invite code has expired: ask for a new one")
+		httpError(w, http.StatusGone, "this install code has expired: make a new one on your hero page")
 		return
 	case err != nil:
 		s.internal(w, err)
 		return
 	}
-	out := map[string]string{"machine": j.Machine, "token": tok, "page": ""}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, map[string]string{"machine": j.Machine, "token": tok})
 }
 
 // getScript serves a hook script or installer, with the server's address filled in.

@@ -84,11 +84,7 @@ func TestInviteBindsExistingHero(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
 	// The operator's own hero: made by the old flow, with a machine and reports.
-	s.AddInvite(ctx, "me", []byte("old"), t0, t0.Add(time.Hour))
-	j, err := s.Join(ctx, []byte("old"), []byte("tok"), []byte("link"), t0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	j := machineFor(t, s, "me", []byte("tok"), t0)
 	m, _ := s.MachineByTokenHash(ctx, []byte("tok"))
 	if _, err := s.RecordReport(ctx, Report{MachineID: m.ID, Session: "s", Turn: "t", V: 1, Agent: "claude-code",
 		Start: t0, End: t0.Add(time.Minute), Body: "{}", ReceivedAt: t0}); err != nil {

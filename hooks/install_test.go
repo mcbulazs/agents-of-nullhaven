@@ -36,20 +36,55 @@ func newGame(t *testing.T) *game {
 	t.Cleanup(func() { st.Close() })
 	h, _ := auth.NewHasher(strings.Repeat("p", 32))
 	// The fixture's turns end on 2026-12-18 by 10:45 UTC.
-	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
-	ts := httptest.NewServer(server.New(st, h, func() time.Time { return now }))
+	ts := httptest.NewServer(server.New(st, h, func() time.Time { return gameNow }))
 	t.Cleanup(ts.Close)
 	return &game{st: st, h: h, url: ts.URL}
 }
 
+var gameNow = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
+// invite makes a sign-up invite (aon_) for the player: not accepted by the installers.
 func (g *game) invite(t *testing.T, player string) string {
-	g.n++
 	code := auth.NewSecret(server.InvitePrefix, 16)
-	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
-	if _, err := g.st.AddInvite(context.Background(), player, g.h.Hash(code), now, now.Add(time.Hour)); err != nil {
+	if _, err := g.st.AddInvite(context.Background(), player, g.h.Hash(code), gameNow, gameNow.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	return code
+}
+
+// install makes an install code (aoc_) for the player, as the hero page does; a new player
+// is made through an invite first.
+func (g *game) install(t *testing.T, player string) string {
+	return g.installFor(t, player, time.Hour)
+}
+
+func (g *game) installFor(t *testing.T, player string, ttl time.Duration) string {
+	ctx := context.Background()
+	find := func() (int64, bool) {
+		ps, _ := g.st.Players(ctx)
+		for _, p := range ps {
+			if p.Name == player {
+				return p.ID, true
+			}
+		}
+		return 0, false
+	}
+	id, ok := find()
+	if !ok {
+		g.invite(t, player)
+		id, _ = find()
+	}
+	code := auth.NewSecret(server.InstallPrefix, 16)
+	if err := g.st.CreateInstallCode(ctx, id, g.h.Hash(code), gameNow, gameNow.Add(ttl)); err != nil {
+		t.Fatal(err)
+	}
+	return code
+}
+
+// codeState says whether an install code is still unspent.
+func (g *game) unspent(t *testing.T, code string) bool {
+	_, err := g.st.JoinWithInstallCode(context.Background(), g.h.Hash(code), g.h.Hash("probe"), gameNow)
+	return err == nil
 }
 
 // fakeHome is a home folder with Claude Code settings (another hook already in it) and the
@@ -149,7 +184,7 @@ func TestInstall(t *testing.T) {
 		t.Run(in.name, func(t *testing.T) {
 			g := newGame(t)
 			home := fakeHome(t)
-			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
 
 			n, cfg := twHooks(t, home)
 			if n["Stop"] != 1 || n["UserPromptSubmit"] != 1 || n["SessionEnd"] != 1 || n["Stop other"] != 1 || cfg["theme"] != "dark" {
@@ -173,8 +208,11 @@ func TestInstall(t *testing.T) {
 					t.Errorf("config mode %v", st.Mode().Perm())
 				}
 			}
-			// The server hands out no page link any more (A5.5 reworks the installer's text).
-			if strings.Contains(string(conf), "TW_PAGE") || strings.Contains(out, "/p/pl_") {
+			// No page links any more: the player signs in with GitHub.
+			if !strings.Contains(out, "Your hero: "+g.url+" (sign in with GitHub)") {
+				t.Errorf("no sign-in pointer:\n%s", out)
+			}
+			if strings.Contains(string(conf), "TW_PAGE") || strings.Contains(out, "/p/") {
 				t.Errorf("page link still handed out:\n%s", out)
 			}
 
@@ -190,14 +228,15 @@ func TestInstall(t *testing.T) {
 			}
 
 			// A second computer of the same player, history declined: hooks not doubled,
-			// no new page link.
-			out = runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "no")
+			// named anna-2.
+			out = runInstall(t, in.cmd(g, home, g.install(t, "anna")), "no")
 			if n, _ := twHooks(t, home); n["Stop"] != 1 || n["SessionEnd"] != 1 {
 				t.Fatalf("hooks doubled: %v", n)
 			}
 			conf, _ = os.ReadFile(in.conf(home))
-			if !strings.Contains(string(conf), "TW_MACHINE=anna-2") || strings.Contains(string(conf), "TW_PAGE") {
-				t.Errorf("second install config:\n%s", conf)
+			if !strings.Contains(string(conf), "TW_MACHINE=anna-2") || strings.Contains(string(conf), "TW_PAGE") ||
+				strings.Contains(out, "/p/") || !strings.Contains(out, "Your hero: "+g.url) {
+				t.Errorf("second install config:\n%s\n%s", conf, out)
 			}
 			if rs, _ := g.st.PlayerReports(context.Background(), p[0].ID); len(rs) != 3 {
 				t.Errorf("declined history still sent: %d reports", len(rs))
@@ -213,7 +252,7 @@ func TestInstallRefusesBadSettings(t *testing.T) {
 			home := fakeHome(t)
 			settings := filepath.Join(home, ".claude", "settings.json")
 			os.WriteFile(settings, []byte("{ not json"), 0o644)
-			code := g.invite(t, "bob")
+			code := g.install(t, "bob")
 			cmd := in.cmd(g, home, code)
 			cmd.Env = append(cmd.Env, "TW_HISTORY=no")
 			out, _ := cmd.CombinedOutput()
@@ -224,8 +263,8 @@ func TestInstallRefusesBadSettings(t *testing.T) {
 				t.Fatal("bad settings.json was changed")
 			}
 			// The code was not used up.
-			if p, _ := g.st.Players(context.Background()); len(p) != 1 || p[0].HasLink {
-				t.Fatalf("code used although nothing was installed: %+v", p)
+			if !g.unspent(t, code) {
+				t.Fatal("code used up although nothing was installed")
 			}
 		})
 	}
@@ -235,15 +274,55 @@ func TestInstallBadCode(t *testing.T) {
 	for _, in := range installers(t) {
 		t.Run(in.name, func(t *testing.T) {
 			g := newGame(t)
+			used := g.install(t, "anna")
+			runInstall(t, in.cmd(g, fakeHome(t), used), "no")
+			expired := g.installFor(t, "anna", -time.Minute)
+			invite := g.invite(t, "anna")
+			for _, c := range []struct{ name, code, want string }{
+				{"unknown", "aoc_unknowncode", "unknown install code"},
+				{"used", used, "already used"},
+				{"expired", expired, "expired"},
+				{"nonsense", "hello", "doesn't look like an install code"},
+			} {
+				home := fakeHome(t)
+				before, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+				cmd := in.cmd(g, home, c.code)
+				cmd.Env = append(cmd.Env, "TW_HISTORY=no")
+				out, _ := cmd.CombinedOutput()
+				if !strings.Contains(string(out), "install: ") || !strings.Contains(string(out), c.want) {
+					t.Errorf("%s: no clear error:\n%s", c.name, out)
+				}
+				after, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+				if string(before) != string(after) {
+					t.Errorf("%s: settings.json changed", c.name)
+				}
+				if _, err := os.Stat(in.conf(home)); err == nil {
+					t.Errorf("%s: hook.env written", c.name)
+				}
+			}
+
+			// An invite is refused before any network call, with a pointer to the browser.
 			home := fakeHome(t)
-			cmd := in.cmd(g, home, "aon_unknowncode")
+			before, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+			cmd := in.cmd(g, home, invite)
 			cmd.Env = append(cmd.Env, "TW_HISTORY=no")
 			out, _ := cmd.CombinedOutput()
-			if !strings.Contains(string(out), "unknown invite code") {
-				t.Fatalf("no clear error:\n%s", out)
+			if !strings.Contains(string(out), "That's an invite code: open your invite link in a browser, sign in with GitHub, then use Add a computer on your hero page.") {
+				t.Fatalf("invite not refused with the pointer:\n%s", out)
 			}
-			if n, _ := twHooks(t, home); n["Stop"] != 0 {
-				t.Fatal("hooks added with a bad code")
+			if strings.Contains(string(out), "Joining") {
+				t.Errorf("network call before refusing:\n%s", out)
+			}
+			after, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+			if string(before) != string(after) {
+				t.Error("settings.json changed by a refused invite")
+			}
+			if _, err := os.Stat(in.conf(home)); err == nil {
+				t.Error("hook.env written for an invite")
+			}
+			// The invite is still good for signing up.
+			if _, err := g.st.SignUp(context.Background(), g.h.Hash(invite), 5, "anna-gh", gameNow); err != nil {
+				t.Errorf("invite spent by the installer: %v", err)
 			}
 		})
 	}
@@ -257,7 +336,7 @@ func TestInstallEdgeCases(t *testing.T) {
 			g := newGame(t)
 			home := fakeHome(t)
 			os.RemoveAll(filepath.Join(home, ".claude", "projects"))
-			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
 			if !strings.Contains(out, "training card") {
 				t.Fatalf("output:\n%s", out)
 			}
@@ -270,7 +349,7 @@ func TestInstallEdgeCases(t *testing.T) {
 			for i := range 3000 {
 				os.WriteFile(filepath.Join(proj, strings.Repeat("0", 4)+string(rune('a'+i%26))+strings.Repeat("x", i%40)+string(rune('A'+i/26%26))+string(rune('a'+i/676))+".jsonl"), nil, 0o644)
 			}
-			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
 			if !strings.Contains(out, "Your hero") { // A5.5: the new sign-in text
 				t.Fatalf("no closing text:\n%s", out)
 			}
@@ -285,7 +364,7 @@ func TestInstallEdgeCases(t *testing.T) {
 			if err := os.Symlink(real, link); err != nil {
 				t.Fatal(err)
 			}
-			runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "no")
+			runInstall(t, in.cmd(g, home, g.install(t, "anna")), "no")
 			if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 				t.Fatalf("settings.json is no longer a link: %v", err)
 			}

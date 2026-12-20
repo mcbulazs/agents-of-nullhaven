@@ -20,8 +20,6 @@ commands:
   invite [-days N] <player>
                          make a one-time install code for a player (new or not) and print
                          the install commands; each code joins one computer
-  link <player>          give a player a new page link (the old one stops working); for a
-                         player who hasn't joined yet, their install then prints no link
   players                list players and their machines
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only)
@@ -47,8 +45,6 @@ func main() {
 		err = replayCmd(os.Args[2:])
 	case "invite":
 		err = inviteCmd(os.Args[2:])
-	case "link":
-		err = linkCmd(os.Args[2:])
 	case "players":
 		err = playersCmd(os.Args[2:])
 	case "cards":

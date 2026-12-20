@@ -13,7 +13,6 @@ import (
 
 	"github.com/mcbulazs/tokenworks/internal/auth"
 	"github.com/mcbulazs/tokenworks/internal/server"
-	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
 // playerName leaves room for "-<n>" in a machine name (32).
@@ -55,26 +54,6 @@ func inviteCmd(args []string) error {
 	return nil
 }
 
-func linkCmd(args []string) error {
-	if len(args) != 1 {
-		fail(errors.New("link: give one player name"))
-	}
-	st, h, err := open()
-	if err != nil {
-		return err
-	}
-	defer st.Close()
-	link := auth.NewSecret("pl_", 32) // A5.6 removes this command
-	if err := st.SetPlayerLink(context.Background(), args[0], h.Hash(link)); errors.Is(err, store.ErrNotFound) {
-		return fmt.Errorf("no player %q", args[0])
-	} else if err != nil {
-		return err
-	}
-	fmt.Fprintln(os.Stderr, "the old link no longer works; send this one privately:")
-	fmt.Printf("%s/p/%s\n", strings.TrimRight(env("PUBLIC_URL", "https://YOUR-SERVER"), "/"), link)
-	return nil
-}
-
 // playersCmd lists players and machines: names and dates only, never their turns.
 func playersCmd(args []string) error {
 	if len(args) != 0 {
@@ -105,11 +84,7 @@ func playersCmd(args []string) error {
 			}
 			names = append(names, n)
 		}
-		joined := "not yet"
-		if p.HasLink {
-			joined = p.CreatedAt.Format(time.DateOnly)
-		}
-		fmt.Fprintf(w, "%s\t%s\t%s\n", p.Name, joined, strings.Join(names, ", "))
+		fmt.Fprintf(w, "%s\t%s\t%s\n", p.Name, p.CreatedAt.Format(time.DateOnly), strings.Join(names, ", "))
 	}
 	return w.Flush()
 }

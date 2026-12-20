@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -113,11 +114,37 @@ func (e *env) signedUp(gh *fakeGitHub, name string, id int64, login string) *bro
 	return b
 }
 
-// join makes a machine for the player (they must not have a GitHub account yet) and
-// returns its token. The player is created by the invite.
+// installCode makes an install code for the player (made if new, by an invite) and returns it.
+func (e *env) installCode(name string, ttl time.Duration) string {
+	e.t.Helper()
+	ctx := context.Background()
+	find := func() (int64, bool) {
+		ps, _ := e.st.Players(ctx)
+		for _, p := range ps {
+			if p.Name == name {
+				return p.ID, true
+			}
+		}
+		return 0, false
+	}
+	id, ok := find()
+	if !ok {
+		e.invite(name)
+		id, _ = find()
+	}
+	e.codes++
+	code := fmt.Sprintf("aoc_%s%04d", strings.Repeat(name[:1], 20), e.codes)
+	if err := e.st.CreateInstallCode(ctx, id, e.srv.hasher.Hash(code), e.now, e.now.Add(ttl)); err != nil {
+		e.t.Fatal(err)
+	}
+	return code
+}
+
+// join makes a machine for the player (they must not have a GitHub account yet, unless they
+// exist already) and returns its token.
 func (e *env) join(name string) string {
 	e.t.Helper()
-	rec := e.do("POST", "/api/join", `{"code":"`+e.invite(name)+`"}`)
+	rec := e.do("POST", "/api/join", `{"code":"`+e.installCode(name, time.Hour)+`"}`)
 	var out struct{ Token string }
 	json.Unmarshal(rec.Body.Bytes(), &out)
 	if rec.Code != 200 {

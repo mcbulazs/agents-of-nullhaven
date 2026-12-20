@@ -1,9 +1,11 @@
 # Agents of Nullhaven installer for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
 #
-#   & ([scriptblock]::Create((irm __TW_URL__/install.ps1))) YOUR-INVITE-CODE
+#   & ([scriptblock]::Create((irm __TW_URL__/install.ps1))) YOUR-INSTALL-CODE
+#
+# Get the command from your hero page: sign in with GitHub, then "Add a computer".
 #
 # What it does, and nothing else:
-#   1. trades the one-time invite code for this computer's token (the game server makes it)
+#   1. trades the one-time install code for this computer's token (the game server makes it)
 #   2. puts the hook in %USERPROFILE%\.claude\hooks\tw-hook.ps1 and its settings in
 #      %APPDATA%\tokenworks\hook.env
 #   3. adds the hook to %USERPROFILE%\.claude\settings.json for three events (Stop,
@@ -32,8 +34,14 @@ function Write-Utf8([string]$path, [string]$text) {
 }
 
 try {
-    if ($Code -cnotmatch '^[A-Za-z0-9_-]{1,128}$') {
-        throw "usage: & ([scriptblock]::Create((irm $url/install.ps1))) YOUR-INVITE-CODE"
+    if ($Code -cmatch '^aon_') {
+        throw "That's an invite code: open your invite link in a browser, sign in with GitHub, then use Add a computer on your hero page."
+    }
+    if (-not $Code) {
+        throw "usage: & ([scriptblock]::Create((irm $url/install.ps1))) YOUR-INSTALL-CODE (get it from your hero page: Add a computer)"
+    }
+    if ($Code -cnotmatch '^aoc_[a-z0-9]{1,100}$') {
+        throw "that doesn't look like an install code (get one from your hero page: Add a computer)"
     }
     # Windows PowerShell 5.1 may not offer TLS 1.2 by default.
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -55,13 +63,13 @@ try {
         }
     }
 
-    # 1. The invite code for a token.
+    # 1. The install code for a token.
     Write-Host "Joining $url ..."
     try {
         $join = Invoke-RestMethod -Method Post -Uri "$url/api/join" -ContentType 'application/json' `
             -Body (@{ code = $Code } | ConvertTo-Json -Compress) -TimeoutSec 20 -UseBasicParsing
     } catch { throw "the server said: $(Get-ErrorText $_)" }
-    $machine = [string]$join.machine; $token = [string]$join.token; $page = [string]$join.page
+    $machine = [string]$join.machine; $token = [string]$join.token
     if ($machine -cnotmatch '^[a-z0-9][a-z0-9-]{0,31}$' -or $token -cnotmatch '^tw_[a-z0-9]{1,125}$') {
         throw "the server's answer made no sense"
     }
@@ -73,7 +81,6 @@ try {
     if (-not $script.StartsWith('# Agents of Nullhaven hook')) { throw "the hook download looks wrong" }
     Write-Utf8 $hook $script
     $lines = "TW_URL=$url`r`nTW_TOKEN=$token`r`nTW_MACHINE=$machine`r`n"
-    if ($page) { $lines += "TW_PAGE=$page`r`n" }
     Write-Utf8 $conf $lines
 
     # 3. Claude Code's settings: add the hook once per event, keep everything else.
@@ -97,7 +104,7 @@ try {
     }
     Write-Utf8 $settings ($cfg | ConvertTo-Json -Depth 32)
     Write-Host "Hook installed: $hook (machine $machine)"
-    if ($page) { Write-Host "Your hero's page (keep it private, it is your login): $page" }
+    Write-Host "Your hero: $url (sign in with GitHub)"
 
     # 4. The history question. Only this computer's own sessions are read (a project folder
     # named after a local path, "C--Users-..."); the newest three transcripts give the last
@@ -145,12 +152,6 @@ try {
     }
 
     Write-Host ''
-    if ($page) {
-        Write-Host "Your hero's page (keep it private, it is your login): $page"
-        Write-Host "(also saved in $conf)"
-    } else {
-        Write-Host "Your hero's page is the link from your first install (in $conf on that computer)."
-    }
     Write-Host 'Send Claude Code a prompt: when it finishes, your hero gets a new card.'
 } catch {
     Write-Host "install: $($_.Exception.Message)" -ForegroundColor Red
