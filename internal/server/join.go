@@ -18,7 +18,6 @@ import (
 // Prefixes of the secrets a player holds.
 const (
 	InvitePrefix = "aon_"
-	LinkPrefix   = "pl_"
 )
 
 var (
@@ -43,8 +42,8 @@ func (s *Server) base(r *http.Request) string {
 	return "http://localhost"
 }
 
-// postJoin trades a one-time invite code for a machine token and, on the player's first
-// machine, their page link. Both are shown once and only their hashes are kept.
+// postJoin trades a one-time invite code for a machine token (shown once; only its hash is
+// kept). A5.5 moves it to install codes.
 func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 	if !s.allowJoin() {
 		w.Header().Set("Retry-After", "1")
@@ -65,8 +64,9 @@ func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, "that is not an invite code")
 		return
 	}
-	tok, link := auth.NewToken(), auth.NewSecret(LinkPrefix, 32)
-	j, err := s.store.Join(r.Context(), s.hasher.Hash(in.Code), s.hasher.Hash(tok), s.hasher.Hash(link), s.now().UTC())
+	// The store still wants a link hash; nobody holds the secret behind this one.
+	tok, unusedLink := auth.NewToken(), auth.NewSecret("pl_", 32)
+	j, err := s.store.Join(r.Context(), s.hasher.Hash(in.Code), s.hasher.Hash(tok), s.hasher.Hash(unusedLink), s.now().UTC())
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		httpError(w, http.StatusNotFound, "unknown invite code")
@@ -82,9 +82,6 @@ func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]string{"machine": j.Machine, "token": tok, "page": ""}
-	if j.NewLink {
-		out["page"] = s.base(r) + "/p/" + link
-	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
 }

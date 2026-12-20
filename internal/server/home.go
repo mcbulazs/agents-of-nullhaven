@@ -5,6 +5,8 @@ import (
 	"net/http"
 )
 
+const cspHeader = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
 var homeTmpl = template.Must(template.ParseFS(templates, "templates/home.html", "templates/style.css.html"))
 
 // getHome is the public front page of a game server (not a dev server): what the game is,
@@ -19,6 +21,10 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if _, ok := s.signedIn(r); ok {
+		http.Redirect(w, r, "/hero", http.StatusSeeOther)
+		return
+	}
 	s.html(w, homeTmpl, map[string]string{"Operator": s.Operator})
 }
 
@@ -30,7 +36,7 @@ func (s *Server) html(w http.ResponseWriter, t *template.Template, data any) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", cspHeader)
 	if err := t.Execute(w, data); err != nil {
 		s.internal(w, err)
 	}

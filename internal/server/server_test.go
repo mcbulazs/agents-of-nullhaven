@@ -18,11 +18,12 @@ import (
 var t0 = time.Date(2026, 12, 18, 14, 0, 0, 0, time.UTC)
 
 type env struct {
-	t      *testing.T
-	srv    *Server
-	st     *store.Store
-	now    time.Time
-	tokens map[string]string // machine -> token
+	t       *testing.T
+	srv     *Server
+	st      *store.Store
+	now     time.Time
+	tokens  map[string]string // machine -> token
+	invites map[string]int    // invites made per player name
 }
 
 func newEnv(t *testing.T) *env {

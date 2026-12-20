@@ -64,7 +64,7 @@ func linkCmd(args []string) error {
 		return err
 	}
 	defer st.Close()
-	link := auth.NewSecret(server.LinkPrefix, 32)
+	link := auth.NewSecret("pl_", 32) // A5.6 removes this command
 	if err := st.SetPlayerLink(context.Background(), args[0], h.Hash(link)); errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("no player %q", args[0])
 	} else if err != nil {

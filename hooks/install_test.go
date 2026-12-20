@@ -163,7 +163,7 @@ func TestInstall(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"TW_URL=" + g.url, "TW_TOKEN=tw_", "TW_MACHINE=anna-1", "TW_PAGE=" + g.url + "/p/pl_"} {
+			for _, want := range []string{"TW_URL=" + g.url, "TW_TOKEN=tw_", "TW_MACHINE=anna-1"} {
 				if !strings.Contains(string(conf), want) {
 					t.Errorf("config lacks %q:\n%s", want, conf)
 				}
@@ -173,8 +173,9 @@ func TestInstall(t *testing.T) {
 					t.Errorf("config mode %v", st.Mode().Perm())
 				}
 			}
-			if !strings.Contains(out, g.url+"/p/pl_") {
-				t.Errorf("page link not printed:\n%s", out)
+			// The server hands out no page link any more (A5.5 reworks the installer's text).
+			if strings.Contains(string(conf), "TW_PAGE") || strings.Contains(out, "/p/pl_") {
+				t.Errorf("page link still handed out:\n%s", out)
 			}
 
 			// History: the last three turns of the fixture, as the hook would send them.
@@ -257,7 +258,7 @@ func TestInstallEdgeCases(t *testing.T) {
 			home := fakeHome(t)
 			os.RemoveAll(filepath.Join(home, ".claude", "projects"))
 			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
-			if !strings.Contains(out, "training card") || !strings.Contains(out, g.url+"/p/pl_") {
+			if !strings.Contains(out, "training card") {
 				t.Fatalf("output:\n%s", out)
 			}
 		})
@@ -270,8 +271,8 @@ func TestInstallEdgeCases(t *testing.T) {
 				os.WriteFile(filepath.Join(proj, strings.Repeat("0", 4)+string(rune('a'+i%26))+strings.Repeat("x", i%40)+string(rune('A'+i/26%26))+string(rune('a'+i/676))+".jsonl"), nil, 0o644)
 			}
 			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
-			if !strings.Contains(out, g.url+"/p/pl_") {
-				t.Fatalf("no page link:\n%s", out)
+			if !strings.Contains(out, "Your hero") { // A5.5: the new sign-in text
+				t.Fatalf("no closing text:\n%s", out)
 			}
 		})
 		t.Run(in.name+"/odd settings", func(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/mcbulazs/tokenworks/internal/auth"
+	"github.com/mcbulazs/tokenworks/internal/ghauth"
 	"github.com/mcbulazs/tokenworks/internal/store"
 	"github.com/mcbulazs/tokenworks/internal/web"
 )
@@ -35,6 +36,8 @@ type Server struct {
 	PublicURL string
 	// Operator names who runs the server, on the public pages.
 	Operator string
+	// GitHub, if set and configured, is the sign-in; without it /login answers 503.
+	GitHub *ghauth.Client
 	// ProtoURL, if set, links the battle prototype from the player page.
 	ProtoURL string
 
@@ -62,9 +65,13 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	for _, name := range []string{"tw-hook.sh", "tw-hook.ps1"} {
 		s.mux.HandleFunc("GET /hook/"+name, s.getScript(name))
 	}
-	s.mux.HandleFunc("GET /p/{link}", s.getPlayer)
-	s.mux.HandleFunc("POST /p/{link}/reports/delete", s.postDeleteReports)
-	s.mux.HandleFunc("POST /p/{link}/leave", s.postLeave)
+	s.mux.HandleFunc("GET /login", s.getLogin)
+	s.mux.HandleFunc("GET /invite/{code}", s.getInvite)
+	s.mux.HandleFunc("GET /auth/github/callback", s.getCallback)
+	s.mux.HandleFunc("POST /logout", s.postLogout)
+	s.mux.HandleFunc("GET /hero", s.getHero)
+	s.mux.HandleFunc("POST /hero/reports/delete", s.postDeleteReports)
+	s.mux.HandleFunc("POST /hero/leave", s.postLeave)
 	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
 	s.mux.HandleFunc("GET /debug", s.dev(s.getDebug))
 	s.mux.HandleFunc("GET /ws", s.dev(func(w http.ResponseWriter, r *http.Request) {

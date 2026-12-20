@@ -12,7 +12,14 @@ import (
 
 func (e *env) invite(name string) string {
 	e.t.Helper()
+	if e.invites == nil {
+		e.invites = map[string]int{}
+	}
 	code := "aon_" + strings.Repeat(name[:1], 26)
+	if n := e.invites[name]; n > 0 { // a later invite for the same player
+		code = "aon_" + strings.Repeat(name[:1], 20) + strings.Repeat("0", 5) + string(rune('a'+n))
+	}
+	e.invites[name]++
 	if _, err := e.st.AddInvite(context.Background(), name, e.srv.hasher.Hash(code), e.now, e.now.Add(7*24*time.Hour)); err != nil {
 		e.t.Fatal(err)
 	}
@@ -44,7 +51,7 @@ func TestJoin(t *testing.T) {
 	}
 	var out struct{ Machine, Token, Page string }
 	json.Unmarshal(rec.Body.Bytes(), &out)
-	if out.Machine != "anna-1" || !strings.HasPrefix(out.Token, "tw_") || !strings.HasPrefix(out.Page, "https://aon.example.com/p/pl_") {
+	if out.Machine != "anna-1" || !strings.HasPrefix(out.Token, "tw_") || out.Page != "" {
 		t.Fatalf("join answer = %+v", out)
 	}
 	// The token works for reports.
@@ -67,7 +74,7 @@ func TestJoin(t *testing.T) {
 		}
 	}
 
-	// A second computer: no new page link.
+	// A second computer.
 	code2 := "aon_" + strings.Repeat("q", 26)
 	e.st.AddInvite(context.Background(), "anna", e.srv.hasher.Hash(code2), e.now, e.now.Add(time.Hour))
 	rec = e.do("POST", "/api/join", `{"code":"`+code2+`"}`)
