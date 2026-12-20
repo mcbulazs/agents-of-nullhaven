@@ -14,7 +14,7 @@ const usage = `usage: tokenworks <command> [args]
 commands:
   serve                  run the HTTP server
   token add <machine>    create a machine's token, or replace it (prints it once)
-  token list             list machines
+  token list             list machines (the last report time only with DEV=1)
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
   invite [-days N] [-url BASE] <player>
@@ -22,14 +22,16 @@ commands:
                          signed in yet) and print it; they open it and sign in with GitHub
   players                list players: GitHub login, public or private hero, computers
   cards [-since DAY] [-db PATH] [-reports FILE]...
-                         print encounter cards, kind shares and personality (db read-only)
+                         print encounter cards, kind shares and personality (db read-only;
+                         -db only with DEV=1: it lists every player's turns)
   grant [-credits N] [-rp N] [-research a,b]
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
 environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required),
   PUBLIC_URL (the server's address: installers, invite links, GitHub callback), OPERATOR (who
   runs it, on the pages), GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET (sign-in with GitHub; unset = off),
-  DEV=1 (debug page and the shelved factory: never on a server with players)
+  DEV=1 (debug page, the shelved factory, token list's last report time and cards -db: never
+  on a server with players)
 `
 
 func main() {

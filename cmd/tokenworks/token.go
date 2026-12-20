@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"text/tabwriter"
@@ -55,20 +56,35 @@ func tokenCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "MACHINE\tCREATED\tLAST SEEN\tSTATUS")
-		for _, m := range ms {
-			seen, status := "never", "active"
-			if !m.LastSeen.IsZero() {
-				seen = m.LastSeen.Format(time.DateTime)
-			}
-			if m.Revoked {
-				status = "revoked"
-			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Name, m.CreatedAt.Format(time.DateTime), seen, status)
-		}
-		return w.Flush()
+		return listMachines(os.Stdout, ms, os.Getenv("DEV") == "1")
 	}
 	fail(fmt.Errorf("token: bad arguments %q", args))
 	return nil
+}
+
+// listMachines prints the machines. The last report time only on a dev server (DEV=1): on
+// a server with players it would tell the operator when each colleague last worked
+// (game-loop.md 7).
+func listMachines(out io.Writer, ms []store.Machine, dev bool) error {
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	if dev {
+		fmt.Fprintln(w, "MACHINE\tCREATED\tLAST SEEN\tSTATUS")
+	} else {
+		fmt.Fprintln(w, "MACHINE\tCREATED\tSTATUS")
+	}
+	for _, m := range ms {
+		seen, status := "never", "active"
+		if !m.LastSeen.IsZero() {
+			seen = m.LastSeen.Format(time.DateTime)
+		}
+		if m.Revoked {
+			status = "revoked"
+		}
+		if dev {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", m.Name, m.CreatedAt.Format(time.DateTime), seen, status)
+		} else {
+			fmt.Fprintf(w, "%s\t%s\t%s\n", m.Name, m.CreatedAt.Format(time.DateTime), status)
+		}
+	}
+	return w.Flush()
 }

@@ -843,10 +843,15 @@ it became a checkbox: public or private hero.
 opening an invite link (GET) spends nothing, so link previews are harmless; sign in first, then
 add a computer; logins last 30 days, sliding; every POST must be same-origin; a public page
 shows the hero only (no cards, counts, dates, computers, login); the personality window ends at
-the player's latest report, so a public hero doesn't drift while the owner is away. Known limit:
-reports are deleted after 30 days, so an owner gone 16 to 30 days sees the public hero's
-position shift, and after 30 days it shows "Still forming".
+the player's latest report, so a public hero doesn't drift while the owner is away; the public dot
+uses only the turns before this week's Monday (UTC), so it moves at most once a week and reloading
+it can't show when someone works. Known limit: reports are deleted after 30 days, so anyone
+watching a public hero whose owner has been gone 16 to 30 days sees its position shift, and after
+30 days it shows "Still forming".
 
 **Reviews caught:** a redirect could replay the client secret (no redirects now); a login or
 code was still valid at the exact expiry millisecond; the login cookie did not slide; a public
-hero with no recent reports drifted to the centre.
+hero with no recent reports drifted to the centre. The final review: every page POST was
+refused in real browsers (Referrer-Policy no-referrer makes them send `Origin: null`; now
+Sec-Fetch-Site decides then), and the public dot moved with each turn, so reloading it showed
+when someone worked (now weekly).

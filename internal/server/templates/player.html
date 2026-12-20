@@ -58,8 +58,10 @@ hook there too, delete the three <code>tw-hook</code> entries from <code>~/.clau
 <button class="plain">Save</button></p>
 </form>
 <p class="dim">A public hero shows its name, class, personality and tendencies, on the start page list
-and at <code>/h/{{.Name}}</code>. Never your cards, how much or when you work, or your computers.
-Off by default; off, that page is a 404.</p>
+and at <code>/h/{{.Name}}</code>. Never your cards, counts, dates or computers. Its personality there
+moves once a week (on Mondays, from your turns before then), so it can't show when you work; after
+two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
+that page is a 404.</p>
 
 <h2>Cards</h2>
 {{if .Cards}}

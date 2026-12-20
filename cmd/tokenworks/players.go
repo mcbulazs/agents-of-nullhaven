@@ -57,7 +57,7 @@ func inviteCmd(args []string) error {
 	return nil
 }
 
-// playersCmd lists players: name, GitHub login, public or private, joined date and the
+// playersCmd lists players: name, GitHub login, public or private, first invite date and the
 // number of computers. Never report counts or times: that would show how much or when
 // someone works (game-loop.md 7).
 func playersCmd(args []string) error {
@@ -75,7 +75,7 @@ func playersCmd(args []string) error {
 		return err
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "PLAYER\tGITHUB\tHERO\tJOINED\tCOMPUTERS")
+	fmt.Fprintln(w, "PLAYER\tGITHUB\tHERO\tINVITED\tCOMPUTERS")
 	for _, p := range ps {
 		ms, err := st.PlayerMachines(ctx, p.ID)
 		if err != nil {

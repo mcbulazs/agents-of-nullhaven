@@ -478,6 +478,23 @@ func TestSameOrigin(t *testing.T) {
 	if rec := e.serve(req); rec.Code != 303 {
 		t.Errorf("same-origin fetch metadata: %d", rec.Code)
 	}
+	// "Origin: null" is what Chrome and Firefox send on a same-origin form post from a page
+	// with Referrer-Policy no-referrer (all our pages): Sec-Fetch-Site decides.
+	for _, c := range []struct {
+		site string
+		want int
+	}{{"same-origin", 303}, {"cross-site", 403}, {"same-site", 403}, {"", 403}} {
+		req := e.req("POST", "/hero/public", "public=on")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", "null")
+		if c.site != "" {
+			req.Header.Set("Sec-Fetch-Site", c.site)
+		}
+		req.AddCookie(anna.cookies[cookieLogin])
+		if rec := e.serve(req); rec.Code != c.want {
+			t.Errorf("Origin null, Sec-Fetch-Site %q: %d, want %d", c.site, rec.Code, c.want)
+		}
+	}
 	// A POST without a login does nothing.
 	if rec := e.browser().do("POST", "/hero/leave", "confirm=yes"); rec.Code != 303 {
 		t.Errorf("leave without login: %d", rec.Code)

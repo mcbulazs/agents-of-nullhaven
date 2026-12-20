@@ -139,10 +139,13 @@ func (s *Server) signedIn(w http.ResponseWriter, r *http.Request) (store.Player,
 }
 
 // sameOrigin is the check for every POST from a page: the Origin header is exactly the
-// base URL, or without one the browser says the request is same-origin. On false it has
-// answered 403.
+// base URL, or without one the browser says the request is same-origin. "Origin: null"
+// counts as none: the pages' Referrer-Policy no-referrer makes browsers send exactly that
+// on their own same-origin form posts (Fetch spec; Chrome and Firefox do), and
+// Sec-Fetch-Site, which a page can't set, still tells them from a cross-site post. On
+// false it has answered 403.
 func (s *Server) sameOrigin(w http.ResponseWriter, r *http.Request) bool {
-	if o := r.Header.Get("Origin"); o != "" {
+	if o := r.Header.Get("Origin"); o != "" && o != "null" {
 		if o == s.base(r) {
 			return true
 		}
@@ -237,7 +240,8 @@ func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrNotFound):
 		invite := cookieValue(r, cookieInvite)
 		if !reCode.MatchString(invite) {
-			s.msg(w, http.StatusForbidden, "Invite-only", "This server is invite-only. Ask whoever runs it for an invite link.")
+			s.msg(w, http.StatusForbidden, "Invite-only", "This server is invite-only. Ask whoever runs it for an invite link.",
+				"Have one? Open it again and sign in from there (it works for 10 minutes after opening).")
 			return
 		}
 		p, err = s.store.SignUp(ctx, s.hasher.Hash(invite), u.ID, u.Login, s.now().UTC())

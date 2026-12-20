@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -38,6 +39,9 @@ func cardsCmd(args []string) error {
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)
+	if *db != "" && os.Getenv("DEV") != "1" {
+		return errors.New("cards: -db only with DEV=1 (the operator's own dev data): it lists every player's turns, never run it on a server with players")
+	}
 	loc, err := time.LoadLocation(*tz)
 	if err != nil {
 		return err

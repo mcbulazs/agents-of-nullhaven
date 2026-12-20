@@ -233,6 +233,28 @@ type publicPage struct {
 	Operator   string
 }
 
+// publicCut is where a public hero's turns stop: Monday 00:00 UTC of the current week.
+// Turns after it wait for next week. Built from every turn, the dot would move a little
+// with each one, and anyone reloading /h/<name> would see when its owner works
+// (game-loop.md 7); this way it changes at most once a week.
+func publicCut(now time.Time) time.Time {
+	now = now.UTC()
+	d := (int(now.Weekday()) + 6) % 7 // days since Monday
+	return time.Date(now.Year(), now.Month(), now.Day()-d, 0, 0, 0, 0, time.UTC)
+}
+
+// beforePublicCut keeps the reports (oldest first) whose turn ended before publicCut.
+func beforePublicCut(reports []store.Report, now time.Time) []store.Report {
+	cut := publicCut(now)
+	var out []store.Report
+	for _, r := range reports {
+		if r.End.Before(cut) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 var publicTmpl = template.Must(template.New("public.html").Funcs(heroFuncs).
 	ParseFS(templates, "templates/public.html", "templates/personality.html", "templates/style.css.html"))
 
@@ -261,6 +283,7 @@ func (s *Server) getPublicHero(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	reports = beforePublicCut(reports, s.now())
 	pg := publicPage{Name: p.Name, Operator: s.Operator}
 	pg.Position, _ = s.heroOf(p.Name, reports)
 	pg.Corner, pg.Tendencies = describe(pg.Position, len(reports))

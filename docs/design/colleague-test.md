@@ -17,7 +17,9 @@ between fights yet: this is a test of the core idea, not the game.
 2. Create the GitHub OAuth app once: github.com, Settings, Developer settings, OAuth Apps, New.
    Name "Agents of Nullhaven", homepage `https://aon.bulazs.com`, callback
    `https://aon.bulazs.com/auth/github/callback`, device flow off. Generate a client secret.
-   Put the client id and secret in the server's `.env` (see Deploy), then restart the container.
+   Put the client id and secret in the server's `.env` (see Deploy), then
+   `docker compose up -d` in `/srv/stacks/web/aon` (a `docker restart` or Watchtower keeps the
+   container's old environment: only compose reads `.env` again).
 3. For each colleague: `docker exec aon /tokenworks invite <name>` on the server prints a
    one-time invite link (7 days; `-days N` changes it). Send it one-to-one. A name is the
    hero's name; the colleague signs in with their own GitHub account.
@@ -26,17 +28,25 @@ between fights yet: this is a test of the core idea, not the game.
 
 ### Upgrading the live server (accounts, A5)
 
-The live server runs the previous version (migration 5). Watchtower pulls `:latest` within a
-day, or run `docker compose pull && docker compose up -d` in `/srv/stacks/web/aon`.
+The live server runs the previous version (migration 5). Do these in order:
 
 1. Create the GitHub OAuth app (step 2 above).
-2. Add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to `/srv/stacks/web/aon/.env` **before** the
-   new image starts (`sudo vim`). Without them the new server starts with sign-in off.
-3. Pull and restart (or wait for Watchtower). The log says `signin=github`.
+2. Add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` to `/srv/stacks/web/aon/.env`
+   (`sudo vim`).
+3. Once the new image is built, in `/srv/stacks/web/aon`: `docker compose pull && docker
+   compose up -d`. Don't wait for Watchtower here: it recreates the container with its old
+   environment, without the GitHub keys. `docker logs aon 2>&1 | grep sign-in` must say
+   `signin=github`. Migration 006 runs at start; it keeps players, machines, reports and
+   pending invites, and empties the page links.
 4. `docker exec aon /tokenworks invite bulazs`, open the printed link in a browser and sign in:
    this binds your existing hero (and its computers) to your GitHub account.
 5. Existing machines keep working: their tokens are unchanged. The old `TW_PAGE` line in their
-   `hook.env` is ignored. The old page links (`/p/...`) are gone.
+   `hook.env` is ignored. The old page links (`/p/...`) are gone (404): anyone who had one gets
+   an invite link instead.
+
+If Watchtower pulls the new image before step 3, the server runs with sign-in off: the home
+page loads, hooks keep sending reports, `/login` says sign-in isn't set up, and the old page
+links are already gone. Step 3 fixes it.
 
 ## The invite (copy, fill in, send one-to-one)
 
@@ -156,7 +166,9 @@ Watchtower pulls `:latest`, so every push to main reaches the colleagues within 
 main working during the test. Admin
 commands run in the container: `docker exec aon /tokenworks invite anna` (prints the invite
 link; refused if anna already has a GitHub account) and `... players` (name, GitHub login,
-public or private, joined date, number of computers; never report counts or times).
+public or private, the date the player was first invited, number of computers; never report
+counts or times). `token list` leaves out the last report time and `cards -db` refuses to run
+unless `DEV=1` (never set there).
 
 The homelab dashboard picks it up by itself: the `web` group from the folder, the link and
 the uptime check from the Traefik Host rule, the name from `dashboard.name`, and the image
@@ -174,12 +186,16 @@ user name included.
 
 A player can tick "public" on their hero page (default private). Then `/h/<name>` and the home
 page show the **hero only**: name, personality dot, corner and tendencies. Never cards, counts,
-dates, computers or the GitHub login. A private hero and a name nobody has look the same.
+dates, computers or the GitHub login. A private hero and a name nobody has look the same. The
+public dot is built from the turns before this week's Monday 00:00 UTC only, so it moves at most
+once a week: built from every turn it would move with each one, and anyone reloading the page
+would see when its owner works. A new player's public hero shows "Still forming" until the
+Monday after their first turn.
 
 Known limit: reports are deleted after 30 days and the personality is computed from the reports
-that are left, ending at the latest report (so an idle hero doesn't drift). An owner gone 16 to
-30 days can see their public hero's position shift as old reports expire, and after 30 days it
-shows "Still forming".
+that are left, ending at the latest one (so an idle hero doesn't drift). So anyone watching a
+public hero can tell its owner has been away for more than about two weeks: the dot shifts as old
+reports expire, and after 30 days it shows "Still forming".
 
 ## Admin commands
 
