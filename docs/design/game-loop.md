@@ -778,3 +778,49 @@ card, good play 96% → 84%, careless 68% → 19%. After that the user won.
 the checks: good play pays more in Boss cards than in Swarm cards (see above).
 
 **Step 3 done** (2026-12-20). Next: step 4, prepare the colleague test.
+
+### Step 4 · Prepare the colleague test (2026-12-20)
+
+**Built** (test note, invite text and deploy: `docs/design/colleague-test.md`):
+- **Installer, not the plugin** (A4.1, decided from the step 1 plugin check): a plugin can't
+  ask the history question, and plugin hooks on Windows are untried. `install.sh` and
+  `install.ps1` are served by the game server with its address filled in: one pasted
+  command with a one-time invite code (`tokenworks invite <name>`: one computer, 7 days).
+  The code is traded at `POST /api/join` for a machine token (`<name>-1`, `-2`, ...) and,
+  on the first computer, the private page link; the server keeps hashes only. The installer
+  checks `settings.json` before using the code, adds the three hooks once (async) after a
+  backup, writes the config, then asks "Send your last few turns ...? [y/N]": on yes the
+  last 3 turns of this computer's own sessions, printed, then sent. End-to-end tests run both
+  installers against the real server (bash and PowerShell 7; not yet on a real Windows PC).
+- **Player page** (A4.2): `/p/<link>`, no accounts. The hero's personality dot, corner and
+  tendencies (all of a player's computers feed one hero), the last 60 cards with reasons
+  (a training card when there are none), a link to the prototype, "My data" (computers and
+  every stored report), "Delete my reports", "Leave and delete everything" (tokens and link
+  stop working), and who runs the server. Checked on the laptop's real week: 308 reports →
+  a Brawler, as in step 2.
+- **A game server is not a dev server:** `/debug` (every machine's turns), the old
+  `/api/events` and the shelved factory now run only with `DEV=1` (the dev compose sets it).
+  Without it, `/` is a short public page on what the game knows about players.
+- **Deploy** (A4.3): one container, the game server with the battle prototype at `/proto/`;
+  image `ghcr.io/mcbulazs/agents-of-nullhaven:latest` built by GitHub Actions; stack
+  `/srv/stacks/web/aon` at `aon.bulazs.com`, no Cloudflare Access (links and tokens are the
+  access control).
+
+**Decided:** returns on day 5 and day 10 are measured **by asking**, not by logging visits:
+a per-colleague visit log is the tracking rule 7 forbids. Pass line (in the test note): half
+the colleagues say most checked cards fit their turn, and at least one comes back on their own
+before day 5 and again before day 10.
+
+**Final review** (Opus 5.5; Fable needed usage credits): no route leaks one player's data to
+another or to the public. Fixed what it found: with `set -o pipefail` the bash installer
+died when the history was empty or very long (SIGPIPE on `ls | head`), after the code was
+spent and before the page link printed; a symlinked `settings.json` (dotfiles) was replaced by
+a file; the history question could hang under a host with a terminal; Windows PowerShell
+5.1's array bug and `"hooks": null`; the history step started the host program (ISE) instead
+of PowerShell; deleted rows stayed in SQLite's free pages (now `secure_delete`); junk joins
+could rate-limit everyone's pages; a deleted machine's new name could clash; folder listings
+under `/proto/`. Known limit: work PCs with a Group Policy execution policy or Constrained
+Language Mode can't run the PowerShell hook (WSL or Git Bash instead).
+
+**Open:** deploy (the user runs the server commands), the installer on the real Windows PC,
+then the invites.
