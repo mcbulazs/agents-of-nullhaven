@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -198,4 +200,52 @@ func TestHeroPostsGuarded(t *testing.T) {
 	if ap.Public {
 		t.Error("cross-site or signed-out POST changed the hero")
 	}
+}
+
+// A public hero must not drift to the middle while its owner is away: the personality
+// window ends at the latest turn, so the page is the same a day or 20 days later.
+func TestPublicHeroDoesNotDrift(t *testing.T) {
+	e := newEnv(t)
+	e.srv.Dev = false
+	gh := e.github()
+	tok := e.join("anna")
+	anna := e.signedUp(gh, "anna", 11, "anna-gh")
+	anna.do("POST", "/hero/public", "public=on")
+	e.join("bob")
+	bob := e.signedUp(gh, "bob", 22, "bob-gh")
+	bob.do("POST", "/hero/public", "public=on")
+
+	// No reports at all: still forming.
+	if body := e.do("GET", "/h/bob", "").Body.String(); !strings.Contains(body, "Still forming") {
+		t.Errorf("no reports:\n%s", body)
+	}
+	for i := 0; i < 30; i++ {
+		end := e.now.Add(-time.Hour - time.Duration(i)*time.Minute).UTC()
+		b := with("turn", fmt.Sprintf(`"p-%d"`, i))
+		b = withKV(b, "machine", `"anna-1"`)
+		b = withKV(b, "end", `"`+end.Format(time.RFC3339)+`"`)
+		b = withKV(b, "start", `"`+end.Add(-time.Minute).Format(time.RFC3339)+`"`)
+		b = withKV(b, "calls", `{"read":0,"search":0,"web":0,"edit":12,"shell_look":0,"shell_do":12,"agent":0,"other":0}`)
+		b = withKV(b, "failed", "0")
+		if rr := e.postReport(tok, b); rr.Code != 200 {
+			t.Fatal(rr.Body)
+		}
+	}
+	day1 := e.do("GET", "/h/anna", "").Body.String()
+	if strings.Contains(day1, "<b>Balanced</b>") || strings.Contains(day1, "Still forming") {
+		t.Fatalf("fresh hero should have a corner:\n%s", day1)
+	}
+	e.now = e.now.Add(20 * 24 * time.Hour)
+	day20 := e.do("GET", "/h/anna", "").Body.String()
+	if day1 != day20 {
+		t.Errorf("public page changed with time:\n%s\n---\n%s", day1, day20)
+	}
+}
+
+func withKV(body, key, value string) string {
+	var m map[string]json.RawMessage
+	json.Unmarshal([]byte(body), &m)
+	m[key] = json.RawMessage(value)
+	b, _ := json.Marshal(m)
+	return string(b)
 }

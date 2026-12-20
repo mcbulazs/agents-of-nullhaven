@@ -100,7 +100,20 @@ func (s *Server) heroOf(name string, reports []store.Report) (pos encounter.Posi
 		cards = append(cards, pc)
 	}
 	slices.Reverse(cards)
-	return hero.Position(s.now()), cards
+	if len(ts) == 0 {
+		return encounter.Position{}, cards
+	}
+	// The window ends at the latest turn, not at now: a hero must not drift to the middle
+	// while its owner is away (that would tell others they haven't worked lately).
+	return hero.Position(ts[len(ts)-1].End), cards
+}
+
+// describe names a position; a hero with no reports at all is still forming.
+func describe(p encounter.Position, reports int) (corner string, tendencies []string) {
+	if reports == 0 {
+		return "Still forming", nil
+	}
+	return p.Name(), p.Tendencies()
 }
 
 // getHero shows the hero, its cards and every stored report of the signed-in player.
@@ -137,8 +150,7 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 	page := playerPage{Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
 		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
 	page.Position, page.Cards = s.heroOf(p.Name, reports)
-	page.Corner = page.Position.Name()
-	page.Tendencies = page.Position.Tendencies()
+	page.Corner, page.Tendencies = describe(page.Position, len(reports))
 	if n := len(page.Cards); n > maxCards {
 		page.More, page.Cards = n-maxCards, page.Cards[:maxCards]
 	}
@@ -251,8 +263,7 @@ func (s *Server) getPublicHero(w http.ResponseWriter, r *http.Request) {
 	}
 	pg := publicPage{Name: p.Name, Operator: s.Operator}
 	pg.Position, _ = s.heroOf(p.Name, reports)
-	pg.Corner = pg.Position.Name()
-	pg.Tendencies = pg.Position.Tendencies()
+	pg.Corner, pg.Tendencies = describe(pg.Position, len(reports))
 	s.html(w, publicTmpl, pg)
 }
 
