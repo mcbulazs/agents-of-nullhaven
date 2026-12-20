@@ -247,3 +247,58 @@ func TestInstallBadCode(t *testing.T) {
 		})
 	}
 }
+
+// Review findings: history "yes" with no transcripts, or with many (ls hit by SIGPIPE), must
+// not end the install before the page link; odd but valid settings survive.
+func TestInstallEdgeCases(t *testing.T) {
+	for _, in := range installers(t) {
+		t.Run(in.name+"/no transcripts", func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			os.RemoveAll(filepath.Join(home, ".claude", "projects"))
+			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+			if !strings.Contains(out, "training card") || !strings.Contains(out, g.url+"/p/pl_") {
+				t.Fatalf("output:\n%s", out)
+			}
+		})
+		t.Run(in.name+"/many transcripts", func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			proj := filepath.Join(home, ".claude", "projects", "-home-u-many")
+			os.MkdirAll(proj, 0o755)
+			for i := range 3000 {
+				os.WriteFile(filepath.Join(proj, strings.Repeat("0", 4)+string(rune('a'+i%26))+strings.Repeat("x", i%40)+string(rune('A'+i/26%26))+string(rune('a'+i/676))+".jsonl"), nil, 0o644)
+			}
+			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+			if !strings.Contains(out, g.url+"/p/pl_") {
+				t.Fatalf("no page link:\n%s", out)
+			}
+		})
+		t.Run(in.name+"/odd settings", func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			real := filepath.Join(home, "dotfiles-settings.json")
+			os.WriteFile(real, []byte(`{"hooks":null,"permissions":{"allow":["Bash(ls)"],"deny":[]},"x":{"y":[1]}}`), 0o644)
+			link := filepath.Join(home, ".claude", "settings.json")
+			os.Remove(link)
+			if err := os.Symlink(real, link); err != nil {
+				t.Fatal(err)
+			}
+			runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "no")
+			if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+				t.Fatalf("settings.json is no longer a link: %v", err)
+			}
+			n, cfg := twHooks(t, home)
+			if n["Stop"] != 1 || n["SessionEnd"] != 1 {
+				t.Fatalf("hooks: %v", n)
+			}
+			b, _ := json.Marshal(cfg["permissions"])
+			if string(b) != `{"allow":["Bash(ls)"],"deny":[]}` {
+				t.Errorf("permissions changed: %s", b)
+			}
+			if b, _ := json.Marshal(cfg["x"]); string(b) != `{"y":[1]}` {
+				t.Errorf("one-element array changed: %s", b)
+			}
+		})
+	}
+}

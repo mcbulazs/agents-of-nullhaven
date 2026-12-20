@@ -13,11 +13,13 @@ progress kept between fights yet: this is a test of the core idea, not the game.
 ## Before the invites (the operator)
 
 1. The server is deployed (see Deploy below) and `https://aon.bulazs.com` shows the front page.
-2. For each colleague: `tokenworks invite <name>` on the server prints a one-time code (one
+2. For each colleague: `tokenworks invite <name>` (send the code one-to-one) on the server prints a one-time code (one
    computer, 7 days) and the two install commands. A second computer needs a second invite.
 3. Be player one: `invite` yourself and run the installer on the laptop (and the Windows one on
    the PC). It rewrites `hook.env`, so your own reports move from the dev server (:8088) to
-   the game server; your hook entries stay as they are (they already exist). Check your page.
+   the game server; your hook entries stay as they are (they already exist and point at
+   `~/.claude/hooks/tw-hook.*`, which the installer replaces with the served copy). Check
+   your page.
 
 ## The invite (copy, fill in, send one-to-one)
 
@@ -42,7 +44,8 @@ progress kept between fights yet: this is a test of the core idea, not the game.
 > Windows (PowerShell):
 > `& ([scriptblock]::Create((irm https://aon.bulazs.com/install.ps1))) <CODE>`
 >
-> It prints your hero's page link at the end: that link is your login, keep it to yourself.
+> It prints your hero's page link: that link is your login, keep it to yourself (don't paste
+> it into a chat that previews links: the preview bot would open your page).
 > Look at it whenever you like; there's also a little fight prototype linked from it. I'll
 > ask you three quick questions in a few days. Removing it: the "Leave" button on your page,
 > then delete the three `tw-hook` lines from Claude Code's `settings.json`.
@@ -65,7 +68,11 @@ in. Both are short; a colleague's security team can read them before running.
 
 Windows note: hooks run as `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass
 -File "C:/Users/<you>/.claude/hooks/tw-hook.ps1"`. The installer is tested with PowerShell 7
-on Linux, not yet on a real Windows PC: the operator tries it on the PC first.
+on Linux, not yet on a real Windows PC: the operator tries it on the PC first. Known limit: on
+a work PC where Group Policy sets the execution policy, or PowerShell runs in Constrained
+Language Mode, `-ExecutionPolicy Bypass` doesn't help: the install fails, or the hook
+quietly sends nothing (it never slows Claude Code). Such a colleague can use WSL or Git Bash
+with the Linux command.
 
 ## Deploy (A4.3)
 
@@ -85,6 +92,8 @@ services:
     container_name: aon
     restart: unless-stopped
     read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
     env_file:
@@ -114,7 +123,10 @@ PUBLIC_URL=https://aon.bulazs.com
 OPERATOR=<your name>
 ```
 
-The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that user. Admin
+The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that user
+(`sudo install -d -o 65532 -g 65532 /srv/stacks/web/aon/data` before the first start).
+Watchtower pulls `:latest`, so every push to main reaches the colleagues within a day: keep
+main working during the test. Admin
 commands run in the container: `docker exec aon /tokenworks invite anna`, `... players`,
 `... link anna` (a new page link for a lost one).
 

@@ -59,7 +59,7 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request) (store.Player, s
 		http.NotFound(w, r)
 		return store.Player{}, "", false
 	}
-	if !s.allowOpen() {
+	if !s.allowPage() {
 		w.Header().Set("Retry-After", "1")
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return store.Player{}, "", false

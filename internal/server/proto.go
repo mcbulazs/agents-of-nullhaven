@@ -13,6 +13,10 @@ func (s *Server) Proto(dir string) {
 	files := http.StripPrefix("/proto", http.FileServer(http.Dir(dir)))
 	s.ProtoURL = "/proto/"
 	s.mux.HandleFunc("GET /proto/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") && r.URL.Path != "/proto/" {
+			http.NotFound(w, r) // no folder listings
+			return
+		}
 		name := path.Base(path.Clean(r.URL.Path))
 		if strings.HasPrefix(name, ".") || name == "check.js" || name == "package.json" ||
 			strings.HasSuffix(name, ".md") || strings.HasSuffix(name, ".py") || strings.Contains(r.URL.Path, "/tools/") {

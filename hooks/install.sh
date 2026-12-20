@@ -84,8 +84,12 @@ jq --arg cmd "~/.claude/hooks/tw-hook.sh" '
 		if [.hooks[$e][]?.hooks[]?.command | strings | select(test("tw-hook\\.(sh|ps1)"))] | length > 0 then .
 		else .hooks[$e] = (.hooks[$e] // []) + [{hooks: [{type: "command", command: $cmd, async: true, timeout: 5}]}] end)
 ' "$tmp/settings.json" >"$tmp/settings.new"
-mv "$tmp/settings.new" "$settings"
+# Write through the file (not mv): a settings.json that is a link into dotfiles stays a link.
+cat "$tmp/settings.new" >"$settings"
 echo "Hook installed: $hook (machine $machine)"
+if [ -n "$page" ]; then
+	echo "Your hero's page (keep it private, it is your login): $page"
+fi
 
 # 4. The history question. Only this computer's own sessions are read (a project folder
 # named after a local path, "-home-..." or "-Users-..."); the newest three transcripts give
@@ -94,7 +98,7 @@ answer="${TW_HISTORY:-}"
 if [ -z "$answer" ]; then
 	if { exec 3</dev/tty; } 2>/dev/null; then
 		printf '\nSend your last few turns so your hero starts with cards? Counts only, as the hook sends them. [y/N] ' >/dev/tty
-		read -r answer <&3 || answer=
+		read -r -t 120 answer <&3 || answer=
 		exec 3<&-
 	else
 		answer=no
@@ -104,9 +108,10 @@ case "$answer" in
 [yY] | [yY][eE][sS])
 	: >"$tmp/history"
 	# shellcheck disable=SC2012 # names come from Claude Code: ids, no newlines
-	ls -t "$claude"/projects/-*/*.jsonl 2>/dev/null | head -n 3 | while IFS= read -r f; do
+	# (ls stops early once head has three: never fatal here.)
+	{ ls -t "$claude"/projects/-*/*.jsonl 2>/dev/null || true; } | head -n 3 | while IFS= read -r f; do
 		bash "$hook" --report "$f" 3 >>"$tmp/history" || true
-	done
+	done || true
 	jq -cs 'sort_by(.end) | .[-3:][]' "$tmp/history" >"$tmp/last3" 2>/dev/null || : >"$tmp/last3"
 	if [ -s "$tmp/last3" ]; then
 		echo "Sending these $(wc -l <"$tmp/last3" | tr -d ' ') reports:"

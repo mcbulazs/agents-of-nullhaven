@@ -38,7 +38,7 @@ type Server struct {
 	// ProtoURL, if set, links the battle prototype from the player page.
 	ProtoURL string
 
-	open *rate.Limiter // join and player pages, all clients together
+	joins, pages *rate.Limiter // routes without a token, all clients together
 
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
@@ -50,7 +50,7 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 		now = time.Now
 	}
 	s := &Server{mux: http.NewServeMux(), store: st, hasher: h, now: now, limiters: map[int64]*rate.Limiter{},
-		open: rate.NewLimiter(10, 30)}
+		joins: rate.NewLimiter(2, 10), pages: rate.NewLimiter(20, 60)}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
@@ -97,8 +97,10 @@ func (s *Server) dev(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// allowOpen applies the shared limit of the routes that need no token.
-func (s *Server) allowOpen() bool { return s.open.AllowN(s.now(), 1) }
+// allowJoin and allowPage apply the shared limits of the routes that need no token (a
+// flood of junk joins doesn't lock players out of their pages).
+func (s *Server) allowJoin() bool { return s.joins.AllowN(s.now(), 1) }
+func (s *Server) allowPage() bool { return s.pages.AllowN(s.now(), 1) }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
 

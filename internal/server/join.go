@@ -46,7 +46,7 @@ func (s *Server) base(r *http.Request) string {
 // postJoin trades a one-time invite code for a machine token and, on the player's first
 // machine, their page link. Both are shown once and only their hashes are kept.
 func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
-	if !s.allowOpen() {
+	if !s.allowJoin() {
 		w.Header().Set("Retry-After", "1")
 		httpError(w, http.StatusTooManyRequests, "rate limited")
 		return

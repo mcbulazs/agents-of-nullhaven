@@ -190,9 +190,10 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 				return err
 			}
 		}
-		// A deleted machine keeps its row (ids stay unique) but nothing that names it.
+		// A deleted machine keeps its row (ids stay unique) but nothing that names it; "~" is
+		// never in a real machine name, so the new name can't clash.
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET revoked_at = coalesce(revoked_at, ?),
-			name = 'deleted-' || id, player_id = NULL WHERE player_id = ?`, now.UnixMilli(), playerID); err != nil {
+			name = '~deleted-' || id, player_id = NULL WHERE player_id = ?`, now.UnixMilli(), playerID); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, "DELETE FROM players WHERE id = ?", playerID)

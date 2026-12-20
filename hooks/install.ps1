@@ -82,7 +82,12 @@ try {
     }
     $exe = if ($env:OS -ceq 'Windows_NT') { 'powershell.exe' } else { 'pwsh' }
     $command = $exe + ' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $hook.Replace('\', '/') + '"'
-    if ($null -eq $cfg.hooks) { $cfg | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object PSObject) }
+    # Windows PowerShell 5.1 writes some arrays as {"value":[...],"Count":n} unless this type
+    # data is gone (a known bug; nothing to remove on PowerShell 7).
+    Remove-TypeData System.Array -ErrorAction SilentlyContinue
+    if ($cfg.hooks -isnot [Management.Automation.PSCustomObject]) {
+        $cfg | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object PSObject) -Force
+    }
     foreach ($e in 'Stop', 'UserPromptSubmit', 'SessionEnd') {
         $groups = @($cfg.hooks.$e | Where-Object { $null -ne $_ })
         $have = @($groups | ForEach-Object { @($_.hooks) } | Where-Object { [string]$_.command -match 'tw-hook\.(sh|ps1)' })
@@ -92,6 +97,7 @@ try {
     }
     Write-Utf8 $settings ($cfg | ConvertTo-Json -Depth 32)
     Write-Host "Hook installed: $hook (machine $machine)"
+    if ($page) { Write-Host "Your hero's page (keep it private, it is your login): $page" }
 
     # 4. The history question. Only this computer's own sessions are read (a project folder
     # named after a local path, "C--Users-..."); the newest three transcripts give the last
@@ -109,7 +115,9 @@ try {
                 ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File } |
                 Sort-Object LastWriteTime -Descending | Select-Object -First 3)
         }
-        $ps = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        # The same PowerShell the hook runs with (not this window's host: ISE, an editor).
+        $ps = if ($env:OS -ceq 'Windows_NT') { Join-Path $PSHOME 'powershell.exe' } else { Join-Path $PSHOME 'pwsh' }
+        if (-not (Test-Path -LiteralPath $ps)) { $ps = $exe }
         $all = @()
         foreach ($f in $files) {
             $all += @(& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hook -Report $f.FullName -Turns 3 |
