@@ -822,5 +822,7 @@ could rate-limit everyone's pages; a deleted machine's new name could clash; fol
 under `/proto/`. Known limit: work PCs with a Group Policy execution policy or Constrained
 Language Mode can't run the PowerShell hook (WSL or Git Bash instead).
 
-**Open:** deploy (the user runs the server commands), the installer on the real Windows PC,
-then the invites.
+**Deployed 2026-12-20** at aon.bulazs.com (on the homelab dashboard by its own discovery). The
+user joined first from both machines: laptop (`install.sh`) and the Windows PC (`install.ps1`,
+its first real run) report to one hero, 6 reports after the history backfill. **Open:** the
+colleague invites, then the day 5 and day 10 questions.
