@@ -1,0 +1,25 @@
+{{define "css"}}
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14151b; color: #dcdfe6; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: .5px; }
+  h2 { font-size: 16px; margin: 30px 0 10px; color: #a9b1c2; text-transform: uppercase; letter-spacing: 1px; }
+  a { color: #8fb8ff; }
+  .dim { color: #7b8394; }
+  .box { background: #1c1e26; border: 1px solid #2a2d38; border-radius: 8px; padding: 14px 16px; }
+  .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .card { background: #1c1e26; border: 1px solid #2a2d38; border-left: 4px solid var(--k); border-radius: 6px; padding: 8px 12px; }
+  .card b { color: var(--k); }
+  .k-Explore { --k: #6cc4a1; } .k-Waves { --k: #6fa8ff; } .k-Swarm { --k: #ff8f6b; } .k-Boss { --k: #c99bff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { text-align: left; padding: 4px 8px 4px 0; vertical-align: top; }
+  th { color: #7b8394; font-weight: normal; border-bottom: 1px solid #2a2d38; }
+  code, pre { font: 12px/1.4 ui-monospace, monospace; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 0; color: #b8bfcc; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #5a2f35; background: #3a1d22; color: #ffd6d6; cursor: pointer; }
+  form { display: inline; }
+  .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .notice { background: #213026; border: 1px solid #2f5a3a; padding: 8px 12px; border-radius: 6px; }
+{{end}}

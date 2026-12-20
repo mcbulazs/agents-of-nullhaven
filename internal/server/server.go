@@ -26,6 +26,17 @@ type Server struct {
 	Factory FactoryViewer
 	// Live, if set, serves the factory's WebSocket at GET /ws (live.Hub).
 	Live http.Handler
+	// Dev turns on what only the operator's own dev server may serve: /debug (every
+	// machine's turns), the old /api/events and the shelved factory UI. Off on a server with
+	// players (game-loop.md 7: nobody sees how much or when a colleague works).
+	Dev bool
+	// PublicURL is the address players reach the server at (installers and page links);
+	// empty: the request's host.
+	PublicURL string
+	// Operator names who runs the server, on the public pages.
+	Operator string
+
+	open *rate.Limiter // join and player pages, all clients together
 
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
@@ -36,24 +47,53 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	if now == nil {
 		now = time.Now
 	}
-	s := &Server{mux: http.NewServeMux(), store: st, hasher: h, now: now, limiters: map[int64]*rate.Limiter{}}
+	s := &Server{mux: http.NewServeMux(), store: st, hasher: h, now: now, limiters: map[int64]*rate.Limiter{},
+		open: rate.NewLimiter(10, 30)}
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
-	s.mux.HandleFunc("POST /api/events", s.postEvent)
 	s.mux.HandleFunc("POST /api/reports", s.postReport)
-	s.mux.HandleFunc("GET /debug", s.getDebug)
-	s.mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
+	s.mux.HandleFunc("POST /api/join", s.postJoin)
+	for _, name := range []string{"install.sh", "install.ps1"} {
+		s.mux.HandleFunc("GET /"+name, s.getScript(name))
+	}
+	for _, name := range []string{"tw-hook.sh", "tw-hook.ps1"} {
+		s.mux.HandleFunc("GET /hook/"+name, s.getScript(name))
+	}
+	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
+	s.mux.HandleFunc("GET /debug", s.dev(s.getDebug))
+	s.mux.HandleFunc("GET /ws", s.dev(func(w http.ResponseWriter, r *http.Request) {
 		if s.Live == nil {
 			http.NotFound(w, r)
 			return
 		}
 		s.Live.ServeHTTP(w, r)
-	})
+	}))
 	// The React app and its SPA fallback; the routes above take precedence.
-	s.mux.Handle("/", web.Handler())
+	app := web.Handler()
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if s.Dev {
+			app.ServeHTTP(w, r)
+			return
+		}
+		s.getHome(w, r)
+	})
 	return s
 }
+
+// dev serves h only on a dev server.
+func (s *Server) dev(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.Dev {
+			http.NotFound(w, r)
+			return
+		}
+		h(w, r)
+	}
+}
+
+// allowOpen applies the shared limit of the routes that need no token.
+func (s *Server) allowOpen() bool { return s.open.AllowN(s.now(), 1) }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.mux.ServeHTTP(w, r) }
 

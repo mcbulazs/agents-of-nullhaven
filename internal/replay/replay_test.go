@@ -25,7 +25,9 @@ func replayAll(t *testing.T, names ...string) (*store.Store, Result) {
 	h, _ := auth.NewHasher(strings.Repeat("p", 32))
 	tok := auth.NewToken()
 	st.PutMachine(context.Background(), "laptop", h.Hash(tok), time.Now())
-	ts := httptest.NewServer(server.New(st, h, nil))
+	srv := server.New(st, h, nil)
+	srv.Dev = true // the old event log
+	ts := httptest.NewServer(srv)
 	t.Cleanup(ts.Close)
 
 	total := Result{Status: map[int]int{}}

@@ -5,6 +5,8 @@ services:
     user: "1000:1000" # owns ./data on the laptop
     env_file:
       - .env
+    environment:
+      DEV: "1" # debug page and the shelved factory; never on a server with players
     ports:
       - "8088:8080" # dev only: the PC's hooks reach the laptop on 192.168.0.20:8088
     volumes:

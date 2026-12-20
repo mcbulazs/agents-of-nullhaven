@@ -28,23 +28,30 @@ func serve() error {
 
 	go (&intake.Sweeper{Store: st, Now: time.Now}).Run(ctx)
 
-	run, err := factory.New(ctx, st, nil)
-	if err != nil {
-		return err
-	}
-	runDone := make(chan struct{})
-	go func() { run.Run(ctx); close(runDone) }()
-	defer func() { stop(); <-runDone }() // the runner saves on shutdown, before the store closes
-
-	hub := live.New(run, st)
-	hubDone := make(chan struct{})
-	go func() { hub.Run(ctx); close(hubDone) }()
-	defer func() { stop(); <-hubDone }()
-
 	handler := server.New(st, h, nil)
-	handler.OnEvent = run.Wake
-	handler.Factory = run
-	handler.Live = hub
+	handler.PublicURL = os.Getenv("PUBLIC_URL")
+	handler.Operator = os.Getenv("OPERATOR")
+	// DEV=1: the operator's own dev server, with the debug page and the shelved factory.
+	// Never on a server with players: /debug lists every machine's turns.
+	if os.Getenv("DEV") == "1" {
+		handler.Dev = true
+		run, err := factory.New(ctx, st, nil)
+		if err != nil {
+			return err
+		}
+		runDone := make(chan struct{})
+		go func() { run.Run(ctx); close(runDone) }()
+		defer func() { stop(); <-runDone }() // the runner saves on shutdown, before the store closes
+
+		hub := live.New(run, st)
+		hubDone := make(chan struct{})
+		go func() { hub.Run(ctx); close(hubDone) }()
+		defer func() { stop(); <-hubDone }()
+
+		handler.OnEvent = run.Wake
+		handler.Factory = run
+		handler.Live = hub
+	}
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
 		Handler:           handler,
@@ -59,7 +66,7 @@ func serve() error {
 		defer cancel()
 		srv.Shutdown(shutdown)
 	}()
-	slog.Info("listening", "addr", srv.Addr)
+	slog.Info("listening", "addr", srv.Addr, "dev", handler.Dev)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

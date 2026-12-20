@@ -38,9 +38,13 @@ func (h *Hasher) Hash(token string) []byte {
 	return m.Sum(nil)
 }
 
-// NewToken returns a fresh random token.
-func NewToken() string {
-	b := make([]byte, 32)
+// NewToken returns a fresh random machine token.
+func NewToken() string { return NewSecret(prefix, 32) }
+
+// NewSecret returns prefix plus n random bytes in lowercase base32: invite codes and
+// players' page links, which are hashed like tokens.
+func NewSecret(prefix string, n int) string {
+	b := make([]byte, n)
 	rand.Read(b) // never fails (crypto/rand panics on failure since Go 1.24)
 	return prefix + strings.ToLower(enc.EncodeToString(b))
 }

@@ -1,0 +1,149 @@
+# Agents of Nullhaven installer for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
+#
+#   & ([scriptblock]::Create((irm __TW_URL__/install.ps1))) YOUR-INVITE-CODE
+#
+# What it does, and nothing else:
+#   1. trades the one-time invite code for this computer's token (the game server makes it)
+#   2. puts the hook in %USERPROFILE%\.claude\hooks\tw-hook.ps1 and its settings in
+#      %APPDATA%\tokenworks\hook.env
+#   3. adds the hook to %USERPROFILE%\.claude\settings.json for three events (Stop,
+#      UserPromptSubmit, SessionEnd), async, so Claude Code never waits for it; a backup of the
+#      old file is kept
+#   4. asks whether to send your last few turns, so your hero starts with cards (default: no)
+#
+# The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
+# commands, tool names or output. See what it would send: tw-hook.ps1 -Report FILE
+# To remove it: delete the three tw-hook.ps1 entries from settings.json.
+#
+# $env:TW_URL overrides the server; $env:TW_HISTORY = 'yes' or 'no' answers the history question.
+# Runs inside your PowerShell window, so it never calls exit: errors are thrown.
+param([string]$Code = '')
+
+$ErrorActionPreference = 'Stop'
+$url = if ($env:TW_URL) { $env:TW_URL } else { '__TW_URL__' }
+$url = $url.TrimEnd('/')
+
+function Get-ErrorText($err) {
+    try { return ($err.ErrorDetails.Message | ConvertFrom-Json).error } catch { return $err.Exception.Message }
+}
+
+function Write-Utf8([string]$path, [string]$text) {
+    [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))
+}
+
+try {
+    if ($Code -cnotmatch '^[A-Za-z0-9_-]{1,128}$') {
+        throw "usage: & ([scriptblock]::Create((irm $url/install.ps1))) YOUR-INVITE-CODE"
+    }
+    # Windows PowerShell 5.1 may not offer TLS 1.2 by default.
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+
+    $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+    $claude = Join-Path $userHome '.claude'
+    $hookDir = Join-Path $claude 'hooks'
+    $hook = Join-Path $hookDir 'tw-hook.ps1'
+    $settings = Join-Path $claude 'settings.json'
+    $confDir = Join-Path $env:APPDATA 'tokenworks'
+    $conf = Join-Path $confDir 'hook.env'
+
+    # Check settings.json before anything is used up: a file we can't read stays untouched.
+    $cfg = New-Object PSObject
+    if (Test-Path -LiteralPath $settings) {
+        try { $cfg = [IO.File]::ReadAllText($settings) | ConvertFrom-Json } catch { $cfg = $null }
+        if ($cfg -isnot [Management.Automation.PSCustomObject]) {
+            throw "$settings is not a JSON object; fix it (or move it away) and run this again"
+        }
+    }
+
+    # 1. The invite code for a token.
+    Write-Host "Joining $url ..."
+    try {
+        $join = Invoke-RestMethod -Method Post -Uri "$url/api/join" -ContentType 'application/json' `
+            -Body (@{ code = $Code } | ConvertTo-Json -Compress) -TimeoutSec 20 -UseBasicParsing
+    } catch { throw "the server said: $(Get-ErrorText $_)" }
+    $machine = [string]$join.machine; $token = [string]$join.token; $page = [string]$join.page
+    if ($machine -cnotmatch '^[a-z0-9][a-z0-9-]{0,31}$' -or $token -cnotmatch '^tw_[a-z0-9]{1,125}$') {
+        throw "the server's answer made no sense"
+    }
+
+    # 2. The hook and its config.
+    New-Item -ItemType Directory -Force -Path $hookDir, $confDir | Out-Null
+    $script = (Invoke-WebRequest -Uri "$url/hook/tw-hook.ps1" -TimeoutSec 20 -UseBasicParsing).Content
+    if ($script -is [byte[]]) { $script = [Text.Encoding]::UTF8.GetString($script) }
+    if (-not $script.StartsWith('# Agents of Nullhaven hook')) { throw "the hook download looks wrong" }
+    Write-Utf8 $hook $script
+    $lines = "TW_URL=$url`r`nTW_TOKEN=$token`r`nTW_MACHINE=$machine`r`n"
+    if ($page) { $lines += "TW_PAGE=$page`r`n" }
+    Write-Utf8 $conf $lines
+
+    # 3. Claude Code's settings: add the hook once per event, keep everything else.
+    if (Test-Path -LiteralPath $settings) {
+        Copy-Item -LiteralPath $settings -Destination ($settings + '.bak-aon-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    }
+    $exe = if ($env:OS -ceq 'Windows_NT') { 'powershell.exe' } else { 'pwsh' }
+    $command = $exe + ' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $hook.Replace('\', '/') + '"'
+    if ($null -eq $cfg.hooks) { $cfg | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object PSObject) }
+    foreach ($e in 'Stop', 'UserPromptSubmit', 'SessionEnd') {
+        $groups = @($cfg.hooks.$e | Where-Object { $null -ne $_ })
+        $have = @($groups | ForEach-Object { @($_.hooks) } | Where-Object { [string]$_.command -match 'tw-hook\.(sh|ps1)' })
+        if ($have.Count -gt 0) { continue }
+        $groups += [PSCustomObject]@{ hooks = @([PSCustomObject]@{ type = 'command'; command = $command; async = $true; timeout = 5 }) }
+        $cfg.hooks | Add-Member -NotePropertyName $e -NotePropertyValue $groups -Force
+    }
+    Write-Utf8 $settings ($cfg | ConvertTo-Json -Depth 32)
+    Write-Host "Hook installed: $hook (machine $machine)"
+
+    # 4. The history question. Only this computer's own sessions are read (a project folder
+    # named after a local path, "C--Users-..."); the newest three transcripts give the last
+    # three turns.
+    $answer = $env:TW_HISTORY
+    if (-not $answer) {
+        try { $answer = Read-Host "`nSend your last few turns so your hero starts with cards? Counts only, as the hook sends them. [y/N]" } catch { $answer = 'no' }
+    }
+    if ($answer -match '^(y|yes)$') {
+        $root = Join-Path $claude 'projects'
+        $own = if ($env:OS -ceq 'Windows_NT') { '^[A-Za-z]--' } else { '^-' }
+        $files = @()
+        if (Test-Path -LiteralPath $root) {
+            $files = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -cmatch $own } |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File } |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 3)
+        }
+        $ps = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        $all = @()
+        foreach ($f in $files) {
+            $all += @(& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hook -Report $f.FullName -Turns 3 |
+                Where-Object { $_ -match '^\{' })
+        }
+        $last = @($all | Sort-Object { ($_ | ConvertFrom-Json).end } | Select-Object -Last 3)
+        if ($last.Count -gt 0) {
+            Write-Host "Sending these $($last.Count) reports:"
+            $sent = 0
+            foreach ($r in $last) {
+                Write-Host "  $r"
+                try {
+                    Invoke-RestMethod -Method Post -Uri "$url/api/reports" -ContentType 'application/json' `
+                        -Headers @{ Authorization = "Bearer $token" } -Body ([Text.Encoding]::UTF8.GetBytes($r)) `
+                        -TimeoutSec 20 -UseBasicParsing | Out-Null
+                    $sent++
+                } catch {}
+            }
+            Write-Host "Sent $sent (turns older than 30 days are refused, and that's fine)."
+        } else {
+            Write-Host "No past turns found on this computer: your hero starts with a training card."
+        }
+    } else {
+        Write-Host "No history sent: your hero gets its first card when your agent finishes a turn."
+    }
+
+    Write-Host ''
+    if ($page) {
+        Write-Host "Your hero's page (keep it private, it is your login): $page"
+        Write-Host "(also saved in $conf)"
+    } else {
+        Write-Host "Your hero's page is the link from your first install (in $conf on that computer)."
+    }
+    Write-Host 'Send Claude Code a prompt: when it finishes, your hero gets a new card.'
+} catch {
+    Write-Host "install: $($_.Exception.Message)" -ForegroundColor Red
+}

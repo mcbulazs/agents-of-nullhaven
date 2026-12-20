@@ -17,12 +17,19 @@ commands:
   token list             list machines
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
+  invite [-days N] <player>
+                         make a one-time install code for a player (new or not) and print
+                         the install commands; each code joins one computer
+  link <player>          give a player a new page link (the old one stops working)
+  players                list players and their machines
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only)
   grant [-credits N] [-rp N] [-research a,b]
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
-environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required)
+environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required),
+  PUBLIC_URL (address in installers and page links), OPERATOR (who runs it, on the pages),
+  DEV=1 (debug page and the shelved factory: never on a server with players)
 `
 
 func main() {
@@ -37,6 +44,12 @@ func main() {
 		err = tokenCmd(os.Args[2:])
 	case "replay":
 		err = replayCmd(os.Args[2:])
+	case "invite":
+		err = inviteCmd(os.Args[2:])
+	case "link":
+		err = linkCmd(os.Args[2:])
+	case "players":
+		err = playersCmd(os.Args[2:])
 	case "cards":
 		err = cardsCmd(os.Args[2:])
 	case "grant":

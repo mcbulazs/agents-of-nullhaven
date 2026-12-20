@@ -34,6 +34,7 @@ func TestEndToEnd(t *testing.T) {
 	done := make(chan struct{})
 	go func() { r.Run(ctx); close(done) }()
 	srv := server.New(f.st, h, nil)
+	srv.Dev = true
 	srv.OnEvent = r.Wake
 	ts := httptest.NewServer(srv)
 	defer ts.Close()

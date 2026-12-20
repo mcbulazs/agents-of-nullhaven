@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Agents of Nullhaven</title>
+<style>{{template "css"}}</style>
+</head>
+<body>
+<main>
+<h1>Agents of Nullhaven</h1>
+<p>A small game you play with your coding agent: each turn your agent finishes becomes an
+encounter card for your hero. This server runs a closed test among colleagues.</p>
+<p>If you were invited, run the install command from your invite. Your hero's page is the
+private link the installer printed (it is also in the hook's config file).</p>
+<h2>What it knows about you</h2>
+<p>The hook sends one small report per finished agent turn: counts and kinds of tool calls,
+failures, subagents and token counts. Never prompts, answers, file paths, commands, tool names
+or output. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">The
+report, field by field.</a> Reports are deleted 30 days after the turn; your page lists every
+one and has a button to delete them. Nobody else sees your turns, ever.</p>
+{{if .Operator}}<p class="dim">This server is run by {{.Operator}}.</p>{{end}}
+</main>
+</body>
+</html>

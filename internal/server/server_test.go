@@ -40,6 +40,7 @@ func newEnv(t *testing.T) *env {
 		e.tokens[name] = tok
 	}
 	e.srv = New(st, h, func() time.Time { return e.now })
+	e.srv.Dev = true
 	return e
 }
 

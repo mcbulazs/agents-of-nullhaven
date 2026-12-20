@@ -1,0 +1,249 @@
+package hooks_test
+
+// The installers, end to end: a fake home with a Claude Code history, the real game server
+// (internal/server) on a test port, the install command as a colleague would paste it.
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mcbulazs/tokenworks/internal/auth"
+	"github.com/mcbulazs/tokenworks/internal/server"
+	"github.com/mcbulazs/tokenworks/internal/store"
+)
+
+const fixtureSession = "a50df38e-1111-2222-3333-444455556666"
+
+type game struct {
+	st  *store.Store
+	h   *auth.Hasher
+	url string
+	n   int
+}
+
+func newGame(t *testing.T) *game {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	h, _ := auth.NewHasher(strings.Repeat("p", 32))
+	// The fixture's turns end on 2026-12-18 by 10:45 UTC.
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	ts := httptest.NewServer(server.New(st, h, func() time.Time { return now }))
+	t.Cleanup(ts.Close)
+	return &game{st: st, h: h, url: ts.URL}
+}
+
+func (g *game) invite(t *testing.T, player string) string {
+	g.n++
+	code := auth.NewSecret(server.InvitePrefix, 16)
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	if _, err := g.st.AddInvite(context.Background(), player, g.h.Hash(code), now, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	return code
+}
+
+// fakeHome is a home folder with Claude Code settings (another hook already in it) and the
+// fixture transcript as this machine's own session.
+func fakeHome(t *testing.T) string {
+	home := t.TempDir()
+	proj := filepath.Join(home, ".claude", "projects", "-home-u-proj")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cp := exec.Command("cp", "-r", "testdata/transcripts/"+fixtureSession+".jsonl", "testdata/transcripts/"+fixtureSession, proj)
+	if out, err := cp.CombinedOutput(); err != nil {
+		t.Fatalf("cp: %v %s", err, out)
+	}
+	os.WriteFile(filepath.Join(home, ".claude", "settings.json"),
+		[]byte(`{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"~/other.sh"}]}]}}`), 0o644)
+	return home
+}
+
+type installer struct {
+	name string
+	cmd  func(g *game, home, code string) *exec.Cmd
+	conf func(home string) string
+}
+
+func installers(t *testing.T) []installer {
+	var out []installer
+	if _, err := exec.LookPath("bash"); err == nil {
+		out = append(out, installer{"bash",
+			func(g *game, home, code string) *exec.Cmd {
+				// As a colleague pastes it: the server fills in its own address.
+				c := exec.Command("bash", "-c", "curl -fsSL "+g.url+"/install.sh | bash -s -- "+code)
+				c.Env = append(os.Environ(), "HOME="+home)
+				return c
+			},
+			func(home string) string { return filepath.Join(home, ".config", "tokenworks", "hook.env") }})
+	}
+	if _, err := exec.LookPath("pwsh"); err == nil {
+		out = append(out, installer{"pwsh",
+			func(g *game, home, code string) *exec.Cmd {
+				c := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command",
+					"& ([scriptblock]::Create((irm "+g.url+"/install.ps1))) "+code)
+				c.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "APPDATA="+filepath.Join(home, "appdata"))
+				return c
+			},
+			func(home string) string { return filepath.Join(home, "appdata", "tokenworks", "hook.env") }})
+	}
+	if len(out) == 0 {
+		t.Skip("no bash or pwsh")
+	}
+	return out
+}
+
+func runInstall(t *testing.T, cmd *exec.Cmd, history string) string {
+	t.Helper()
+	cmd.Env = append(cmd.Env, "TW_HISTORY="+history)
+	out, err := cmd.CombinedOutput()
+	if err != nil || strings.Contains(string(out), "install: ") {
+		t.Fatalf("install failed: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+func twHooks(t *testing.T, home string) (map[string]int, map[string]any) {
+	b, err := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatalf("settings.json no longer JSON: %v\n%s", err, b)
+	}
+	n := map[string]int{}
+	hooks, _ := cfg["hooks"].(map[string]any)
+	for ev, groups := range hooks {
+		gs, _ := groups.([]any)
+		for _, g := range gs {
+			hs, _ := g.(map[string]any)["hooks"].([]any)
+			for _, h := range hs {
+				hm := h.(map[string]any)
+				if strings.Contains(hm["command"].(string), "tw-hook") {
+					if hm["async"] != true {
+						t.Errorf("%s hook not async: %v", ev, hm)
+					}
+					n[ev]++
+				} else {
+					n[ev+" other"]++
+				}
+			}
+		}
+	}
+	return n, cfg
+}
+
+func TestInstall(t *testing.T) {
+	for _, in := range installers(t) {
+		t.Run(in.name, func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			out := runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "yes")
+
+			n, cfg := twHooks(t, home)
+			if n["Stop"] != 1 || n["UserPromptSubmit"] != 1 || n["SessionEnd"] != 1 || n["Stop other"] != 1 || cfg["theme"] != "dark" {
+				t.Fatalf("settings after install: %v %v", n, cfg)
+			}
+			backups, _ := filepath.Glob(filepath.Join(home, ".claude", "settings.json.bak-aon-*"))
+			if len(backups) != 1 {
+				t.Errorf("backups: %v", backups)
+			}
+			conf, err := os.ReadFile(in.conf(home))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"TW_URL=" + g.url, "TW_TOKEN=tw_", "TW_MACHINE=anna-1", "TW_PAGE=" + g.url + "/p/pl_"} {
+				if !strings.Contains(string(conf), want) {
+					t.Errorf("config lacks %q:\n%s", want, conf)
+				}
+			}
+			if in.name == "bash" {
+				if st, _ := os.Stat(in.conf(home)); st.Mode().Perm() != 0o600 {
+					t.Errorf("config mode %v", st.Mode().Perm())
+				}
+			}
+			if !strings.Contains(out, g.url+"/p/pl_") {
+				t.Errorf("page link not printed:\n%s", out)
+			}
+
+			// History: the last three turns of the fixture, as the hook would send them.
+			p, _ := g.st.Players(context.Background())
+			rs, _ := g.st.PlayerReports(context.Background(), p[0].ID)
+			var turns []string
+			for _, r := range rs {
+				turns = append(turns, r.Turn)
+			}
+			if strings.Join(turns, ",") != "p-turn-6,p-turn-7,p-turn-8" {
+				t.Fatalf("history sent %v, want the last three turns\n%s", turns, out)
+			}
+
+			// A second computer of the same player, history declined: hooks not doubled,
+			// no new page link.
+			out = runInstall(t, in.cmd(g, home, g.invite(t, "anna")), "no")
+			if n, _ := twHooks(t, home); n["Stop"] != 1 || n["SessionEnd"] != 1 {
+				t.Fatalf("hooks doubled: %v", n)
+			}
+			conf, _ = os.ReadFile(in.conf(home))
+			if !strings.Contains(string(conf), "TW_MACHINE=anna-2") || strings.Contains(string(conf), "TW_PAGE") {
+				t.Errorf("second install config:\n%s", conf)
+			}
+			if rs, _ := g.st.PlayerReports(context.Background(), p[0].ID); len(rs) != 3 {
+				t.Errorf("declined history still sent: %d reports", len(rs))
+			}
+		})
+	}
+}
+
+func TestInstallRefusesBadSettings(t *testing.T) {
+	for _, in := range installers(t) {
+		t.Run(in.name, func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			settings := filepath.Join(home, ".claude", "settings.json")
+			os.WriteFile(settings, []byte("{ not json"), 0o644)
+			code := g.invite(t, "bob")
+			cmd := in.cmd(g, home, code)
+			cmd.Env = append(cmd.Env, "TW_HISTORY=no")
+			out, _ := cmd.CombinedOutput()
+			if !strings.Contains(string(out), "not a JSON object") {
+				t.Fatalf("no refusal:\n%s", out)
+			}
+			if b, _ := os.ReadFile(settings); string(b) != "{ not json" {
+				t.Fatal("bad settings.json was changed")
+			}
+			// The code was not used up.
+			if p, _ := g.st.Players(context.Background()); len(p) != 1 || p[0].HasLink {
+				t.Fatalf("code used although nothing was installed: %+v", p)
+			}
+		})
+	}
+}
+
+func TestInstallBadCode(t *testing.T) {
+	for _, in := range installers(t) {
+		t.Run(in.name, func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			cmd := in.cmd(g, home, "aon_unknowncode")
+			cmd.Env = append(cmd.Env, "TW_HISTORY=no")
+			out, _ := cmd.CombinedOutput()
+			if !strings.Contains(string(out), "unknown invite code") {
+				t.Fatalf("no clear error:\n%s", out)
+			}
+			if n, _ := twHooks(t, home); n["Stop"] != 0 {
+				t.Fatal("hooks added with a bad code")
+			}
+		})
+	}
+}
