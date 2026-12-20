@@ -742,5 +742,8 @@ fight: ±N%", and the run ramps from easy (card 1 at −20%) by +20% a card. Lev
 stat items (half of before) were snowballing: whole runs on Resolve now go 94% → 69% card by
 card, good play 96% → 84%, careless 68% → 19%. After that the user won.
 
-**User's verdict** (A3.6): pending. Questions: do the kinds feel different? Do the choices
-matter? Glance or play?
+**User's verdict** (A3.6, 2026-12-20): "feels ok so far"; the Boss and the Swarm are
+"definitely different", and "the choice mattered". Glance or play: not said. Still open from
+the checks: good play pays more in Boss cards than in Swarm cards (see above).
+
+**Step 3 done** (2026-12-20). Next: step 4, prepare the colleague test.
