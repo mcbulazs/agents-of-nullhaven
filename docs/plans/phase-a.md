@@ -157,6 +157,12 @@ Design:
   today's player page plus **My computers**: each machine with its last report time and
   "Remove" (revokes its token), and **Add a computer**: a one-time install code
   (`aoc_…`, 1 hour, one use) shown with the bash and PowerShell commands.
+- **Public or private hero** (user, 2026-12-20: hiding everything is too much): a checkbox
+  on `/hero`, "Show my hero to everyone", **off by default**. A public hero has a page at
+  `/h/<name>` and is listed on the home page (alphabetical; no counts, no "last active"). The
+  public page shows the hero only: name, class, personality chart and tendencies. Never the
+  cards, report counts, dates or computers: those say how much and when someone works
+  (game-loop.md 7). Private: `/h/<name>` is a 404, the same as a name that doesn't exist.
 - **Every POST from a page** (logout, add/remove a computer, delete reports, leave) needs the
   login cookie and an `Origin` equal to the base URL (`Sec-Fetch-Site: same-origin` also
   accepted); otherwise 403. Leave also deletes the player's logins and invites.
@@ -164,7 +170,7 @@ Design:
   the installer prints "Your hero: <base> (sign in with GitHub)" instead of a page link; no
   `TW_PAGE` in hook.env. Rate limits: the joins limiter covers `/login`, the callback and
   `/invite/`.
-- **Migration 006:** players + `github_id INTEGER UNIQUE`, `github_login TEXT`; tables
+- **Migration 006:** players + `github_id INTEGER UNIQUE`, `github_login TEXT`, `public INTEGER NOT NULL DEFAULT 0`; tables
   `logins` and `install_codes` (player, code hash, created, expires, used); `UPDATE players SET
   link_hash = NULL` (the column stays, unused: SQLite can't drop a UNIQUE column). Pending
   invites stay valid (they become sign-up invites).
@@ -183,7 +189,9 @@ Tasks (commit each, tests green in `docker compose run --rm test`):
   fake GitHub: invite → sign up, return visit, invite-only refusal, bad or missing state,
   expired and spent invites, logout, another player's data unreachable, cross-site POST refused.
 - **A5.4** Hero page: My computers (remove) and Add a computer (install code + commands);
-  templates; screenshot check desktop and mobile.
+  the public checkbox, `/h/{name}` and the public list on the home page (tests: private
+  is a 404, the public page carries no cards, counts or dates); templates; screenshot check
+  desktop and mobile.
 - **A5.5** Installer and `/api/join` on install codes, no page link; installer tests (bash and
   pwsh) updated.
 - **A5.6** CLI (`invite` prints the link and refuses a bound player, `link` removed, `players`
