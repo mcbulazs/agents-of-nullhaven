@@ -109,7 +109,7 @@ func newCapture(t *testing.T, delay time.Duration) *capture {
 
 func writeConf(t *testing.T, url string) string {
 	p := filepath.Join(t.TempDir(), "hook.env")
-	os.WriteFile(p, []byte("TW_URL="+url+"\nTW_TOKEN=tw_testtoken\nTW_MACHINE=laptop\n"), 0o600)
+	os.WriteFile(p, []byte("TW_URL="+url+"\nTW_TOKEN=tw_testtoken\nTW_MACHINE=laptop\nTW_PAGE=http://x/p/pl_old\n"), 0o600)
 	return p
 }
 
