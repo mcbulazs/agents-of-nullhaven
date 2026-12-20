@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -315,5 +318,109 @@ func TestMigration006EmptiesLinks(t *testing.T) {
 	p, _ := s.PlayerByName(ctx, "anna")
 	if p.GitHubID != 0 || p.GitHubLogin != "" || p.Public {
 		t.Fatalf("new player = %+v", p)
+	}
+}
+
+func TestExpiryBoundary(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	p := signedUp(t, s, "anna", 1)
+	exp := t0.Add(time.Hour)
+	s.CreateLogin(ctx, p.ID, []byte("L"), t0, exp)
+	if _, err := s.LoginPlayer(ctx, []byte("L"), exp.Add(-time.Millisecond)); err != nil {
+		t.Fatalf("just before expiry: %v", err)
+	}
+	if _, err := s.LoginPlayer(ctx, []byte("L"), exp); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("login at expires_at: %v", err)
+	}
+	s.CreateInstallCode(ctx, p.ID, []byte("c"), t0, exp)
+	if _, err := s.JoinWithInstallCode(ctx, []byte("c"), []byte("t"), exp); !errors.Is(err, ErrInviteExpired) {
+		t.Fatalf("install code at expires_at: %v", err)
+	}
+	s.AddInvite(ctx, "bob", []byte("i"), t0, exp)
+	if _, err := s.SignUp(ctx, []byte("i"), 2, "b", exp); !errors.Is(err, ErrInviteExpired) {
+		t.Fatalf("invite at expires_at: %v", err)
+	}
+}
+
+func TestSignUpRaces(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	s.AddInvite(ctx, "anna", []byte("i1"), t0, t0.Add(time.Hour))
+	s.AddInvite(ctx, "bob", []byte("i2"), t0, t0.Add(time.Hour))
+	// Same invite, different GitHub accounts: one wins.
+	// Same GitHub account, different invites: one wins.
+	type call struct {
+		inv string
+		gh  int64
+	}
+	for _, calls := range [][]call{{{"i1", 10}, {"i1", 11}}, {{"i1", 20}, {"i2", 20}}} {
+		var wg sync.WaitGroup
+		var ok int32
+		for _, c := range calls {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := s.SignUp(ctx, []byte(c.inv), c.gh, "x", t0); err == nil {
+					atomic.AddInt32(&ok, 1)
+				}
+			}()
+		}
+		wg.Wait()
+		if ok != 1 {
+			t.Fatalf("%v: %d sign-ups won, want 1", calls, ok)
+		}
+		s.db.Exec("UPDATE players SET github_id = NULL, github_login = NULL")
+		s.db.Exec("UPDATE invites SET used_at = NULL")
+	}
+}
+
+func TestInstallCodeSpentOnce(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	p := signedUp(t, s, "anna", 1)
+	s.CreateInstallCode(ctx, p.ID, []byte("c"), t0, t0.Add(time.Hour))
+	var wg sync.WaitGroup
+	var ok int32
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.JoinWithInstallCode(ctx, []byte("c"), []byte{byte(i)}, t0); err == nil {
+				atomic.AddInt32(&ok, 1)
+			}
+		}()
+	}
+	wg.Wait()
+	if ok != 1 {
+		t.Fatalf("code spent %d times", ok)
+	}
+}
+
+func TestDeletePlayerAfterRemovedMachine(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	p := signedUp(t, s, "anna", 1)
+	s.CreateInstallCode(ctx, p.ID, []byte("c"), t0, t0.Add(time.Hour))
+	s.JoinWithInstallCode(ctx, []byte("c"), []byte("t"), t0)
+	m, _ := s.MachineByTokenHash(ctx, []byte("t"))
+	if err := s.RemoveMachine(ctx, p.ID, m.ID, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePlayer(ctx, p.ID, t0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	var name string
+	var pid sql.NullInt64
+	if err := s.db.QueryRow("SELECT name, player_id FROM machines WHERE id = ?", m.ID).Scan(&name, &pid); err != nil {
+		t.Fatal(err)
+	}
+	if pid.Valid || name == "anna-1" {
+		t.Fatalf("machine still identifies the player: %q %v", name, pid)
+	}
+	// The same name can be a new hero again.
+	q := signedUp(t, s, "anna", 1)
+	if rs, _ := s.PlayerReports(ctx, q.ID); len(rs) != 0 {
+		t.Fatalf("new hero inherited reports: %d", len(rs))
 	}
 }

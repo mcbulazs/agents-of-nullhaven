@@ -277,7 +277,7 @@ func (s *Store) SignUp(ctx context.Context, inviteHash []byte, githubID int64, g
 			return err
 		case used.Valid:
 			return ErrInviteUsed
-		case now.UnixMilli() > expires:
+		case now.UnixMilli() >= expires:
 			return ErrInviteExpired
 		}
 		var taken int
@@ -356,7 +356,7 @@ func (s *Store) LoginPlayer(ctx context.Context, tokenHash []byte, now time.Time
 		if err != nil {
 			return err
 		}
-		if now.UnixMilli() > expires {
+		if now.UnixMilli() >= expires {
 			return ErrNotFound
 		}
 		if now.Sub(time.UnixMilli(refreshed)) > LoginRefreshEvery {
@@ -402,7 +402,7 @@ func (s *Store) JoinWithInstallCode(ctx context.Context, codeHash, machineTokenH
 			return err
 		case used.Valid:
 			return ErrInviteUsed
-		case now.UnixMilli() > expires:
+		case now.UnixMilli() >= expires:
 			return ErrInviteExpired
 		}
 		j.Player.CreatedAt = time.UnixMilli(created).UTC()
