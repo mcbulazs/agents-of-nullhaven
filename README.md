@@ -3,7 +3,8 @@
 > **Now: Agents of Nullhaven** (the hero game, `docs/design/game-loop.md`), phase A. The game
 > server serves the installers (`/install.sh`, `/install.ps1`), GitHub sign-in (open
 > sign-up), install-code joins (`/api/join`), each player's hero page (`/hero`, public
-> heroes at `/h/<name>`) and the battle prototype (`/proto/`). Admin:
+> heroes at `/h/<name>`), the fight page for each card (`/hero/fight/<card>`, engine and art at
+> `/fight/`) and the old battle prototype (`/proto/`). Admin:
 > `tokenworks bind <player> <github-login>`, `players`. The debug page, the old event log and
 > the factory below run only with `DEV=1` (the dev compose sets it). Colleague test and
 > deploy: `docs/design/colleague-test.md`. What follows is the shelved factory game.

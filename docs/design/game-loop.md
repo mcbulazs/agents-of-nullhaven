@@ -862,3 +862,38 @@ after the login (lowercase, `-2` if taken). Invite links, the `invite` command a
 page are gone; `tokenworks bind <player> <github-login>` keeps a hero made before sign-in for
 its owner's account. Strangers can sign up too: accepted for the colleague test (they only get
 their own hero; Leave deletes everything).
+
+### Step 6 · Playable cards (2026-12-21)
+
+**Why:** the user, after the colleague joined: "they cant play yet". Cards existed, fights only
+in the throwaway prototype, nothing kept.
+
+**Built** (A6.1 to A6.5):
+- Each unfought card on the hero page has a **Fight** button. Boss and Explore cards play as the
+  Boss fight, Swarm and Waves as the Swarm fight, until Explore and Waves fights exist (the page
+  says so). Every card is fought once; the result is kept, with no time.
+- The class (Blade, Bow, Spark) is picked before the first fight and can be changed on the hero
+  page; level and items stay, the weapon is renamed for the new class.
+- A win gives 100 XP and a 1-of-3 loot pick (items.js, rolled at the level after the win); a
+  loss gives 50 XP and nothing else. Level 2 at 150 XP, then 50 more per level
+  (`internal/fight/static/rules.json`, shared by Go and the career check).
+- Enemies scale with the hero's level and class: `0.85 × (1 + 0.23 × class × (level − 1))`. The
+  career check (`docker compose --profile tools run --rm fightcheck`) plays 80-card careers:
+  Resolve wins about 89% at levels 1–2 and 70–76% later, good play 85–96%, and the personality
+  corners stay within 12 points of each other per class.
+- The fight page is the engine from the prototype in a very basic lane look (the art test's
+  sprites; the Bow uses a tinted Spark until it has art). It is the only page that runs scripts
+  (`script-src 'self'`). The seed comes from the player and the card, so a reload replays the
+  same fight.
+- Public pages and the home list show none of it: no class, level, XP, items or results.
+- Deleting reports deletes their fight results; Leave deletes the class, XP and items too.
+
+**Decided:** the browser runs the fight and is trusted (it's a game among colleagues; the
+server checks only the shape: one result per card, a loss has no item, an item must fit its
+slot, rarity, class and level). The prototype at `/proto/` stays as a throwaway.
+
+**Checked:** Go tests for the routes (class pick, data, one result per card, other players'
+cards, cross-site posts, junk bodies, the served files, nothing on public pages), and a
+Playwright smoke test (`tools/fightdemo` + `tools/shot/fight.mjs`) that plays a Boss and a
+Swarm card to the loot pick on desktop and mobile with no page errors.
+
