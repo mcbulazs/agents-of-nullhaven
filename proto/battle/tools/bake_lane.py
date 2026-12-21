@@ -206,6 +206,8 @@ if __name__ == "__main__":
                     "warden": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
                     "gate-margin": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
                     "gate-knight": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
+                    "brute": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
+                    "guardian": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
                     "mite": ["idle", "idle2", "lunge", "hurt"]},
         "blade": bake("blade", "blade-cut.png", 78, hero, mirror=True),  # FLUX drew him facing left
         "spark": bake("spark", "spark-cut.png", 82, hero),
@@ -222,6 +224,15 @@ if __name__ == "__main__":
                             line=WIRE, back=True, ),  # no key: it would eat the rust
         "far-road": region_strip("far-road", "region-road.png", 0.12),
         "far-edge": region_strip("far-edge", "region-edge.png", 0.24),
+        # step 8: a Waves brute, the Explore guardian (painted facing right) and two room props
+        "brute": bake("brute", "brute-cut.png", 64,
+                      [(1, 0, 0), (0.97, 0, 0), (0.96, -10, 0), (1.02, 16, 0), (1, -5, 1), (0.95, -12, 0)],
+                      line=WIRE, back=True, key=True),
+        "guardian": bake("guardian", "guardian-cut.png", 104,
+                         [(1, 0, 0), (0.98, 0, 0), (0.97, -10, 0), (1.02, 16, 0), (1, -5, 1), (0.95, -14, 0)],
+                         line=WIRE, mirror=True, back=True, key=True),
+        "campfire": prop("campfire", "prop-campfire-cut.png", 30),
+        "shrine": prop("shrine", "prop-shrine-cut.png", 58),
         "mite": bake("mite", "mite-cut.png", 24, [(1, 0, 0), (0.9, 0, 0), (1, 12, 0), (1, -8, 1)],
                      colours=12, line=WIRE, key=True),
         "far": far_layer(200),

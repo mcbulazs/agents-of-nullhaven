@@ -33,6 +33,22 @@
    "hurt",
    "exposed"
   ],
+  "brute": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ],
+  "guardian": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ],
   "mite": [
    "idle",
    "idle2",
@@ -89,6 +105,28 @@
  "far-edge": {
   "w": 480,
   "h": 200
+ },
+ "brute": {
+  "w": 75,
+  "h": 65,
+  "n": 6,
+  "ax": 41.5,
+  "ay": 65
+ },
+ "guardian": {
+  "w": 82,
+  "h": 106,
+  "n": 6,
+  "ax": 25.5,
+  "ay": 106
+ },
+ "campfire": {
+  "w": 40,
+  "h": 30
+ },
+ "shrine": {
+  "w": 58,
+  "h": 58
  },
  "mite": {
   "w": 32,
