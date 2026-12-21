@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -31,7 +32,8 @@ type Player struct {
 	Name      string
 	CreatedAt time.Time
 	GitHubID  int64 // 0 = no GitHub account yet
-	// GitHubLogin is the GitHub user name at the last sign-in ("" if none).
+	// GitHubLogin is the GitHub user name at the last sign-in ("" if none); with GitHubID 0, the
+	// login the hero is reserved for (ReserveForGitHub).
 	GitHubLogin string
 	// Public says the hero may be shown to everyone (off by default).
 	Public bool
@@ -219,6 +221,102 @@ func (s *Store) SignUp(ctx context.Context, inviteHash []byte, githubID int64, g
 		return Player{}, err
 	}
 	return s.onePlayer(ctx, "WHERE id = ?", playerID)
+}
+
+// SignUpGitHub gives a GitHub account that has no player yet its hero (open sign-up: the first
+// sign-in makes the account). A player the operator reserved for this login
+// (ReserveForGitHub: their hero from before sign-in existed) gets the account; otherwise a new
+// player is named after the login (NameFromLogin), with "-2", "-3"... if the name is taken.
+func (s *Store) SignUpGitHub(ctx context.Context, githubID int64, login string, now time.Time) (Player, error) {
+	base := NameFromLogin(login)
+	var playerID int64
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		var taken int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM players WHERE github_id = ?", githubID).Scan(&taken); err != nil {
+			return err
+		}
+		if taken > 0 {
+			// A second callback for the same account (double click, two tabs) lost the race:
+			// the hero exists now, so it is that account's.
+			return tx.QueryRowContext(ctx, "SELECT id FROM players WHERE github_id = ?", githubID).Scan(&playerID)
+		}
+		err := tx.QueryRowContext(ctx, `SELECT id FROM players WHERE github_id IS NULL
+			AND github_login IS NOT NULL AND lower(github_login) = lower(?) ORDER BY id LIMIT 1`, login).Scan(&playerID)
+		switch {
+		case err == nil:
+			_, err = tx.ExecContext(ctx, "UPDATE players SET github_id = ?, github_login = ? WHERE id = ?", githubID, login, playerID)
+			return err
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+		for n := 1; n < 1000; n++ {
+			name := base
+			if n > 1 {
+				suffix := fmt.Sprintf("-%d", n)
+				if len(name)+len(suffix) > 24 {
+					name = name[:24-len(suffix)]
+				}
+				name += suffix
+			}
+			var exists int
+			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM players WHERE name = ?", name).Scan(&exists); err != nil {
+				return err
+			}
+			if exists > 0 {
+				continue
+			}
+			res, err := tx.ExecContext(ctx, "INSERT INTO players (name, github_id, github_login, created_at) VALUES (?, ?, ?, ?)",
+				name, githubID, login, now.UnixMilli())
+			if err != nil {
+				return err
+			}
+			playerID, err = res.LastInsertId()
+			return err
+		}
+		return fmt.Errorf("no free player name for %q", base)
+	})
+	if err != nil {
+		return Player{}, err
+	}
+	return s.onePlayer(ctx, "WHERE id = ?", playerID)
+}
+
+// NameFromLogin turns a GitHub login into a player name: lowercase letters, digits and
+// hyphens, starting with a letter or digit, at most 24 characters (machine names add "-<n>").
+func NameFromLogin(login string) string {
+	b := make([]byte, 0, len(login))
+	for _, c := range []byte(strings.ToLower(login)) {
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c == '-' && len(b) > 0) {
+			b = append(b, c)
+		}
+	}
+	if len(b) > 24 {
+		b = b[:24]
+	}
+	if len(b) == 0 {
+		return "hero"
+	}
+	return string(b)
+}
+
+// ReserveForGitHub keeps a player made before sign-in existed for a GitHub login: the
+// account's first sign-in gets this hero instead of a new one. ErrNotFound for no such player,
+// ErrAlreadyBound if it already has an account.
+func (s *Store) ReserveForGitHub(ctx context.Context, name, login string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var gh sql.NullInt64
+		err := tx.QueryRowContext(ctx, "SELECT github_id FROM players WHERE name = ?", name).Scan(&gh)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return ErrNotFound
+		case err != nil:
+			return err
+		case gh.Valid:
+			return ErrAlreadyBound
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE players SET github_login = ? WHERE name = ?", login, name)
+		return err
+	})
 }
 
 // UpdateGitHubLogin stores the player's current GitHub login (it can be renamed on GitHub);

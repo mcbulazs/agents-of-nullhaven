@@ -11,7 +11,7 @@ code, remove one), "My data" and delete buttons, a public or private checkbox fo
 link to the throwaway battle prototype (a Boss or a Swarm fight). No guild, no progress kept
 between fights yet: this is a test of the core idea, not the game.
 
-## Before the invites (the operator)
+## Before telling colleagues (the operator)
 
 1. The server is deployed (see Deploy below) and `https://aon.bulazs.com` shows the front page.
 2. Create the GitHub OAuth app once: github.com, Settings, Developer settings, OAuth Apps, New.
@@ -20,11 +20,13 @@ between fights yet: this is a test of the core idea, not the game.
    Put the client id and secret in the server's `.env` (see Deploy), then
    `docker compose up -d` in `/srv/stacks/web/aon` (a `docker restart` or Watchtower keeps the
    container's old environment: only compose reads `.env` again).
-3. For each colleague: `docker exec aon /tokenworks invite <name>` on the server prints a
-   one-time invite link (7 days; `-days N` changes it). Send it one-to-one. A name is the
-   hero's name; the colleague signs in with their own GitHub account.
-4. Be player one: your existing hero (`bulazs`) is not bound to a GitHub account yet, see
-   Upgrading below.
+3. Sign-up is open (user, 2026-12-21: sign-in replaces invites): anyone who signs in with
+   GitHub gets a hero named after their GitHub login (lowercase; `-2` if taken). Just send
+   colleagues the address.
+4. Be player one: a hero made before sign-in existed (`bulazs`) is kept for your GitHub
+   account with `docker exec aon /tokenworks bind bulazs <your-github-login>`; your first
+   sign-in then gets it, with its computers. (Already bound through the old invite link? Then
+   `bind` says so and there's nothing to do.)
 
 ### Upgrading the live server (accounts, A5)
 
@@ -38,17 +40,16 @@ The live server runs the previous version (migration 5). Do these in order:
    environment, without the GitHub keys. `docker logs aon 2>&1 | grep sign-in` must say
    `signin=github`. Migration 006 runs at start; it keeps players, machines, reports and
    pending invites, and empties the page links.
-4. `docker exec aon /tokenworks invite bulazs`, open the printed link in a browser and sign in:
-   this binds your existing hero (and its computers) to your GitHub account.
+4. `docker exec aon /tokenworks bind bulazs <your-github-login>`, then sign in at the home page:
+   your existing hero (and its computers) becomes your GitHub account's.
 5. Existing machines keep working: their tokens are unchanged. The old `TW_PAGE` line in their
-   `hook.env` is ignored. The old page links (`/p/...`) are gone (404): anyone who had one gets
-   an invite link instead.
+   `hook.env` is ignored. The old page links (`/p/...`) are gone (404): sign in instead.
 
 If Watchtower pulls the new image before step 3, the server runs with sign-in off: the home
 page loads, hooks keep sending reports, `/login` says sign-in isn't set up, and the old page
 links are already gone. Step 3 fixes it.
 
-## The invite (copy, fill in, send one-to-one)
+## The message to colleagues (copy and send)
 
 > Hi! I'm testing a small game I'm building, **Agents of Nullhaven**: every turn your coding
 > agent (Claude Code) finishes becomes an encounter card for your hero, and how your agent
@@ -63,17 +64,13 @@ links are already gone. Step 3 fixes it.
 > nobody else (me included) gets any page about how much or when you work. Your hero is
 > private unless you tick the public box on your hero page.
 >
-> **Join** (about two minutes): open this link in a browser and sign in with GitHub. It works
-> once and expires in 7 days.
->
-> <INVITE LINK>
+> **Join** (about two minutes): open https://aon.bulazs.com and sign in with GitHub; that
+> makes your hero.
 >
 > Then press **Add a computer** on your hero page and paste the command it shows into a terminal
 > on the computer you code on (Linux, macOS or Windows PowerShell). It asks once whether to send
 > your last 3 turns so your hero starts with cards, default no.
 >
-> The link is personal: don't post it in a channel. (Opening it spends nothing, so a link
-> preview is harmless, but anyone who signs in with it first becomes your hero.)
 > I keep your GitHub id and user name, nothing else from GitHub. Look at your hero whenever you
 > like; there's also a little fight prototype linked from the page. I'll ask you three quick
 > questions in a few days. Removing it: the "Leave" button on your hero page deletes everything,
@@ -87,7 +84,7 @@ in. Both are short; a colleague's security team can read them before running.
 1. Checks Claude Code's `settings.json` is valid JSON (else stops before using the code).
 2. Trades the install code (`aoc_...`, from "Add a computer" on the hero page, one use) at
    `POST /api/join` for a machine token (`<name>-1`, `-2`, ...). The server keeps only its hash.
-   Invite links (`aon_...`) are for signing in, not for the installer.
+   An old invite code (`aon_...`) is refused with a pointer to the hero page.
 3. Puts the hook in `~/.claude/hooks/` and its config (URL, token, machine) in
    `~/.config/tokenworks/hook.env` (`%APPDATA%\tokenworks\hook.env`; mode 600 on Linux/macOS).
 4. Adds the hook to `settings.json` for Stop, UserPromptSubmit and SessionEnd, async, once
@@ -164,9 +161,9 @@ The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that u
 (`sudo install -d -o 65532 -g 65532 /srv/stacks/web/aon/data` before the first start).
 Watchtower pulls `:latest`, so every push to main reaches the colleagues within a day: keep
 main working during the test. Admin
-commands run in the container: `docker exec aon /tokenworks invite anna` (prints the invite
-link; refused if anna already has a GitHub account) and `... players` (name, GitHub login,
-public or private, the date the player was first invited, number of computers; never report
+commands run in the container: `docker exec aon /tokenworks bind <player> <github-login>`
+(keeps a hero made before sign-in for that account) and `... players` (name, GitHub login,
+public or private, the date the player was made, number of computers; never report
 counts or times). `token list` leaves out the last report time and `cards -db` refuses to run
 unless `DEV=1` (never set there).
 
@@ -199,8 +196,9 @@ reports expire, and after 30 days it shows "Still forming".
 
 ## Admin commands
 
-`tokenworks serve`, `invite [-days N] [-url BASE] <player>`, `players`. (`link` is gone: there
-are no page links. A lost login is just signing in with GitHub again.)
+`tokenworks serve`, `bind <player> <github-login>`, `players`. (`invite` and `link` are gone:
+sign-up is open and there are no page links. A lost login is just signing in with GitHub
+again.)
 
 ## Day 5 and day 10
 
@@ -223,7 +221,7 @@ the tracking rule 7 forbids, even for a test.
 - **Reasons feel true:** at least half the colleagues say most cards they checked fit their
   turn ("that was about my turn"); nobody says they feel random.
 - **They return:** at least one colleague (better: two of five) opened their page on their
-  own between the invite and day 5, and again between day 5 and day 10.
+  own between signing up and day 5, and again between day 5 and day 10.
 
 If either fails: change the core (what a card is, how it's shown) or stop. Results, with
 the answers in short and no names, go to game-loop.md 12.

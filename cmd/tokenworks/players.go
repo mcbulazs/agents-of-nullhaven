@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"regexp"
@@ -11,53 +10,46 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/server"
 	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
 // playerName leaves room for "-<n>" in a machine name (32).
 var playerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,23}$`)
 
-func inviteCmd(args []string) error {
-	fs := flag.NewFlagSet("invite", flag.ExitOnError)
-	days := fs.Int("days", 7, "days the link works")
-	url := fs.String("url", env("PUBLIC_URL", ""), "the server's public address, for the printed link")
-	fs.Parse(args)
-	if fs.NArg() != 1 || *days < 1 {
-		fail(errors.New("invite: give one player name"))
+// githubLogin is GitHub's rule for user names, loosely.
+var githubLogin = regexp.MustCompile(`^[A-Za-z0-9-]{1,39}$`)
+
+// bindCmd keeps a hero made before sign-in existed for a GitHub account: that account's first
+// sign-in gets this hero instead of a new one. Everyone else just signs in.
+func bindCmd(args []string) error {
+	if len(args) != 2 {
+		fail(errors.New("bind: give a player name and a GitHub user name"))
 	}
-	name := fs.Arg(0)
+	name, login := args[0], strings.TrimPrefix(args[1], "@")
 	if !playerName.MatchString(name) {
 		return fmt.Errorf("player name %q: use lowercase letters, digits and dashes (max 24)", name)
 	}
-	base := strings.TrimRight(*url, "/")
-	if base == "" {
-		return errors.New("invite: no server address: set PUBLIC_URL or pass -url https://your-server")
+	if !githubLogin.MatchString(login) {
+		return fmt.Errorf("GitHub user name %q doesn't look right", login)
 	}
-	st, h, err := open()
+	st, _, err := open()
 	if err != nil {
 		return err
 	}
 	defer st.Close()
-	now := time.Now().UTC()
-	code := auth.NewSecret(server.InvitePrefix, 16)
-	created, err := st.AddInvite(context.Background(), name, h.Hash(code), now, now.AddDate(0, 0, *days))
-	if errors.Is(err, store.ErrAlreadyBound) {
-		return fmt.Errorf("%s already has a GitHub account bound", name)
-	}
-	if err != nil {
+	switch err := st.ReserveForGitHub(context.Background(), name, login); {
+	case errors.Is(err, store.ErrNotFound):
+		return fmt.Errorf("no player %q", name)
+	case errors.Is(err, store.ErrAlreadyBound):
+		return fmt.Errorf("%s already has a GitHub account", name)
+	case err != nil:
 		return err
 	}
-	if created {
-		fmt.Fprintf(os.Stderr, "new player %q\n", name)
-	}
-	fmt.Printf("%s/invite/%s\n", base, code)
-	fmt.Printf("Open it in a browser and sign in with GitHub; it works once, for %d days.\n", *days)
+	fmt.Printf("%s is kept for @%s: their first GitHub sign-in gets this hero.\n", name, login)
 	return nil
 }
 
-// playersCmd lists players: name, GitHub login, public or private, first invite date and the
+// playersCmd lists players: name, GitHub login, public or private, creation date and the
 // number of computers. Never report counts or times: that would show how much or when
 // someone works (game-loop.md 7).
 func playersCmd(args []string) error {
@@ -75,14 +67,16 @@ func playersCmd(args []string) error {
 		return err
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "PLAYER\tGITHUB\tHERO\tINVITED\tCOMPUTERS")
+	fmt.Fprintln(w, "PLAYER\tGITHUB\tHERO\tCREATED\tCOMPUTERS")
 	for _, p := range ps {
 		ms, err := st.PlayerMachines(ctx, p.ID)
 		if err != nil {
 			return err
 		}
-		gh := "not signed up yet"
-		if p.GitHubLogin != "" {
+		gh := "not signed in yet"
+		if p.GitHubID == 0 && p.GitHubLogin != "" {
+			gh = "kept for @" + p.GitHubLogin
+		} else if p.GitHubLogin != "" {
 			gh = "@" + p.GitHubLogin
 		}
 		vis := "private"

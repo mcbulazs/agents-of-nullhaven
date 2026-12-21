@@ -855,3 +855,10 @@ hero with no recent reports drifted to the centre. The final review: every page 
 refused in real browsers (Referrer-Policy no-referrer makes them send `Origin: null`; now
 Sec-Fetch-Site decides then), and the public dot moved with each turn, so reloading it showed
 when someone worked (now weekly).
+
+**Open sign-up (2026-12-21).** The user: "the whole auth thing was so we can drop the invites".
+Step 5 had kept invites on top of sign-in; now the first GitHub sign-in makes the hero, named
+after the login (lowercase, `-2` if taken). Invite links, the `invite` command and the invite
+page are gone; `tokenworks bind <player> <github-login>` keeps a hero made before sign-in for
+its owner's account. Strangers can sign up too: accepted for the colleague test (they only get
+their own hero; Leave deletes everything).

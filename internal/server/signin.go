@@ -21,12 +21,11 @@ const LoginPrefix = "ls_"
 
 // Cookie names.
 const (
-	cookieState  = "aon_state"
-	cookieInvite = "aon_invite"
-	cookieLogin  = "aon_s"
+	cookieState = "aon_state"
+	cookieLogin = "aon_s"
 )
 
-const shortCookieAge = 600 // seconds: the state and invite cookies
+const shortCookieAge = 600 // seconds: the state cookie
 
 var msgTmpl = template.Must(template.New("msg").Parse(`<!DOCTYPE html>
 <html lang="en">
@@ -48,35 +47,8 @@ var msgTmpl = template.Must(template.New("msg").Parse(`<!DOCTYPE html>
 </body>
 </html>`))
 
-var inviteTmpl = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex">
-<title>You're invited · Agents of Nullhaven</title>
-<style>{{template "css"}}</style>
-</head>
-<body>
-<main>
-<h1>You're invited to Agents of Nullhaven</h1>
-<p>A small game you play with your coding agent: each turn your agent finishes becomes an
-encounter card for your hero.</p>
-<h2>What the game keeps</h2>
-<p>Your GitHub account's numeric id and user name (nothing else from GitHub: no email, no
-repositories, no access token). And the reports your agent's hook sends: counts and kinds of
-tool calls, failures, subagents and token counts, never prompts, answers, file paths or
-commands. Nobody else sees them. You can delete your reports, or leave and delete everything,
-from your hero's page.</p>
-<p><a href="/login"><button type="button" class="primary">Sign in with GitHub to join</button></a></p>
-<p class="dim">This invite works once and expires. Opening this page spends nothing.</p>
-</main>
-</body>
-</html>`))
-
 func init() {
-	for _, t := range []*template.Template{msgTmpl, inviteTmpl} {
+	for _, t := range []*template.Template{msgTmpl} {
 		template.Must(t.ParseFS(templates, "templates/style.css.html"))
 	}
 }
@@ -178,22 +150,6 @@ func (s *Server) tooMany(w http.ResponseWriter) {
 	s.msg(w, http.StatusTooManyRequests, "Slow down", "Too many requests: try again in a moment.")
 }
 
-// getInvite shows what the game keeps and a sign-in button. It spends nothing: link
-// previews open it too.
-func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
-	if !s.allowSignin() {
-		s.tooMany(w)
-		return
-	}
-	code := r.PathValue("code")
-	if !reCode.MatchString(code) {
-		http.NotFound(w, r)
-		return
-	}
-	s.setCookie(w, r, cookieInvite, code, shortCookieAge)
-	s.html(w, inviteTmpl, nil)
-}
-
 // getCallback is where GitHub sends the browser back.
 func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 	if !s.allowSignin() {
@@ -238,24 +194,9 @@ func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case errors.Is(err, store.ErrNotFound):
-		invite := cookieValue(r, cookieInvite)
-		if !reCode.MatchString(invite) {
-			s.msg(w, http.StatusForbidden, "Invite-only", "This server is invite-only. Ask whoever runs it for an invite link.",
-				"Have one? Open it again and sign in from there (it works for 10 minutes after opening).")
-			return
-		}
-		p, err = s.store.SignUp(ctx, s.hasher.Hash(invite), u.ID, u.Login, s.now().UTC())
-		switch {
-		case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrInviteUsed), errors.Is(err, store.ErrInviteExpired):
-			s.msg(w, http.StatusGone, "Invite no longer works", "This invite has been used or has expired; ask for a new one.")
-			return
-		case errors.Is(err, store.ErrGitHubTaken):
-			s.msg(w, http.StatusConflict, "Already signed up", "This GitHub account already has a hero here. Sign in from the start page.")
-			return
-		case errors.Is(err, store.ErrAlreadyBound):
-			s.msg(w, http.StatusConflict, "Hero already taken", "This invite is for a hero that's already taken.")
-			return
-		case err != nil:
+		// Open sign-up: the first sign-in makes the hero.
+		p, err = s.store.SignUpGitHub(ctx, u.ID, u.Login, s.now().UTC())
+		if err != nil {
 			s.internalPage(w, err)
 			return
 		}
@@ -263,7 +204,6 @@ func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 		s.internalPage(w, err)
 		return
 	}
-	s.clearCookie(w, r, cookieInvite)
 	if err := s.startLogin(w, r, p); err != nil {
 		s.internalPage(w, err)
 		return

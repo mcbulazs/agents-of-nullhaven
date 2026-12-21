@@ -11,9 +11,11 @@
 <main>
 <h1>Agents of Nullhaven</h1>
 <p>A small game you play with your coding agent: each turn your agent finishes becomes an
-encounter card for your hero. This server runs a closed test among colleagues.</p>
+encounter card for your hero. This server runs a small test among colleagues.</p>
 <p><a href="/login"><button type="button" class="primary">Sign in with GitHub</button></a></p>
-<p class="dim">New here? You need an invite from whoever runs this server.</p>
+<p class="dim">New here? Signing in with GitHub makes your hero. The game keeps your GitHub
+account's numeric id and user name, nothing else from GitHub (no email, no repositories, no
+access token). Leave and delete everything from your hero's page at any time.</p>
 {{if .Heroes}}<h2>Heroes</h2>
 <ul>{{range .Heroes}}<li><a href="/h/{{.}}">{{.}}</a></li>{{end}}</ul>
 {{end}}

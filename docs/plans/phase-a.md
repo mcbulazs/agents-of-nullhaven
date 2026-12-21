@@ -128,6 +128,8 @@ Why (user, 2026-12-20, after deploying): a private link in a config file is no f
 page people should come back to on their own. Pulled forward from phase B (game-loop.md 11:
 "sign-in by GitHub/Google or an email link"). User's picks: **GitHub sign-in**, **sign in
 first** (the invite makes the account, the page adds computers), **page links dropped**.
+**Changed 2026-12-21 (user): no invites at all.** The first GitHub sign-in makes the hero; see
+game-loop.md 12.
 
 Done when: a colleague opens their invite link, signs in with GitHub, lands on their hero, adds
 a computer with the one-time command the page shows, and finds the page again later from

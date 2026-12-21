@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"errors"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,5 +110,61 @@ func TestDeletePlayer(t *testing.T) {
 	}
 	if err := s.DeletePlayer(ctx, 999, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown player: %v", err)
+	}
+}
+
+func TestSignUpGitHub(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+
+	a, err := s.SignUpGitHub(ctx, 1, "Anna", now)
+	if err != nil || a.Name != "anna" || a.GitHubLogin != "Anna" {
+		t.Fatalf("first: %+v, %v", a, err)
+	}
+	// The same account again (a second callback) gets the same hero, not an error or a copy.
+	if again, err := s.SignUpGitHub(ctx, 1, "Anna", now); err != nil || again.ID != a.ID {
+		t.Fatalf("repeat: %+v, %v", again, err)
+	}
+	if b, err := s.SignUpGitHub(ctx, 2, "anna", now); err != nil || b.Name != "anna-2" {
+		t.Fatalf("taken name: %+v, %v", b, err)
+	}
+	// A reserved hero goes to its login only (any case), never to a stranger.
+	machineFor(t, s, "bob", []byte("tok"), now)
+	if err := s.ReserveForGitHub(ctx, "bob", "RealBob"); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := s.SignUpGitHub(ctx, 3, "bob", now); err != nil || c.Name != "bob-2" {
+		t.Fatalf("stranger named bob: %+v, %v", c, err)
+	}
+	if d, err := s.SignUpGitHub(ctx, 4, "realbob", now); err != nil || d.Name != "bob" || d.GitHubID != 4 {
+		t.Fatalf("reserved: %+v, %v", d, err)
+	}
+	// A bound hero's login is not a reservation.
+	if err := s.UpdateGitHubLogin(ctx, a.ID, "anna-new"); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := s.SignUpGitHub(ctx, 5, "anna-new", now); err != nil || e.ID == a.ID {
+		t.Fatalf("renamed login: %+v, %v", e, err)
+	}
+}
+
+func TestNameFromLoginIsAPlayerName(t *testing.T) {
+	re := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,23}$`)
+	for _, in := range []string{"", "-", "---", "_", "a_", "-a", "a--b", "A-", "x" + strings.Repeat("-", 38),
+		strings.Repeat("a", 23) + "-b", strings.Repeat("9", 39), "ÄÖ", "a.b"} {
+		got := NameFromLogin(in)
+		if !re.MatchString(got) {
+			t.Errorf("NameFromLogin(%q) = %q: not a player name", in, got)
+		}
+		for _, suf := range []string{"-2", "-10", "-999"} {
+			n := got
+			if len(n)+len(suf) > 24 {
+				n = n[:24-len(suf)]
+			}
+			if n += suf; !re.MatchString(n) {
+				t.Errorf("%q%s: %q: not a player name", in, suf, n)
+			}
+		}
 	}
 }

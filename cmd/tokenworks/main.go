@@ -17,9 +17,9 @@ commands:
   token list             list machines (the last report time only with DEV=1)
   token revoke <machine> stop a machine's token from working
   replay <file.jsonl>... fake Claude: play scripted hook events (see testdata/scenarios)
-  invite [-days N] [-url BASE] <player>
-                         make a one-time invite link for a player (new, or one who has not
-                         signed in yet) and print it; they open it and sign in with GitHub
+  bind <player> <github-user>
+                         keep a hero made before sign-in for a GitHub account (its first
+                         sign-in gets it); everyone else just signs in with GitHub
   players                list players: GitHub login, public or private hero, computers
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only;
@@ -28,7 +28,7 @@ commands:
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
 environment: ADDR (:8080), DB_PATH (/data/tokenworks.db), TOKEN_PEPPER (required),
-  PUBLIC_URL (the server's address: installers, invite links, GitHub callback), OPERATOR (who
+  PUBLIC_URL (the server's address: installers, GitHub callback), OPERATOR (who
   runs it, on the pages), GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET (sign-in with GitHub; unset = off),
   DEV=1 (debug page, the shelved factory, token list's last report time and cards -db: never
   on a server with players)
@@ -46,8 +46,8 @@ func main() {
 		err = tokenCmd(os.Args[2:])
 	case "replay":
 		err = replayCmd(os.Args[2:])
-	case "invite":
-		err = inviteCmd(os.Args[2:])
+	case "bind":
+		err = bindCmd(os.Args[2:])
 	case "players":
 		err = playersCmd(os.Args[2:])
 	case "cards":

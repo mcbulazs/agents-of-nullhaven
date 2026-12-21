@@ -85,15 +85,9 @@ func (b *browser) take(rec *httptest.ResponseRecorder) *httptest.ResponseRecorde
 	return rec
 }
 
-// signIn runs the whole flow: optional invite page, /login, GitHub, callback. It returns
-// the callback's answer.
-func (b *browser) signIn(invite string) *httptest.ResponseRecorder {
+// signIn runs the whole flow: /login, GitHub, callback. It returns the callback's answer.
+func (b *browser) signIn() *httptest.ResponseRecorder {
 	b.e.t.Helper()
-	if invite != "" {
-		if rec := b.do("GET", "/invite/"+invite, ""); rec.Code != 200 {
-			b.e.t.Fatalf("invite page: %d", rec.Code)
-		}
-	}
 	rec := b.do("GET", "/login", "")
 	if rec.Code != 302 {
 		b.e.t.Fatalf("login: %d %s", rec.Code, rec.Body)
@@ -102,12 +96,19 @@ func (b *browser) signIn(invite string) *httptest.ResponseRecorder {
 	return b.do("GET", "/auth/github/callback?code=abc&state="+url.QueryEscape(loc.Query().Get("state")), "")
 }
 
-// signedUp makes a player with an invite and returns their browser, signed in.
+// signedUp signs a GitHub account in for the player name (made first if new, then kept for
+// the login with ReserveForGitHub, as `tokenworks bind` does) and returns the browser.
 func (e *env) signedUp(gh *fakeGitHub, name string, id int64, login string) *browser {
 	e.t.Helper()
+	if _, err := e.st.PlayerByName(context.Background(), name); err != nil {
+		e.invite(name)
+	}
+	if err := e.st.ReserveForGitHub(context.Background(), name, login); err != nil {
+		e.t.Fatal(err)
+	}
 	gh.id, gh.login = id, login
 	b := e.browser()
-	rec := b.signIn(e.invite(name))
+	rec := b.signIn()
 	if rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
 		e.t.Fatalf("sign up %s: %d %s", name, rec.Code, rec.Body)
 	}
@@ -251,8 +252,8 @@ func TestReturnVisitAndRename(t *testing.T) {
 	gh := e.github()
 	e.signedUp(gh, "anna", 11, "anna-old")
 	gh.login = "anna-new"
-	again := e.browser() // another browser, no invite
-	if rec := again.signIn(""); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+	again := e.browser() // another browser
+	if rec := again.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
 		t.Fatalf("return visit: %d %s", rec.Code, rec.Body)
 	}
 	if body := again.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "@anna-new") || !strings.Contains(body, "anna's hero") {
@@ -264,79 +265,80 @@ func TestReturnVisitAndRename(t *testing.T) {
 	}
 }
 
-func TestInviteOnly(t *testing.T) {
+func TestOpenSignUp(t *testing.T) {
 	e := newEnv(t)
+	e.srv.Dev = false
 	gh := e.github()
-	gh.id, gh.login = 99, "stranger"
+	ctx := context.Background()
+
+	// A new GitHub account gets a hero named after its login.
+	gh.id, gh.login = 99, "Stranger-Dev"
 	b := e.browser()
-	rec := b.signIn("")
-	if rec.Code != 403 || !strings.Contains(rec.Body.String(), "invite-only") {
-		t.Fatalf("stranger: %d %s", rec.Code, rec.Body)
+	if rec := b.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+		t.Fatalf("new account: %d %s", rec.Code, rec.Body)
 	}
-	if _, ok := b.cookies[cookieLogin]; ok {
-		t.Error("login cookie set for a stranger")
+	p, err := e.st.PlayerByGitHubID(ctx, 99)
+	if err != nil || p.Name != "stranger-dev" || p.GitHubLogin != "Stranger-Dev" || p.Public {
+		t.Fatalf("new player %+v %v", p, err)
 	}
-	if ps, _ := e.st.Players(context.Background()); len(ps) != 0 {
-		t.Errorf("players created: %v", ps)
+	if body := b.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "stranger-dev's hero") {
+		t.Errorf("hero page:\n%s", body)
 	}
-	if _, err := e.st.PlayerByGitHubID(context.Background(), 99); err == nil {
-		t.Error("stranger stored")
+	// Signing in again keeps the same hero.
+	if rec := e.browser().signIn(); rec.Code != 303 {
+		t.Fatalf("again: %d", rec.Code)
+	}
+	if ps, _ := e.st.Players(ctx); len(ps) != 1 {
+		t.Errorf("players after a second sign-in: %v", ps)
+	}
+
+	// The name is taken: the next one gets "-2".
+	e.join("anna")
+	gh.id, gh.login = 100, "anna"
+	if rec := e.browser().signIn(); rec.Code != 303 {
+		t.Fatalf("anna: %d", rec.Code)
+	}
+	if p, _ := e.st.PlayerByGitHubID(ctx, 100); p.Name != "anna-2" {
+		t.Errorf("taken name: %q", p.Name)
+	}
+
+	// A hero kept for a login (tokenworks bind) is that account's, with its computers.
+	tok := e.join("bulazs")
+	if err := e.st.ReserveForGitHub(ctx, "bulazs", "McBulazs"); err != nil {
+		t.Fatal(err)
+	}
+	gh.id, gh.login = 101, "mcbulazs"
+	ob := e.browser()
+	if rec := ob.signIn(); rec.Code != 303 {
+		t.Fatalf("bound: %d", rec.Code)
+	}
+	if p, _ := e.st.PlayerByGitHubID(ctx, 101); p.Name != "bulazs" || p.GitHubLogin != "mcbulazs" {
+		t.Errorf("kept hero: %+v", p)
+	}
+	if body := ob.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "bulazs-1") {
+		t.Errorf("kept hero lost its computer:\n%s", body)
+	}
+	if rec := e.postReport(tok, with("machine", `"bulazs-1"`)); rec.Code != 200 {
+		t.Errorf("old machine after bind: %d", rec.Code)
+	}
+	if err := e.st.ReserveForGitHub(ctx, "bulazs", "someone"); err != store.ErrAlreadyBound {
+		t.Errorf("reserve a bound hero: %v", err)
+	}
+
+	// Invite links are gone.
+	if rec := e.do("GET", "/invite/aon_"+strings.Repeat("z", 26), ""); rec.Code != 404 {
+		t.Errorf("/invite: %d", rec.Code)
 	}
 }
 
-func TestBadInvites(t *testing.T) {
-	e := newEnv(t)
-	gh := e.github()
-	code := e.invite("anna")
-	e.signedUp(gh, "x", 1, "someone") // unrelated, makes the server non-empty
-	e.inviteCode("carl", "aon_"+strings.Repeat("e", 26), time.Hour)
-
-	gh.id, gh.login = 5, "newcomer"
-	// Spent: anna's invite was used by signedUp? no: use it once, then again.
-	if rec := e.browser().signIn(code); rec.Code != 303 {
-		t.Fatalf("first use: %d %s", rec.Code, rec.Body)
-	}
-	gh.id, gh.login = 6, "second"
-	if rec := e.browser().signIn(code); rec.Code != 410 || !strings.Contains(rec.Body.String(), "used or has expired") {
-		t.Errorf("spent invite: %d %s", rec.Code, rec.Body)
-	}
-	// Expired.
-	e.now = e.now.Add(2 * time.Hour)
-	if rec := e.browser().signIn("aon_" + strings.Repeat("e", 26)); rec.Code != 410 {
-		t.Errorf("expired invite: %d", rec.Code)
-	}
-	// Unknown.
-	if rec := e.browser().signIn("aon_" + strings.Repeat("z", 26)); rec.Code != 410 {
-		t.Errorf("unknown invite: %d", rec.Code)
-	}
-	if _, err := e.st.PlayerByGitHubID(context.Background(), 6); err == nil {
-		t.Error("account made from a bad invite")
-	}
-}
-
-func TestInvitePageSpendsNothing(t *testing.T) {
-	e := newEnv(t)
-	e.srv.PublicURL = "https://aon.example.com"
-	code := e.invite("anna")
-	rec := e.do("GET", "/invite/"+code, "")
-	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "You're invited to Agents of Nullhaven") || !strings.Contains(body, `href="/login"`) || !strings.Contains(body, "GitHub") {
-		t.Fatalf("invite page: %d\n%s", rec.Code, body)
-	}
-	if !strings.Contains(strings.Join(rec.Header().Values("Set-Cookie"), ";"), cookieInvite+"="+code) {
-		t.Error("invite cookie not set")
-	}
-	if rec := e.do("GET", "/invite/nope", ""); rec.Code != 404 {
-		t.Errorf("bad code: %d", rec.Code)
-	}
-	if rec := e.do("GET", "/invite/aon_"+strings.Repeat("z", 26), ""); rec.Code != 200 {
-		t.Errorf("unknown but well-formed code: %d (no oracle)", rec.Code)
-	}
-	// Still usable.
-	gh := e.github()
-	gh.id, gh.login = 1, "anna-gh"
-	if rec := e.browser().signIn(code); rec.Code != 303 {
-		t.Fatalf("invite after the page was opened: %d %s", rec.Code, rec.Body)
+func TestNameFromLogin(t *testing.T) {
+	for in, want := range map[string]string{
+		"Anna": "anna", "-x-y": "x-y", "a_b.c": "abc", "___": "hero",
+		strings.Repeat("A", 39): strings.Repeat("a", 24),
+	} {
+		if got := store.NameFromLogin(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -382,7 +384,7 @@ func TestStateAndGitHubErrors(t *testing.T) {
 
 	// GitHub is down: 502, no details.
 	gh.fail = true
-	rec = b.signIn("")
+	rec = b.signIn()
 	if rec.Code != 502 || strings.Contains(rec.Body.String(), "secret-detail") || !strings.Contains(rec.Body.String(), "Couldn&#39;t reach GitHub") {
 		t.Errorf("github failure: %d %s", rec.Code, rec.Body)
 	}
@@ -412,7 +414,7 @@ func TestLogoutAndExpiry(t *testing.T) {
 	if rec := anna.do("GET", "/", ""); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
 		t.Errorf("/ signed in: %d %v", rec.Code, rec.Header())
 	}
-	if rec := e.do("GET", "/", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `href="/login"`) || !strings.Contains(rec.Body.String(), "You need an invite") {
+	if rec := e.do("GET", "/", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `href="/login"`) || !strings.Contains(rec.Body.String(), "Signing in with GitHub makes your hero") {
 		t.Errorf("/ signed out: %d\n%s", rec.Code, rec.Body)
 	}
 
@@ -430,7 +432,7 @@ func TestLogoutAndExpiry(t *testing.T) {
 
 	// Expiry.
 	anna = e.browser()
-	anna.signIn("") // known id, new login
+	anna.signIn() // known id, new login
 	if rec := anna.do("GET", "/hero", ""); rec.Code != 200 {
 		t.Fatalf("hero: %d", rec.Code)
 	}
@@ -510,12 +512,12 @@ func TestCookieFlags(t *testing.T) {
 		gh := e.github()
 		gh.id, gh.login = 1, "anna-gh"
 		var all []*http.Cookie
-		for _, rec := range []*httptest.ResponseRecorder{e.do("GET", "/invite/"+e.invite("anna"), ""), e.do("GET", "/login", "")} {
+		for _, rec := range []*httptest.ResponseRecorder{e.do("GET", "/login", "")} {
 			all = append(all, rec.Result().Cookies()...)
 		}
 		b := e.browser()
 		b.origin = e.srv.base(e.req("GET", "/", ""))
-		rec := b.signIn(e.invite("bob"))
+		rec := b.signIn()
 		all = append(all, rec.Result().Cookies()...)
 		seen := map[string]bool{}
 		for _, c := range all {
@@ -526,11 +528,11 @@ func TestCookieFlags(t *testing.T) {
 			switch {
 			case c.Name == cookieLogin && c.MaxAge != int(store.LoginTTL.Seconds()):
 				t.Errorf("login max-age %d", c.MaxAge)
-			case (c.Name == cookieState || c.Name == cookieInvite) && c.MaxAge != 600 && c.MaxAge >= 0:
+			case c.Name == cookieState && c.MaxAge != 600 && c.MaxAge >= 0:
 				t.Errorf("%s max-age %d", c.Name, c.MaxAge)
 			}
 		}
-		for _, n := range []string{cookieState, cookieInvite, cookieLogin} {
+		for _, n := range []string{cookieState, cookieLogin} {
 			if !seen[n] {
 				t.Errorf("no %s cookie seen", n)
 			}

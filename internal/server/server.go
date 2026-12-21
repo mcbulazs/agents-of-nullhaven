@@ -66,7 +66,6 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 		s.mux.HandleFunc("GET /hook/"+name, s.getScript(name))
 	}
 	s.mux.HandleFunc("GET /login", s.getLogin)
-	s.mux.HandleFunc("GET /invite/{code}", s.getInvite)
 	s.mux.HandleFunc("GET /auth/github/callback", s.getCallback)
 	s.mux.HandleFunc("POST /logout", s.postLogout)
 	s.mux.HandleFunc("GET /hero", s.getHero)
