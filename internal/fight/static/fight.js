@@ -22,30 +22,28 @@ g.imageSmoothingEnabled = false;
 const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 const meta = await (await fetch("/fight/art/sheets.json")).json();
 const imgs = {};
-for (const k of ["blade", "spark", "warden", "mite", "far", "treeline"]) imgs[k] = await load(`/fight/art/${k}.png`);
+const wanted = new Set(["blade", "spark", "bow", "warden", "mite", "far", "treeline"]);
+for (const pl of data.places) {
+  wanted.add(pl.far);
+  if (pl.sprite) wanted.add(pl.sprite);
+}
+for (const k of wanted) imgs[k] = await load(`/fight/art/${k}.png`);
 
 const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
-function sheet(key, tint) {
+function sheet(key) {
   const m = meta[key], names = meta._frames[key] || meta._frames.hero;
   const frames = {};
   names.forEach((n, i) => {
     const c = canvasOf(m.w, m.h);
     const cg = c.getContext("2d");
     cg.drawImage(imgs[key], i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
-    if (tint) { // the Bow's stand-in until it has art: the spark, recoloured
-      cg.globalCompositeOperation = "source-atop";
-      cg.fillStyle = tint;
-      cg.fillRect(0, 0, m.w, m.h);
-    }
     frames[n] = c;
   });
   return { ...m, frames };
 }
-const SHEETS = {
-  blade: sheet("blade"), spark: sheet("spark"), bow: sheet("spark", "rgba(90, 160, 90, 0.45)"),
-  warden: sheet("warden"), mite: sheet("mite"),
-};
+const SHEETS = { blade: sheet("blade"), spark: sheet("spark"), bow: sheet("bow"), warden: sheet("warden"), mite: sheet("mite") };
+for (const pl of data.places) if (pl.sprite && !SHEETS[pl.sprite]) SHEETS[pl.sprite] = sheet(pl.sprite);
 
 function sprite(sh, frame, x, y, o = {}) {
   const c = sh.frames[frame] || sh.frames.idle;
@@ -84,8 +82,10 @@ const ground = canvasOf(160, H - 196);
 }
 
 function backdrop() {
-  for (let x = 0; x < W; x += imgs.far.width) g.drawImage(imgs.far, x, -4);
-  for (let x = 0; x < W; x += imgs.treeline.width) g.drawImage(imgs.treeline, x, 199 - imgs.treeline.height);
+  const far = imgs[place.far] || imgs.far;
+  for (let x = 0; x < W; x += far.width) g.drawImage(far, x, -4);
+  // the green treeline belongs to the meadow; the other regions' paintings have their own
+  if (place.far === "far") for (let x = 0; x < W; x += imgs.treeline.width) g.drawImage(imgs.treeline, x, 199 - imgs.treeline.height);
   for (let x = 0; x < W; x += ground.width) g.drawImage(ground, x, 196);
   // the null: the right edge dithers into nothing
   const nul = g.createLinearGradient(W - 90, 0, W, 0);
@@ -109,16 +109,42 @@ const flash = new Map();
 const anim = { attack: 0, ability: 0, hurt: 0, slam: 0, bossDead: 0 };
 const RESOLVE_SPEED = 12;
 
-const hero = { ...data.hero, stance: "steady", items: data.hero.items };
+const hero = { ...data.hero, stance: "steady", items: data.hero.items, passives: data.hero.passives || [] };
 const cls = CLASSES[hero.cls];
+let place = data.places[0];
+let maxPotions = 2;
 
-$("hint").textContent = data.fight === "boss"
-  ? `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`
-  : "One real choice: when to use the Nova (once a fight). Packs are announced; the horde comes last.";
+// Where to fight: the top region, the one below (easier, weaker loot) or the gatekeeper.
+const LABEL = { top: (p) => p.region, below: (p) => `${p.region} (easier)`, gate: (p) => `Challenge ${p.gate}` };
+function choosePlace(p) {
+  place = p;
+  for (const b of $("places").querySelectorAll("button")) b.classList.toggle("primary", b.dataset.place === p.place);
+  $("hint").textContent = hintFor(p);
+}
+function hintFor(p) {
+  if (p.place === "gate") return `The gatekeeper of ${p.region}, a Boss at level ${p.level}: beat it and the next region opens. Losing only spends the card.`;
+  const lvl = `Enemies at level ${p.level}${p.place === "below" ? ", loot to match" : ""}. `;
+  return lvl + (p.fight === "boss"
+    ? `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`
+    : "One real choice: when to use the Nova (once a fight). Packs are announced; the horde comes last.");
+}
+for (const p of data.places) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "plain";
+  b.dataset.place = p.place;
+  b.textContent = LABEL[p.place](p);
+  b.onclick = () => choosePlace(p);
+  $("places").appendChild(b);
+}
+
+choosePlace(place);
 
 $("start").onclick = () => {
   hero.stance = document.querySelector('input[name="stance"]:checked')?.value || "steady";
-  fight = createFight({ seed: data.seed, kind: data.fight, hero: { ...hero }, difficulty: data.difficulty });
+  fight = createFight({ seed: data.seed, kind: place.fight, hero: { ...hero }, difficulty: place.difficulty });
+  maxPotions = fight.hero.potions;
+  $("places").hidden = true;
   $("setup").hidden = true;
   $("controls").hidden = false;
 };
@@ -228,6 +254,9 @@ function drawHero(now) {
   sprite(SHEETS[hero.cls], frame, HERO_X + lean, GROUND, { alpha: h.hp <= 0 ? 0.5 : 1 });
 }
 
+const bossSheet = () => SHEETS[place.sprite] || SHEETS.warden;
+const bossName = () => place.gate || "Null Warden";
+
 function drawBoss(now) {
   const b = fight.boss;
   const dead = b.hp <= 0;
@@ -243,7 +272,7 @@ function drawBoss(now) {
     g.ellipse(BOSS_X, GROUND - 55, 60, 62, 0, 0, Math.PI * 2);
     g.fill();
   }
-  sprite(SHEETS.warden, frame, BOSS_X, GROUND, { alpha: 1 - k });
+  sprite(bossSheet(), frame, BOSS_X, GROUND, { alpha: 1 - k });
   if (b.phase === "shield" && !dead) { // a cyan hex shield
     g.strokeStyle = "rgba(79, 195, 217, 0.8)";
     g.lineWidth = 2;
@@ -291,7 +320,7 @@ function overlay(now) {
   const hx = HERO_X * SCALE, gy = GROUND * SCALE;
   bar(hx - 50, gy - 170, 100, 9, h.hp / h.maxHp, h.hp < 0.3 * h.maxHp ? "#e05656" : "#4caf7d");
   outlined(`${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}`, hx, gy - 176, "#e4e6ec", 12);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < maxPotions; i++) {
     vg.fillStyle = i < h.potions ? "#4caf7d" : "#2a2f3b";
     vg.beginPath();
     vg.arc(hx + 64 + i * 14, gy - 165, 5, 0, Math.PI * 2);
@@ -303,7 +332,7 @@ function overlay(now) {
   if (fight.kind === "boss") {
     const b = fight.boss, bx = BOSS_X * SCALE;
     bar(bx - 150, 18, 300, 12, b.hp / b.maxHp, b.enraged ? "#e05656" : "#c0392b");
-    outlined(`Null Warden · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, bx, 48, "#e4e6ec", 12);
+    outlined(`${bossName()} · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, bx, 48, "#e4e6ec", 12);
     if (b.phase === "windup" && b.hp > 0) {
       const k = 1 - b.timer / b.phaseLen;
       outlined("!", bx, gy - 270, "#ff8c42", 40);
@@ -357,7 +386,7 @@ function render(now) {
   } else {
     // before the fight: the hero waits, the enemy shows at the null's edge
     sprite(SHEETS[hero.cls], Math.floor(now / 500) % 2 ? "idle2" : "idle", HERO_X, GROUND);
-    if (data.fight === "boss") sprite(SHEETS.warden, "idle", BOSS_X, GROUND, { alpha: 0.5 });
+    if (place.fight === "boss") sprite(bossSheet(), "idle", BOSS_X, GROUND, { alpha: place.place === "gate" ? 0.85 : 0.5 });
     else for (let i = 0; i < 3; i++) sprite(SHEETS.mite, "idle", 400 + i * 18, GROUND - (i % 2) * 6, { alpha: 0.5 });
   }
   vg.clearRect(0, 0, view.width, view.height);
@@ -394,7 +423,7 @@ async function send(win, item) {
   const res = await fetch(`/hero/fight/${data.card}/result`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ win, item: item || null }),
+    body: JSON.stringify({ win, item: item || null, place: place.place }),
   });
   if (res.redirected) throw new Error("you were signed out: sign in again"); // the login ran out
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
@@ -402,7 +431,8 @@ async function send(win, item) {
 }
 
 function saved(r) {
-  $("saved").textContent = r.levelUp ? `Level up: your hero is level ${r.level}!` : `+${r.xp} XP · level ${r.level} (${r.into} / ${r.need} to the next)`;
+  $("saved").textContent = (r.opened ? `Region opened: ${r.opened}! ` : "") +
+    (r.levelUp ? `Level up: your hero is level ${r.level}!` : `+${r.xp} XP · level ${r.level} (${r.into} / ${r.need} to the next)`);
   $("back").hidden = false;
 }
 
@@ -420,10 +450,10 @@ function afterFight() {
     send(false).then(saved, failed);
     return;
   }
-  // the level after this win rolls the loot
-  const level = data.xp.into + data.rules.win >= data.xp.need ? data.xp.level + 1 : data.xp.level;
-  $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP. Pick one item to keep:`;
-  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, level);
+  // loot rolls at the enemies' level: better in the top region and from a gatekeeper
+  $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP` +
+    (place.place === "gate" ? `, and ${place.gate} is beaten.` : ".") + " Pick one item to keep:";
+  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level);
   const loot = $("loot");
   for (const it of choices) {
     const b = document.createElement("button");

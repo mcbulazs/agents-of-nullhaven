@@ -1,6 +1,8 @@
-// Smoke test for the fight page (docs/plans/phase-a.md A6.4): against tools/fightdemo, picks a
-// class, plays a Boss and a Swarm card to the end, keeps the loot, and fails on any page error.
-//   docker compose run --rm -p 127.0.0.1:8095:8095 test go run ./tools/fightdemo -addr :8095   (prints the cookie)
+// Smoke test for the fight page (docs/plans/phase-a.md A6.4, A7.4): against tools/fightdemo
+// started with -xp 900 -region 1, picks a class, plays a card in the top region, one in the
+// region below and one against the gatekeeper, keeps the loot, picks a passive, and fails on
+// any page error.
+//   docker compose run --rm -p 127.0.0.1:8095:8095 test go run ./tools/fightdemo -addr :8095 -xp 900 -region 1
 //   docker run --rm --network host -u 1000:1000 -e HOME=/tmp -v "$PWD":/src -w /src/tools/shot \
 //     mcr.microsoft.com/playwright:v1.65.0-noble node fight.mjs http://localhost:8095 <cookie> [outdir]
 import { chromium } from "playwright";
@@ -26,39 +28,39 @@ await page.screenshot({ path: `${out}/f1-hero.png`, fullPage: true });
 const links = await page.$$eval("a.fight", (as) => as.map((a) => a.getAttribute("href")));
 if (links.length < 2) throw new Error(`only ${links.length} fight links`);
 
-async function play(href, n) {
+async function play(href, n, where) {
   await page.goto(base + href);
   if (await page.$("text=Pick your hero's class")) {
     await page.screenshot({ path: `${out}/f2-class.png` });
     await page.click("button[value=bow]");
   }
-  const kind = await page.$eval("#fight-data", (s) => JSON.parse(s.textContent).fight);
+  await page.click(`#places button[data-place=${where}]`);
   await page.waitForTimeout(800);
-  await page.screenshot({ path: `${out}/f${n}-${kind}-setup.png` });
+  await page.screenshot({ path: `${out}/f${n}-${where}-setup.png` });
   await page.click("#start");
   await page.waitForTimeout(7000);
-  await page.screenshot({ path: `${out}/f${n}-${kind}-fight.png` });
+  await page.screenshot({ path: `${out}/f${n}-${where}-fight.png` });
   await page.keyboard.press("Space");
   await page.click("#resolve");
   await page.waitForSelector("#after:not([hidden])", { timeout: 40000 });
   const loot = await page.$$("#loot button");
   if (loot.length) await loot[2].click();
   await page.waitForFunction(() => document.querySelector("#saved").textContent.length > 0, null, { timeout: 10000 });
-  await page.screenshot({ path: `${out}/f${n}-${kind}-after.png` });
+  await page.screenshot({ path: `${out}/f${n}-${where}-after.png` });
   const saved = await page.textContent("#saved");
   if (saved.startsWith("Couldn't")) throw new Error(saved);
-  console.log(`${kind}: ${await page.textContent("#aftertext")} / ${saved}`);
-  return kind;
+  console.log(`${where}: ${await page.textContent("#aftertext")} / ${saved}`);
 }
 
-// Play cards until both kinds have been seen (at most 6).
-const seen = new Set();
-let n = 3;
-for (const href of links.slice(0, 6)) {
-  if (seen.size === 2) break;
-  seen.add(await play(href, n++));
-}
+await play(links[0], 3, "top");
+await play(links[1], 4, "below");
+await play(links[2], 5, "gate");
 await page.goto(base + "/hero");
+await page.screenshot({ path: `${out}/f8-hero-pick.png`, fullPage: true });
+const pick = await page.$('form[action="/hero/passive"] button');
+if (!pick) throw new Error("no passive to pick at level 5");
+await pick.click();
+await page.waitForURL(/done=passive/);
 await page.screenshot({ path: `${out}/f9-hero-after.png`, fullPage: true });
 
 // Mobile: the hero page and a fight page.
@@ -74,7 +76,6 @@ if (next) {
   await phone.screenshot({ path: `${out}/m2-fight.png`, fullPage: true });
 }
 await browser.close();
-if (seen.size < 2) console.log(`note: only saw ${[...seen]}`);
 if (errors.length) {
   console.error("page errors:\n" + errors.join("\n"));
   process.exit(1);

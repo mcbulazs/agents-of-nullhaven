@@ -23,6 +23,8 @@ import (
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8095", "listen address")
+	xp := flag.Int("xp", 0, "start the hero with this much XP (900 = level 5, a passive to pick)")
+	region := flag.Int("region", 0, "start the hero with this region open (1 = a region below to fight in)")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "fightdemo")
 	if err != nil {
@@ -56,6 +58,11 @@ func main() {
 			Agent: "claude-code", Start: start, End: start.Add(4 * time.Minute), Calls: c, Failed: i % 3,
 			Subagents: c.Agent, Body: "{}", ReceivedAt: start.Add(4 * time.Minute)}
 		if _, err := st.RecordReport(ctx, r); err != nil {
+			log.Fatal(err)
+		}
+	}
+	if *xp > 0 || *region > 0 {
+		if err := st.RecordFight(ctx, p.ID, store.CardKey{Session: "demo", Turn: "start"}, store.FightResult{Win: true, XP: *xp, Opens: *region}); err != nil {
 			log.Fatal(err)
 		}
 	}
