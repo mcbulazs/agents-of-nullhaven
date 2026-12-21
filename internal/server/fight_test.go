@@ -91,9 +91,13 @@ func TestFightFlow(t *testing.T) {
 	if rec := anna.json("/hero/fight/"+c2+"/result", `{"win":false,"item":`+item+`}`); rec.Code != 400 {
 		t.Errorf("loot from a loss: %d", rec.Code)
 	}
-	rec = anna.json("/hero/fight/"+c2+"/result", `{"win":false}`)
+	rec = anna.json("/hero/fight/"+c2+"/result", `{"win":false,"log":{"kind":"waves","level":1,"win":false}}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"level":2`) || !strings.Contains(rec.Body.String(), `"levelUp":true`) {
 		t.Fatalf("loss: %d %s", rec.Code, rec.Body)
+	}
+	// the fight log keeps the entry as sent: no player, card or time added
+	if log, err := e.st.FightLog(t.Context()); err != nil || len(log) != 1 || log[0] != `{"kind":"waves","level":1,"win":false}` {
+		t.Errorf("fight log %v %v", log, err)
 	}
 	p, _ := e.st.PlayerByName(t.Context(), "anna")
 	h, _ := e.st.HeroState(t.Context(), p.ID)

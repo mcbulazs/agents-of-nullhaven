@@ -108,7 +108,9 @@ that page is a 404.</p>
 <h2>My data</h2>
 <p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP,
 items, regions opened and passives, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
-them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a></p>
+them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a>
+Each fight also adds an anonymous line to a fight log used for balancing (level, class, items, choices, the result; no name,
+no time): it isn't linked to you, so it stays if you leave.</p>
 <details>
 <summary>{{len .Reports}} reports</summary>
 {{range .Reports}}<pre>{{.Body}}</pre>

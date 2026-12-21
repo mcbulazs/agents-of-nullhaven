@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"html/template"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"regexp"
@@ -253,8 +254,9 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		Item  json.RawMessage `json:"item"`
 		Place string          `json:"place"` // "top" (the default), "below" or "gate"
 		Index *int            `json:"index"` // the region fought in; required for a gatekeeper
+		Log   json.RawMessage `json:"log"`   // the fight log entry (anonymous; see AddFightLog)
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 2<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&in); err != nil {
@@ -330,6 +332,12 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.internal(w, err)
 		return
+	}
+	// the fight log keeps the entry with no player, card or time (tokenworks fightlog)
+	if len(in.Log) > 0 && in.Log[0] == '{' && json.Valid(in.Log) {
+		if err := s.store.AddFightLog(r.Context(), string(in.Log)); err != nil {
+			slog.Error("fight log", "err", err)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

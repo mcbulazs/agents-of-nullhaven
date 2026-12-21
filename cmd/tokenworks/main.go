@@ -24,6 +24,9 @@ commands:
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only;
                          -db only with DEV=1: it lists every player's turns)
+  fightlog [-json] [-last N]
+                         the anonymous fight log: a summary per kind, place and level band,
+                         or the entries as JSON lines (to paste into a balancing session)
   grant [-credits N] [-rp N] [-research a,b]
                          add ₵ and RP to the saved factory, unlock research (server stopped)
 
@@ -54,6 +57,8 @@ func main() {
 		err = cardsCmd(os.Args[2:])
 	case "grant":
 		err = grantCmd(os.Args[2:])
+	case "fightlog":
+		err = fightlogCmd(os.Args[2:])
 	default:
 		fail(nil)
 	}

@@ -2,7 +2,7 @@
 // hero, in a very basic lane look (the sprites from the art test, art/). The run (run.js) and
 // the engine decide everything; this file only draws them, asks the choices and sends the
 // result once. `fight` is the room being fought (null at a choice).
-import { DT, CLASSES, POLICIES, canFire, alive, nextSurge } from "./engine.js";
+import { DT, CLASSES, POLICIES, canFire, alive, nextSurge, cornerName } from "./engine.js";
 import { createRun, runStep, choiceOptions, PICKS } from "./run.js";
 import { EPICS, describe, itemChoices } from "./items.js";
 
@@ -104,6 +104,10 @@ let run = null;
 let fight = null;
 let fadeAt = 0; // a new room fades in
 let roomLabel = "";
+// the fight log entry, sent with the result: what the hero brought, each room, the choices
+// and the result; no name, no card, no time of day (the server keeps it anonymously)
+let entry = null;
+const frac = (h) => Math.round((100 * Math.max(0, h.hp)) / h.maxHp) / 100;
 let auto = false;
 let pendingFire = false;
 let acc = 0;
@@ -159,6 +163,12 @@ $("start").onclick = () => {
   run = createRun({ seed: data.seed, kind: place.fight, twist: gate ? "" : data.twist, gate, hero: { ...hero, level: data.xp.level },
     difficulty: place.difficulty, sprite: place.sprite, name: place.gate });
   maxPotions = run.carry.potions;
+  entry = {
+    v: 1, kind: place.fight, twist: run.twist, place: place.place, region: place.index, enemyLevel: place.level,
+    cls: hero.cls, level: data.xp.level, corner: cornerName(hero.x, hero.y), stance: hero.stance,
+    passives: hero.passives, items: (hero.items || []).map((it) => ({ slot: it.slot, rarity: it.rarity, effect: it.effect, stats: it.stats })),
+    rooms: [], picks: [], resolved: null,
+  };
   handleEvents(run.events);
   enter();
   $("places").hidden = true;
@@ -182,6 +192,7 @@ document.addEventListener("keydown", (e) => {
 function resolveNow() {
   if (!run || run.over) return;
   auto = true;
+  if (entry && entry.resolved === null) entry.resolved = { room: entry.rooms.length, t: Math.round(run.t) };
   $("resolve").disabled = true;
   banner = { text: "Resolving…", color: "#8b91a1", born: performance.now() };
 }
@@ -251,6 +262,13 @@ function handleEvents(events) {
         if (e.target === "boss") anim.bossDead = now;
         break;
       case "end":
+        // a won run ends twice (its last room, then the run): the room is logged once
+        if (fight && entry?.rooms.length && entry.rooms[entry.rooms.length - 1].fired0 !== undefined) {
+          const r = entry.rooms[entry.rooms.length - 1];
+          Object.assign(r, { hpOut: frac(fight.hero), t: Math.round(fight.t), fired: fight.hero.fired - r.fired0, win: !!e.win,
+            potionsLeft: fight.hero.potions });
+          delete r.fired0;
+        }
         if (!run.over) { // a room of the run is cleared; the next one comes
           addFx("cleared", HERO_X, GROUND - 100, "#4caf7d", 9, 1200);
           break;
@@ -259,12 +277,17 @@ function handleEvents(events) {
         banner = { text: e.win ? "Victory" : e.why === "time" ? "Out of time" : "Defeated", color: e.win ? "#4caf7d" : "#e05656", born: now };
         endAt = now;
         break;
+      case "door":
+        entry?.picks.push(`door:${e.kind}`);
+        break;
       case "room":
+        entry?.rooms.push({ label: e.label, kind: e.kind, hpIn: frac(run.room.hero), fired0: run.room.hero.fired });
         roomLabel = e.label;
         fadeAt = now;
         if (e.label) banner = { text: e.label, color: "#c9ccd6", born: now };
         break;
       case "buff":
+        entry?.picks.push(`${e.why.toLowerCase()}:${e.key}`);
         addFx(`${e.name}!`, HERO_X, GROUND - 105, "#c58cff", 9, 1500);
         break;
     }
@@ -563,11 +586,18 @@ async function send(win, item) {
   const res = await fetch(`/hero/fight/${data.card}/result`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ win, item: item || null, place: place.place, index: place.index }),
+    body: JSON.stringify({ win, item: item || null, place: place.place, index: place.index, log: logEntry(win, item) }),
   });
   if (res.redirected) throw new Error("you were signed out: sign in again"); // the login ran out
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
   return res.json();
+}
+
+// the entry as sent: the result, and on a win the loot taken (or "keep")
+function logEntry(win, item) {
+  if (!entry) return null;
+  return { ...entry, win, t: Math.round(run.t), hpEnd: frac(run.carry), rooms: entry.rooms.map(({ fired0, ...r }) => r),
+    loot: win ? (item ? { slot: item.slot, rarity: item.rarity, effect: item.effect } : "keep") : null };
 }
 
 function saved(r) {

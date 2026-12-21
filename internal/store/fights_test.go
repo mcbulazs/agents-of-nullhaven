@@ -135,3 +135,27 @@ func TestRegionsAndPassives(t *testing.T) {
 		t.Errorf("%d passives left", n)
 	}
 }
+
+func TestFightLog(t *testing.T) {
+	s := openTest(t)
+	ctx := t.Context()
+	for _, e := range []string{`{"n":1}`, `{"n":2}`} {
+		if err := s.AddFightLog(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.FightLog(ctx)
+	if err != nil || len(got) != 2 || got[0] != `{"n":1}` {
+		t.Fatalf("fight log %v %v", got, err)
+	}
+	// past the cap the oldest go
+	if _, err := s.db.Exec(`UPDATE fight_log SET id = id + ? WHERE entry = '{"n":2}'`, FightLogCap); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddFightLog(ctx, `{"n":3}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.FightLog(ctx); len(got) != 2 || got[0] != `{"n":2}` {
+		t.Errorf("after the cap: %v", got)
+	}
+}

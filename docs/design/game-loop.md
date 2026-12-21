@@ -986,3 +986,12 @@ step 7 fight unchanged (same seed, luck and scale); results are checked as befor
 fight page loaded just before a release asks for the old file version and gets today's files
 (uncached); a reload fixes any mismatch.
 
+**Fight log (2026-12-21, user's pick):** every fought card leaves one anonymous entry on the
+server for balancing: kind and twist, place, class, level, personality corner, stance,
+passives, items, each room (HP in and out, time, fires), the doors and buffs picked, when
+Resolve was pressed, the result and the loot taken. No player, card or time of day; the
+newest 20,000 are kept. Read on the server with `tokenworks fightlog` (a summary per kind,
+place and level band) or `tokenworks fightlog -json -last 200` (the entries, to paste into a
+balancing session). "My data" says so. The user waved off the productivity-tracker concern for
+game data like this ("drop this productivity tracker bullshit"); rule 2 still covers work stats.
+

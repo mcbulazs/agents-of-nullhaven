@@ -185,3 +185,35 @@ func (s *Store) PruneCardResults(ctx context.Context) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// FightLogCap is how many fight log entries are kept; older ones go first.
+const FightLogCap = 20000
+
+// AddFightLog keeps one anonymous fight log entry (JSON), dropping the oldest past the cap.
+func (s *Store) AddFightLog(ctx context.Context, entry string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO fight_log (entry) VALUES (?)", entry); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM fight_log WHERE id <= (SELECT max(id) FROM fight_log) - ?", FightLogCap)
+		return err
+	})
+}
+
+// FightLog lists the fight log's entries, oldest first.
+func (s *Store) FightLog(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT entry FROM fight_log ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var e string
+		if err := rows.Scan(&e); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
