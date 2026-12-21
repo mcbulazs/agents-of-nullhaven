@@ -201,3 +201,74 @@ Tasks (commit each, tests green in `docker compose run --rm test`):
   `.env` keys, new invite text and flow), game-loop.md 12, memory. Then the final review on
   the most capable model, the deploy commands, and the user rebinds their hero with
   `tokenworks invite bulazs`.
+
+## Step 6 · Playable cards
+Why (user, 2026-12-21, after the first colleague joined): "they can't play yet". Phase A tested
+the cards and the fights apart; nobody comes back for two separate halves. Now each card is a
+fight with your own hero, and what you win stays. User's picks: Explore and Waves cards **play
+as Boss and Swarm for now**; wins give **XP, levels and loot**; **a very basic lane look**;
+**class picked before the first fight**, changeable later.
+
+Done when: on /hero each unplayed card has a **Fight** button; the first press asks for a class;
+the fight plays in the lane staging with the player's hero (class, personality, level, items),
+stance and potions before, the one choice during, Resolve any time; the end screen gives XP, and
+a win offers 1 of 3 items; level, class and items are kept on the server; every card plays once.
+
+Design:
+- **Cards → fights:** every card from the player's reports (the ones /hero lists) can be fought
+  once. Boss → Boss, Swarm → Swarm, Explore → Boss, Waves → Swarm (the card says "plays as a
+  Boss fight until Explore fights exist"). The real Explore and Waves fights are a later step.
+  So no work shape gets fewer or worse fights (rule 7).
+- **The engine stays JavaScript:** `proto/battle/js/engine.js` and `items.js` move to a
+  served folder of the game server (embedded, e.g. `internal/server/static/fight/`), shared by
+  the fight page and the node balance check. The browser runs the fight; the server hands out
+  the seed and stores the result. **The client is trusted** (no leaderboard, nothing to gain
+  but your own hero): the server checks the shape of what it gets (a known card of this player,
+  not fought yet, a win or loss, an item within the bounds `items.js` can roll at that level)
+  and nothing more.
+- **Seed** per card: derived from the card's turn id and the player (stable: a reload replays
+  the same fight; the result is only taken once).
+- **Hero state** (new): class (blade, bow, spark), XP, level, items by slot (5 slots, one item
+  each, JSON as `items.js` makes it). Level curve aimed at game-loop.md 5.0's targets scaled to
+  what exists: about 2 cards per level early, slowing gently (exact table: A6.2, checked by the
+  node check). A loss gives half XP and no loot (4.1).
+- **Difficulty:** enemies scale with the hero's level so a Resolve fight wins about 70% with a
+  matching build (the prototype's tuned point); stance (Careful, Steady, All-in) and 2 potions
+  picked before each fight; no regions yet.
+- **The look, very basic:** the lane staging (hero on the left, enemies out of the null on the
+  right) with the sprites already in `proto/battle/art/lane/` (blade, spark, warden, mite,
+  backdrop layers), simple hit and damage-number effects, the telegraphs drawn in code (intent
+  icon, timing bar, exposed and shield glows). The **Bow** uses a plain stand-in (the blade or
+  spark sprite tinted, or a code-drawn figure) until it has art. No sound needed.
+- **CSP:** the fight page needs `script-src 'self'` (and `connect-src 'self'` for the result
+  POST); only that page gets it, the other pages keep `default-src 'none'`.
+- **Rule 7 on the public page:** level, XP, items and fights played grow with how many cards a
+  player gets, which is how much their agent works. The public hero page and the home list stay
+  as they are: name, class picture allowed, personality, corner, tendencies; **never level, XP,
+  items or counts**. "N fights waiting" and the hero's level show only on the owner's /hero.
+- **Deleting:** "Delete my reports" also deletes the card results (the fights waiting go with
+  them); Leave deletes the hero state. Reports still expire after 30 days, and an unplayed card
+  goes with its report.
+
+Tasks (commit each, tests green in `docker compose run --rm test`):
+- **A6.1** Migration 007 and store: hero state on players (class, xp, level), `hero_items`
+  (player, slot, item JSON), `card_results` (player, session, turn, win; unique per card);
+  functions to read the hero, set the class, record a result once (XP and level in the same
+  transaction), equip an item; delete with reports and with Leave. Store tests.
+- **A6.2** Game rules in Go: XP per win and loss, the level table, item bounds per level (the
+  same numbers as `items.js`), the card → fight mapping and the seed. Tests, and the node check
+  extended to run whole careers (levels and loot) so the 70% point holds as heroes grow.
+- **A6.3** Server: `POST /hero/class`, `GET /hero/fight/{card}` (the page with the hero and
+  fight setup as JSON in a data attribute), `POST /hero/fight/{card}/result` (win or loss, the
+  chosen item) → new XP, level, items; same-origin and signed-in checks; a card of another
+  player or one already fought → 404/409. The engine files served from the embedded folder.
+  Tests.
+- **A6.4** The fight page: very basic lane view over `engine.js`, class pick on the first
+  fight, stance and potions, the one choice, Resolve, the end screen with XP and the 1-of-3
+  pick. Playwright smoke test (plays a Boss and a Swarm to the end, no page errors, screenshots
+  at desktop and mobile widths).
+- **A6.5** Hero page: a Fight button on each unplayed card, the result on fought ones, "N fights
+  waiting", class (change it), level and XP bar, equipped items. Public page and home list
+  checked unchanged (tests assert no level, XP or item text there).
+- **A6.6** Docs (game-loop.md 12, colleague-test.md what to tell players, README), memory, then
+  the final review on the most capable model, push, deploy note.
