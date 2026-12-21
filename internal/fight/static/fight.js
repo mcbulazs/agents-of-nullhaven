@@ -466,9 +466,17 @@ function afterFight() {
     name.textContent = it.name;
     const what = document.createElement("span");
     const dup = it.effect && (hero.items || []).some((o) => o.effect === it.effect && o.slot !== it.slot);
-    what.textContent = describe(it).join(", ") + (old ? ` (replaces ${old.name})` : "") +
-      (dup ? ` · stacks with your other ${EPICS[it.effect].name}` : "");
-    b.append(tag, name, what);
+    what.textContent = describe(it).join(", ") + (dup ? ` · stacks with your other ${EPICS[it.effect].name}` : "");
+    // what the hero wears in that slot now: on hover (always shown on touch screens)
+    const now = document.createElement("span");
+    now.className = "now";
+    if (old) {
+      const on = document.createElement("span");
+      on.className = `r-${old.rarity}`;
+      on.textContent = old.name;
+      now.append("Now: ", on, ` · ${old.rarity} · ${describe(old).join(", ")}`);
+    } else now.textContent = `Now: nothing in the ${it.slot} slot`;
+    b.append(tag, name, what, now);
     b.onclick = () => {
       for (const x of loot.querySelectorAll("button")) x.disabled = true;
       b.classList.add("primary");

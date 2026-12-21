@@ -12,6 +12,13 @@
   .loot { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   .loot button { text-align: left; width: 100%; border-color: #2a2d38; background: #1c1e26; color: #dcdfe6; }
   .loot button b { display: block; }
+  .loot button { position: relative; }
+  .loot .now { display: block; color: #8b91a1; font-size: 13px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #2a2d38; }
+  @media (hover: hover) {
+    .loot .now { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 2; margin: 0;
+      padding: 8px 10px; background: #12141b; border: 1px solid #3a3f4d; border-radius: 6px; }
+    .loot button:hover .now, .loot button:focus-visible .now { display: block; }
+  }
   .r-rare { color: #6fa8ff; } .r-epic { color: #c99bff; } .r-common { color: #c9ccd6; }
   [hidden] { display: none !important; }
   main.wide { max-width: 1000px; }

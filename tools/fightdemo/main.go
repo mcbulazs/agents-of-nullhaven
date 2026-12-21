@@ -62,7 +62,8 @@ func main() {
 		}
 	}
 	if *xp > 0 || *region > 0 {
-		if err := st.RecordFight(ctx, p.ID, store.CardKey{Session: "demo", Turn: "start"}, store.FightResult{Win: true, XP: *xp, Opens: *region}); err != nil {
+		if err := st.RecordFight(ctx, p.ID, store.CardKey{Session: "demo", Turn: "start"}, store.FightResult{Win: true, XP: *xp, Opens: *region,
+			Slot: "boots", Item: `{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"speed":0.05}}`}); err != nil {
 			log.Fatal(err)
 		}
 	}
