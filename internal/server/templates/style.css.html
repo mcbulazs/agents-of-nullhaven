@@ -95,7 +95,7 @@
   button.plain { background: rgba(255, 240, 210, .5); color: var(--ink); border-color: var(--parch-edge); box-shadow: none; font-size: 14px; padding: 3px 10px; }
   button.danger { background: linear-gradient(#8a2a1e, #5c170f); border-color: #2a0804; }
 
-  /* the quest board: cards pinned as notes */
+  /* places ready to fight, pinned as notes */
   .board { display: grid; gap: 20px 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; padding: 10px 2px; }
   .quest { display: flex; flex-direction: column; gap: 3px; transform: rotate(-.6deg); padding: 12px 12px 10px; }
   .quest:nth-child(3n+2) { transform: rotate(.7deg); } .quest:nth-child(3n) { transform: rotate(-.2deg); }
@@ -110,11 +110,6 @@
     margin-top: 6px; padding-top: 7px; border-top: 1px dashed rgba(122, 97, 70, .45); }
   .quest .foot .fight { padding: 4px 18px; font-size: 15px; }
   .k-Explore { --k: #2f7d5b; } .k-Waves { --k: #2f5fa8; } .k-Swarm { --k: #b2552d; } .k-Boss { --k: #6d3fa0; }
-  .done { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-  .done .note { padding: 8px 10px; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
-  .done b { color: var(--k); font-family: var(--display); font-size: 13px; }
-  .result { font: bold 13px var(--serif); } .result.won { color: #2f7a3a; } .result.lost { color: #9a2f22; }
-  .stamp { float: right; padding: 0 6px; border: 2px solid currentColor; border-radius: 3px; transform: rotate(6deg); text-transform: uppercase; font-size: 11px; }
 
   /* the hero */
   .hero { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
@@ -146,16 +141,50 @@
   .loot button { text-align: left; }
   .loot button b { display: block; }
 
-  /* the world: the region ladder as banners */
-  .region { position: relative; border-radius: 4px; overflow: hidden; border: 3px solid #1f1006; box-shadow: 0 6px 14px rgba(0, 0, 0, .5); }
-  .region + .region { margin-top: 14px; }
-  .region img { display: block; width: 100%; height: 150px; object-fit: cover; image-rendering: pixelated; }
-  .region .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px; background: linear-gradient(rgba(20, 10, 4, 0), rgba(20, 10, 4, .9) 45%); }
-  .region .cap b { font: 700 20px var(--display); letter-spacing: 1px; color: var(--gold); }
-  .region.locked img { filter: grayscale(.85) brightness(.45); }
-  .region.locked .cap b { color: #b9a58a; }
-  .region .tag { position: absolute; top: 10px; right: 10px; padding: 2px 10px; font: 13px var(--serif); border-radius: 3px;
-    background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border: 1px solid var(--parch-edge); }
+  /* the map (step 10): a painted region under fog, places as seals on it; it scrolls sideways when it
+     doesn't fit. #here is the hero's (or the chosen place's) column, which links scroll to */
+  .regions { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .regions a, .regions .shut { padding: 5px 14px; border-radius: 4px; font: 700 14px var(--display); letter-spacing: .5px; text-decoration: none; color: #f1dcb3;
+    background: rgba(40, 22, 10, .8); border: 1px solid #5a371a; }
+  .regions a.on { background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border-color: var(--parch-edge); }
+  .regions .shut { color: #8f7c62; }
+  .regions .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #a3341f; color: #fff3dc; font: bold 12px/18px system-ui, sans-serif; text-align: center; }
+  .mapscroll { overflow-x: auto; border: 4px solid #1f1006; border-radius: 5px; box-shadow: 0 8px 20px rgba(0, 0, 0, .55), inset 0 0 0 1px #6b4a22; background: #17110d; }
+  .map { position: relative; height: 560px; margin: 0 auto; background-size: 100% 100%; overflow: hidden; }
+  .map svg { position: absolute; inset: 0; }
+  .fog { fill: #1b1a26; fill-opacity: .74; }
+  .way { stroke-width: 4; stroke-linecap: round; stroke: #e9dcc0; stroke-dasharray: 1 11; opacity: .5; }
+  .way.open { stroke: #ffe3a0; opacity: 1; stroke-width: 5; }
+  .way.lit { stroke: #f2c66d; stroke-dasharray: none; opacity: .9; }
+  .way.closed { opacity: .12; }
+  .pl { position: absolute; width: 0; height: 0; color: #f6e7c4; text-decoration: none; }
+  .pl .seal { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 40% 35%, #5b5a69, #33323f); border: 2px solid #191823; box-shadow: 0 3px 6px rgba(0, 0, 0, .6); }
+  .pl .seal img { width: 38px; height: 38px; object-fit: contain; }
+  .pl b { position: absolute; left: -65px; top: 26px; width: 130px; text-align: center; font: 700 12px/1.15 var(--display); text-shadow: 0 1px 2px #000, 0 0 5px #000, 0 0 5px #000; }
+  /* in the fog a place shows only what it gives */
+  .pl.fogged .seal::after, .pl.taken .seal::after { content: ""; width: 24px; height: 24px; background: #cfcbd8; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+  .t-open { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 10h16v10H4z'/%3E%3Cpath d='M4 9a4 4 0 0 1 4-5h8a4 4 0 0 1 4 5z'/%3E%3C/svg%3E"); }
+  .t-hard { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2a9 9 0 0 0-9 9c0 3 1.500 5.500 4 7v4h10v-4c2.500-1.500 4-4 4-7a9 9 0 0 0-9-9zM8.500 9.500a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zm7 0a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400z'/%3E%3C/svg%3E"); }
+  .t-shrine { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l3 7 7 .600-5.300 4.700L18.500 21 12 17l-6.500 4 1.800-7.700L2 8.600 9 8z'/%3E%3C/svg%3E"); }
+  .t-gate { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M3 22V3h4v3h3V3h4v3h3V3h4v19h-6v-6a3 3 0 0 0-6 0v6z'/%3E%3C/svg%3E"); }
+  .pl.t-hard .seal { border-color: #8e3428; } .pl.t-shrine .seal { border-color: #6fae9a; }
+  .pl.found .seal { background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--k) 55%, #fff), var(--k) 70%, color-mix(in srgb, var(--k) 60%, #000)); }
+  .pl.taken .seal, .pl.camp .seal { background: radial-gradient(circle at 40% 35%, #ffe9a8, #c8902f 70%, #7c4f14); border-color: #4a2c07; }
+  .pl.taken .seal::after { background: #4a2c07; }
+  .pl.camp .seal::after { content: ""; border: 11px solid transparent; border-bottom: 18px solid #4a2c07; border-top: 0; }
+  .pl.closed { opacity: .28; }
+  .pl.t-gate .seal { left: -33px; top: -33px; width: 66px; height: 66px; border-width: 3px; } .pl.t-gate .seal img { width: 54px; height: 54px; } .pl.t-gate b { top: 37px; font-size: 13px; }
+  .pl.ready .seal { box-shadow: 0 0 0 3px #ffe3a0, 0 0 18px 4px rgba(255, 210, 120, .75); }
+  .pl.next .seal { outline: 2px dashed #ffe3a0; outline-offset: 4px; }
+  .pl.head .seal::before { content: ""; position: absolute; right: -4px; top: -16px; width: 15px; height: 24px; background: #c23b22; clip-path: polygon(0 0, 100% 28%, 18% 56%, 18% 100%, 0 100%); }
+  .pl.sel .seal, .pl:hover .seal, .pl:focus-visible .seal { transform: scale(1.14); } .pl:focus-visible { outline: none; }
+  .pl.sel .seal { outline: 3px solid #fff3dc; outline-offset: 2px; }
+  .hero-mark { position: absolute; width: 58px; height: 62px; object-fit: contain; object-position: bottom; margin: -84px 0 0 -29px; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .7)); }
+  .me { position: absolute; width: 1px; height: 1px; scroll-margin: 240px 45vw; }
+  .scouting { margin: 10px 2px 4px; }
+  .placenote .shut { float: right; font: 700 20px/1 var(--display); text-decoration: none; padding: 0 4px; }
+  .placenote { max-width: 560px; margin-top: 16px; } .placenote p { margin: 0 0 8px; } .placenote .kind { color: var(--k); font: 700 16px var(--display); }
 
   /* account sub-menu */
   .sub { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
@@ -178,6 +207,10 @@
     .portrait img { height: 180px; }
     .quest, .quest:nth-child(3n+2), .quest:nth-child(3n) { transform: none; min-height: 0; }
     body::before { background: linear-gradient(rgba(18, 10, 6, .66), rgba(18, 10, 6, .66)), url({{ui "hall.jpg"}}) 22% 50% / cover no-repeat; }
+    /* a chosen place opens over the map, above the tabs */
+    .placenote { position: fixed; left: 8px; right: 8px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 9; max-height: 45vh; overflow-y: auto; margin: 0; }
+    .placenote.pin::before { display: none; }
+    .regions a, .regions .shut { padding: 4px 9px; font-size: 12px; }
     h1 { font-size: 22px; }
     .sign { font-size: 15px; padding: 4px 18px 3px; letter-spacing: 1px; }
   }
@@ -190,9 +223,8 @@
 {{define "top"}}<header class="hall"><div class="in">
 <a class="sign" href="/hero">Agents of Nullhaven</a>
 <nav class="tabs">
-  <a href="/hero"{{if eq .Tab "cards"}} class="on"{{end}}>Quests{{if .Waiting}}<span class="n">{{.Waiting}}</span>{{end}}</a>
+  <a href="/hero#here"{{if eq .Tab "map"}} class="on"{{end}}>Map{{if .Waiting}}<span class="n">{{.Waiting}}</span>{{end}}</a>
   <a href="/hero/me"{{if eq .Tab "hero"}} class="on"{{end}}>Hero</a>
-  <a href="/hero/world"{{if eq .Tab "world"}} class="on"{{end}}>World</a>
 </nav>
 <details class="menu"><summary>☰ {{.Name}}</summary><div class="drop">
   <a href="/hero/account">My computers</a>

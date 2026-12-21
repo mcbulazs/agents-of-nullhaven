@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,21 +10,18 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
-	"regexp"
 	"strings"
 
-	"github.com/mcbulazs/tokenworks/internal/encounter"
 	"github.com/mcbulazs/tokenworks/internal/fight"
 	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/tokenworks/internal/world"
 )
 
-// Playable cards (docs/plans/phase-a.md step 6). The browser runs the fight with the engine in
+// The fights (docs/plans/phase-a.md steps 6 and 10): one at a place on the map. The browser runs the fight with the engine in
 // internal/fight; the server hands out the seed and the difficulty and keeps the result. The
 // client is trusted: there is no ranking, so a cheat only changes the cheater's own hero.
 
-var reCard = regexp.MustCompile(`^[0-9a-f]{16}$`)
-
-// cardID names a card in URLs: a hash of its turn, so session ids don't show in the address.
+// cardID names a turn on the map: a hash, so session ids stay in the reports.
 func cardID(session, turn string) string {
 	f := fnv.New64a()
 	f.Write([]byte(session + "\x00" + turn))
@@ -41,13 +37,12 @@ var fightTmpl = template.Must(template.New("fight.html").Funcs(heroFuncs).
 
 // fightData is what the page's script gets (as JSON in the page).
 type fightData struct {
-	Card   string       `json:"card"`
-	Kind   string       `json:"kind"`  // the card's kind (Explore, Waves, Swarm, Boss)
-	Fight  string       `json:"fight"` // what it plays as: run.js's kind
+	Kind   string       `json:"kind"`  // Explore, Waves, Swarm or Boss
+	Fight  string       `json:"fight"` // run.js's kind
 	Twist  string       `json:"twist"` // a twist room's kind ("" for none), run.js's kind
 	Reason string       `json:"reason"`
-	Seed   uint32       `json:"seed"`
-	Places []fightPlace `json:"places"` // where the card can be fought: top region, one below, gatekeeper
+	Seed   uint32       `json:"seed"` // sent back with the result: names the encounter fought
+	Place  fightPlace   `json:"place"`
 	Hero   fightHero    `json:"hero"`
 	XP     fightXP      `json:"xp"`
 	Rules  fightXPRules `json:"rules"`
@@ -63,39 +58,44 @@ type fightHero struct {
 	Passives []string          `json:"passives"`
 }
 
-// fightPlace is one place a card can be fought (step 7): the top region opened, the one
-// below it (easier, weaker loot), or the top region's gatekeeper (opens the next region).
+// fightPlace is the place fought at.
 type fightPlace struct {
-	Place      string  `json:"place"` // "top", "below" or "gate"
-	Index      int     `json:"index"` // the region's place on the ladder, sent back with the result
+	ID         string  `json:"id"` // "0.mill"
+	Index      int     `json:"index"`
 	Region     string  `json:"region"`
-	Far        string  `json:"far"`   // the backdrop
-	Fight      string  `json:"fight"` // the card's kind (run.js), or "boss" for a gatekeeper
+	Name       string  `json:"name"`
+	Type       string  `json:"type"` // internal/world's place types
+	Slot       string  `json:"slot"`
+	Cond       string  `json:"cond"` // run.js CONDS
+	CondName   string  `json:"-"`
+	CondSays   string  `json:"-"`
+	Reward     string  `json:"-"`
+	Far        string  `json:"far"` // the backdrop
 	Difficulty float64 `json:"difficulty"`
-	Level      int     `json:"level"` // the enemies' level, which loot rolls at
-	Gate       string  `json:"gate,omitempty"`
-	Sprite     string  `json:"sprite,omitempty"`
+	Level      int     `json:"level"` // the enemies'
+	Loot       int     `json:"loot"`  // the level loot rolls at
+	Blessed    bool    `json:"blessed"`
+	Depth      int     `json:"depth"`
+	Sprite     string  `json:"sprite,omitempty"` // a gatekeeper's
 }
 
-// placesFor lists where a hero can fight a card of this fight kind.
-func placesFor(h store.HeroState, kind string, level int) []fightPlace {
-	regions := fight.Regions()
-	top := min(h.Region, len(regions)-1)
-	at := func(place string, i int) fightPlace {
-		el := fight.EnemyLevel(i, level)
-		return fightPlace{Place: place, Index: i, Region: regions[i].Name, Far: regions[i].Far, Fight: kind,
-			Difficulty: fight.RegionDifficulty(h.Class, i, h.XP), Level: el}
+// placeFor is a place of the map as the fight sees it.
+func placeFor(st *world.State, h store.HeroState, region int, p world.Place) fightPlace {
+	rg := fight.Regions()[region]
+	level, _, _ := fight.Level(h.XP)
+	depth := 0
+	if region == world.Last {
+		depth = st.Depth
 	}
-	out := []fightPlace{at("top", top)}
-	if top > 0 {
-		out = append(out, at("below", top-1))
+	c := condNames[p.Cond]
+	fp := fightPlace{ID: spotID(region, p.Key), Index: region, Region: rg.Name, Name: p.Name, Type: p.Type, Slot: p.Slot, Cond: p.Cond,
+		CondName: c[0], CondSays: c[1], Reward: rewardOf(p), Far: rg.Far, Difficulty: fight.RegionDifficulty(h.Class, region, h.XP, depth),
+		Level: fight.EnemyLevel(region, level), Loot: fight.LootLevel(region, level, depth), Blessed: st.Blessed(region), Depth: depth}
+	if p.Type == world.Gate {
+		fp.Difficulty, fp.Loot = fight.GateDifficulty(h.Class, region, h.XP, depth)
+		fp.Level, fp.Sprite = fp.Loot-depth*rg.Depth.Loot, rg.Gate.Sprite
 	}
-	if d, gl, ok := fight.GateDifficulty(h.Class, top); ok {
-		g := regions[top].Gate
-		out = append(out, fightPlace{Place: "gate", Index: top, Region: regions[top].Name, Far: regions[top].Far, Fight: "boss",
-			Difficulty: d, Level: gl, Gate: g.Name, Sprite: g.Sprite})
-	}
-	return out
+	return fp
 }
 
 // passivesOf lists the hero's passives for its class, in pick order.
@@ -121,10 +121,13 @@ type fightXPRules struct {
 }
 
 type fightPage struct {
-	Tab      string // always "cards": the fight sits under the quest board
+	Tab      string // always "map"
 	Waiting  int
 	Name     string
-	Card     pageCard
+	Place    fightPlace
+	Kind     string
+	Twist    string
+	Reason   string
 	Classes  []classChoice
 	Data     template.JS // JSON for the script (json.Marshal escapes <, > and &); empty on the class pick
 	Operator string
@@ -139,46 +142,33 @@ var classChoices = []classChoice{
 	{"spark", "Spark", "caster: slow, heavy hits, quick charge"},
 }
 
-// findCard finds one of the player's cards by id, with the hero's position.
-func (s *Server) findCard(r *http.Request, p store.Player, id string) (pageCard, encounter.Position, bool, error) {
-	if !reCard.MatchString(id) {
-		return pageCard{}, encounter.Position{}, false, nil
-	}
-	reports, err := s.store.PlayerReports(r.Context(), p.ID)
-	if err != nil {
-		return pageCard{}, encounter.Position{}, false, err
-	}
-	pos, cards := s.heroOf(p.Name, reports)
-	for _, c := range cards {
-		if c.ID == id {
-			return c, pos, true, nil
-		}
-	}
-	return pageCard{}, encounter.Position{}, false, nil
-}
-
-// getFight shows a card's fight, or first the class pick.
+// getFight shows a place's fight, or first the class pick.
 func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.hero(w, r)
 	if !ok {
 		return
 	}
-	c, pos, found, err := s.findCard(r, p, r.PathValue("card"))
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if !found {
+	region, key, ok := spot(r.PathValue("place"))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	fought, err := s.store.FoughtCards(r.Context(), p.ID)
+	st, hv, err := s.changeMap(r.Context(), p, nil)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	if _, done := fought[c.Key]; done {
-		http.Redirect(w, r, "/hero?done=fought", http.StatusSeeOther)
+	if region > st.Top() {
+		http.NotFound(w, r)
+		return
+	}
+	place, ok := st.Map(region).Place(key)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if !st.CanFight(region, key) {
+		http.Redirect(w, r, "/hero?done=gone&place="+spotID(region, key)+"#here", http.StatusSeeOther)
 		return
 	}
 	h, err := s.store.HeroState(r.Context(), p.ID)
@@ -186,12 +176,18 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	page := fightPage{Tab: "cards", Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
+	f := st.Boards[region].Found[key]
+	fp := placeFor(st, h, region, place)
+	reason := hv.reason(f)
+	if fp.Type == world.Gate {
+		reason = "" // its turn only found the way in
+	}
+	page := fightPage{Tab: "map", Name: p.Name, Place: fp, Kind: title(f.Kind), Twist: title(f.Twist), Reason: reason, Waiting: readyIn(st),
+		Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
 	if h.Class != "" {
 		level, into, need := fight.Level(h.XP)
-		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Twist: strings.ToLower(c.Twist), Reason: c.Reason,
-			Seed: fight.Seed(p.ID, c.Key.Session, c.Key.Turn), Places: placesFor(h, c.Fight, level),
-			Hero: fightHero{Name: p.Name, Cls: h.Class, X: pos.X, Y: pos.Y, Level: level, Items: []json.RawMessage{},
+		d := fightData{Kind: page.Kind, Fight: f.Kind, Twist: f.Twist, Reason: page.Reason, Seed: f.Seed, Place: fp,
+			Hero: fightHero{Name: p.Name, Cls: h.Class, X: hv.pos.X, Y: hv.pos.Y, Level: level, Items: []json.RawMessage{},
 				Passives: passivesOf(h)},
 			XP:    fightXP{Level: level, Into: into, Need: need},
 			Rules: fightXPRules{Win: fight.XPFor(true), Loss: fight.XPFor(false)}}
@@ -206,7 +202,7 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 	s.htmlCSP(w, fightTmpl, page, fightCSP)
 }
 
-// postClass sets the hero's class (the weapon follows it) and goes on to the card's fight if
+// postClass sets the hero's class (the weapon follows it) and goes on to a place's fight if
 // one is named.
 func (s *Server) postClass(w http.ResponseWriter, r *http.Request) {
 	if !s.sameOrigin(w, r) {
@@ -235,14 +231,20 @@ func (s *Server) postClass(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	if card := r.PostFormValue("card"); reCard.MatchString(card) {
-		http.Redirect(w, r, "/hero/fight/"+card, http.StatusSeeOther)
+	if region, key, ok := spot(r.PostFormValue("place")); ok {
+		http.Redirect(w, r, "/hero/fight/"+spotID(region, key), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/hero/me?done=class", http.StatusSeeOther)
 }
 
-// postFightResult keeps a fight's result once: XP, and on a win the item the player picked.
+// badResult is a result the server refuses with a 400.
+type badResult string
+
+func (e badResult) Error() string { return string(e) }
+
+// postFightResult keeps a fight's result once: the place taken or lost, XP, and on a win the
+// item the player picked.
 func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 	if !s.sameOrigin(w, r) {
 		return
@@ -252,26 +254,21 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Win   bool            `json:"win"`
-		Item  json.RawMessage `json:"item"`
-		Place string          `json:"place"` // "top" (the default), "below" or "gate"
-		Index *int            `json:"index"` // the region fought in; required for a gatekeeper
-		Log   json.RawMessage `json:"log"`   // the fight log entry (anonymous; see AddFightLog)
+		Seed *uint32         `json:"seed"` // the encounter fought
+		Win  bool            `json:"win"`
+		Item json.RawMessage `json:"item"`
+		Log  json.RawMessage `json:"log"` // the fight log entry (anonymous; see AddFightLog)
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil {
+	if err := dec.Decode(&in); err != nil || in.Seed == nil {
 		httpError(w, http.StatusBadRequest, "bad result")
 		return
 	}
-	c, _, found, err := s.findCard(r, p, r.PathValue("card"))
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if !found {
-		httpError(w, http.StatusNotFound, "no such card")
+	region, key, ok := spot(r.PathValue("place"))
+	if !ok {
+		httpError(w, http.StatusNotFound, "no such place")
 		return
 	}
 	h, err := s.store.HeroState(r.Context(), p.ID)
@@ -286,65 +283,62 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 	xp := fight.XPFor(in.Win)
 	before, _, _ := fight.Level(h.XP)
 	level, into, need := fight.Level(h.XP + xp)
-	if in.Place == "" {
-		in.Place = "top"
-	}
-	var place *fightPlace
-	for _, pl := range placesFor(h, c.Fight, before) {
-		if pl.Place == in.Place {
-			place = &pl
+	var out world.Outcome
+	_, _, err = s.changeMap(r.Context(), p, func(st *world.State, hv heroView) (*store.FightResult, error) {
+		if region > st.Top() {
+			return nil, world.ErrNotOpen
 		}
-	}
-	if place == nil {
-		httpError(w, http.StatusBadRequest, "no such place to fight")
+		place, ok := st.Map(region).Place(key)
+		if !ok {
+			return nil, world.ErrNotOpen
+		}
+		fp := placeFor(st, h, region, place) // before the fight changes the map
+		res := &store.FightResult{XP: xp}
+		if len(in.Item) > 0 && string(in.Item) != "null" {
+			if !in.Win {
+				return nil, badResult("no loot from a loss")
+			}
+			raw := in.Item
+			if w := fight.Reweapon(string(raw), h.Class); w != "" {
+				raw = json.RawMessage(w) // the class may have changed in another tab since the roll
+			}
+			it, b, err := fight.CheckItem(raw, h.Class, fp.Loot, place.Slot, place.Type == world.Hard)
+			if err != nil {
+				return nil, badResult("not an item this hero could win here")
+			}
+			res.Slot, res.Item = it.Slot, string(b)
+		}
+		var err error
+		out, err = st.Fight(region, key, *in.Seed, in.Win, hv.patient())
+		res.Opens = out.Opens
+		return res, err
+	})
+	var bad badResult
+	switch {
+	case errors.As(err, &bad):
+		httpError(w, http.StatusBadRequest, bad.Error())
 		return
-	}
-	// A page opened before a gatekeeper fell (another tab) names an older region: its result
-	// must not count against the next gatekeeper, which would skip a region.
-	if (in.Index != nil && *in.Index != place.Index) || (place.Place == "gate" && in.Index == nil) {
-		httpError(w, http.StatusConflict, "the regions changed since this page opened: reload it")
-		return
-	}
-	opens, opened := 0, ""
-	if place.Place == "gate" && in.Win && place.Index+1 < len(fight.Regions()) {
-		opens = place.Index + 1
-		opened = fight.Regions()[opens].Name
-	}
-	slot, item := "", ""
-	if len(in.Item) > 0 && string(in.Item) != "null" {
-		if !in.Win {
-			httpError(w, http.StatusBadRequest, "no loot from a loss")
-			return
-		}
-		raw := in.Item
-		if w := fight.Reweapon(string(raw), h.Class); w != "" {
-			raw = json.RawMessage(w) // the class may have changed in another tab since the roll
-		}
-		it, b, err := fight.CheckItem(raw, h.Class, place.Level)
-		if err != nil {
-			httpError(w, http.StatusBadRequest, "not an item this hero could win")
-			return
-		}
-		slot, item = it.Slot, string(b)
-	}
-	switch err := s.store.RecordFight(r.Context(), p.ID, c.Key, store.FightResult{Win: in.Win, XP: xp, Slot: slot, Item: item, Opens: opens}); {
-	case errors.Is(err, store.ErrFought):
-		httpError(w, http.StatusConflict, "this card has been fought")
+	case errors.Is(err, world.ErrNotOpen):
+		httpError(w, http.StatusConflict, "the map changed since this page opened")
 		return
 	case err != nil:
 		s.internal(w, err)
 		return
 	}
-	// the fight log keeps the entry with no player, card or time (tokenworks fightlog)
+	// the fight log keeps the entry with no player, turn or time (tokenworks fightlog)
 	if len(in.Log) > 0 && in.Log[0] == '{' && json.Valid(in.Log) {
 		if err := s.store.AddFightLog(r.Context(), string(in.Log)); err != nil {
 			slog.Error("fight log", "err", err)
 		}
 	}
+	opened := ""
+	if out.Opens > 0 {
+		opened = fight.Regions()[out.Opens].Name
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(map[string]any{"xp": xp, "level": level, "into": into, "need": need, "levelUp": level > before,
-		"opened": opened})
+		"opened": opened, "deeper": out.NewDepth > 0})
 }
 
 // postPassive keeps the passive the player picked for the hero's class, once per passive
@@ -413,16 +407,8 @@ func (s *Server) serveFightFiles() http.HandlerFunc {
 	}
 }
 
-// gameSide adds the hero's class, level, items and fight results to the owner's page.
-func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage) error {
-	h, err := s.store.HeroState(ctx, p.ID)
-	if err != nil {
-		return err
-	}
-	fought, err := s.store.FoughtCards(ctx, p.ID)
-	if err != nil {
-		return err
-	}
+// gameSide adds the hero's class, level, items and passives to the owner's page.
+func gameSide(h store.HeroState, page *playerPage) {
 	page.Class, page.Classes = h.Class, classChoices
 	for _, c := range classChoices {
 		if c.Key == h.Class {
@@ -430,14 +416,6 @@ func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage)
 		}
 	}
 	page.Level, page.Into, page.Need = fight.Level(h.XP)
-	regions := fight.Regions()
-	for i, rg := range regions {
-		lr := ladderRegion{Name: rg.Name, Far: rg.Far, Open: i <= h.Region, Top: i == min(h.Region, len(regions)-1), Lo: rg.Lo, Hi: rg.Hi}
-		if rg.Gate != nil {
-			lr.Gate = rg.Gate.Name
-		}
-		page.Ladder = append(page.Ladder, lr)
-	}
 	for n, at := range fight.PassiveLevels() {
 		if key, ok := h.Passives[n]; ok {
 			ps, _, _ := fight.FindPassive(h.Class, key)
@@ -456,12 +434,4 @@ func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage)
 			page.Items = append(page.Items, heroItem{Slot: slot, Name: it.Name, Rarity: it.Rarity, Says: it.Says()})
 		}
 	}
-	for i := range page.Cards {
-		c := &page.Cards[i]
-		c.Won, c.Fought = fought[c.Key]
-		if !c.Fought {
-			page.Waiting++
-		}
-	}
-	return nil
 }

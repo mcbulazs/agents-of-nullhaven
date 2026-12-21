@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>{{.Card.Kind}} · {{.Name}}'s hero · Agents of Nullhaven</title>
+<title>{{.Place.Name}} · {{.Name}}'s hero · Agents of Nullhaven</title>
 <style>{{template "css"}}
   #stage { width: 100%; max-width: 960px; aspect-ratio: 2 / 1; display: block; background: #0d0e13; border: 4px solid #1f1006; border-radius: 4px;
     box-shadow: 0 8px 18px rgba(0, 0, 0, .55); image-rendering: pixelated; }
@@ -31,15 +31,16 @@
 <body>
 {{template "top" .}}
 <main class="wide">
-<p style="margin:0"><a href="/hero">← the quest board</a></p>
-<h1>{{.Card.Kind}}</h1>
-<p>{{.Card.Reason}}{{if .Card.Twist}} <span class="dim">· with a {{.Card.Twist}} room</span>{{end}}</p>
+<p style="margin:0"><a href="/hero?place={{.Place.ID}}#here">← the map</a></p>
+<h1>{{.Place.Name}}</h1>
+<p><b>{{.Kind}}</b>{{if .Twist}} with a {{.Twist}} room{{end}}{{if .Reason}} <span class="dim">· {{.Reason}}</span>{{end}}<br>
+{{if .Place.CondName}}<b>{{.Place.CondName}}:</b> {{.Place.CondSays}}. {{end}}Reward: {{.Place.Reward}}.{{if .Place.Blessed}} <span class="dim">The shrine's blessing: one more potion.</span>{{end}}</p>
 {{if not .Data}}
 <div class="note">
 <h2>Pick your hero's class</h2>
 <p>Your agent's work sets your hero's personality; the class is yours. You can change it later on your hero's page (level and loot stay).</p>
 <form method="post" action="/hero/class">
-<input type="hidden" name="card" value="{{.Card.ID}}">
+<input type="hidden" name="place" value="{{.Place.ID}}">
 <div class="loot">
 {{range .Classes}}<button type="submit" name="class" value="{{.Key}}" class="plain"><b>{{.Name}}</b>{{.About}}</button>
 {{end}}</div>
@@ -49,7 +50,6 @@
 <script type="application/json" id="fight-data">{{.Data}}</script>
 <canvas id="stage" width="960" height="480"></canvas>
 <div class="note deck">
-<div id="places" class="bar"></div>
 <div id="setup" class="bar">
   <span>Stance:</span>
   <label><input type="radio" name="stance" value="careful"> Careful</label>
@@ -71,7 +71,7 @@
   <p id="aftertext"></p>
   <div class="loot" id="loot"></div>
   <p id="saved" class="dim"></p>
-  <p><a id="back" class="btn" href="/hero" hidden>Back to the quest board</a></p>
+  <p><a id="back" class="btn" href="/hero#here" hidden>Back to the map</a></p>
 </div>
 </div>
 <script type="module" src="/fight/v/{{.Version}}/fight.js"></script>

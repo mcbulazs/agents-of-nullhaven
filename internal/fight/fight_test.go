@@ -56,11 +56,11 @@ func TestCheckItem(t *testing.T) {
 		}
 	}
 	for _, s := range ok {
-		if _, _, err := CheckItem([]byte(s), "blade", 1); err != nil {
+		if _, _, err := CheckItem([]byte(s), "blade", 1, "", false); err != nil {
 			t.Errorf("%s: %v", s, err)
 		}
 	}
-	if _, _, err := CheckItem([]byte(`{"slot":"trinket","name":"Second Charm","rarity":"epic","stats":{"focus":0.07},"effect":"secondwind"}`), "blade", 1); err != nil {
+	if _, _, err := CheckItem([]byte(`{"slot":"trinket","name":"Second Charm","rarity":"epic","stats":{"focus":0.07},"effect":"secondwind"}`), "blade", 1, "", false); err != nil {
 		t.Errorf("epic: %v", err)
 	}
 	bad := []string{
@@ -75,12 +75,12 @@ func TestCheckItem(t *testing.T) {
 		`not json`,
 	}
 	for _, s := range bad {
-		if _, _, err := CheckItem([]byte(s), "blade", 1); err == nil {
+		if _, _, err := CheckItem([]byte(s), "blade", 1, "", false); err == nil {
 			t.Errorf("accepted %s", s)
 		}
 	}
 	// Higher levels roll stronger items.
-	if _, _, err := CheckItem([]byte(`{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"power":0.1}}`), "blade", 10); err != nil {
+	if _, _, err := CheckItem([]byte(`{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"power":0.1}}`), "blade", 10, "", false); err != nil {
 		t.Errorf("level 10 item: %v", err)
 	}
 	if got := Reweapon(`{"slot":"weapon","name":"Keen Sword","rarity":"common","stats":{"power":0.06}}`, "bow"); !strings.Contains(got, `"Keen Longbow"`) {
@@ -117,7 +117,7 @@ func TestItemsMatchJS(t *testing.T) {
 
 func TestRegions(t *testing.T) {
 	rs := Regions()
-	if len(rs) != 3 || rs[0].Gate == nil || rs[1].Gate == nil || rs[2].Gate != nil {
+	if len(rs) != 3 || rs[0].Gate == nil || rs[1].Gate == nil || rs[2].Gate == nil {
 		t.Fatalf("regions %+v", rs)
 	}
 	for _, c := range []struct{ region, level, want int }{
@@ -127,12 +127,33 @@ func TestRegions(t *testing.T) {
 			t.Errorf("EnemyLevel(%d, %d) = %d, want %d", c.region, c.level, got, c.want)
 		}
 	}
-	d, lvl, ok := GateDifficulty("bow", 0)
-	if !ok || lvl != 4 || d <= Difficulty("bow", 4) {
-		t.Errorf("gate 0: %v %d %v", d, lvl, ok)
+	d, lvl := GateDifficulty("bow", 0, 0, 0)
+	if lvl != 4 || d <= Difficulty("bow", 4) {
+		t.Errorf("gate 0: %v %d", d, lvl)
 	}
-	if _, _, ok := GateDifficulty("bow", 2); ok {
-		t.Error("the last region has a gate")
+	// the endless region's gatekeeper keeps pace with the hero, and deeper maps are harder
+	d0, l0 := GateDifficulty("bow", 2, 5000, 0)
+	d3, l3 := GateDifficulty("bow", 2, 5000, 3)
+	if d0 <= 0 || d3 <= d0 || l3 != l0+3 {
+		t.Errorf("edge gate: %v %d, depth 3: %v %d", d0, l0, d3, l3)
+	}
+	if RegionDifficulty("bow", 1, 5000, 3) != RegionDifficulty("bow", 1, 5000, 0) || LootLevel(1, 7, 3) != 7 {
+		t.Error("depth only counts in the endless region")
+	}
+}
+
+func TestCheckItemPlace(t *testing.T) {
+	rare := []byte(`{"slot":"boots","name":"Old Boots","rarity":"rare","stats":{"speed":0.05,"hp":0.07}}`)
+	common := []byte(`{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"speed":0.05}}`)
+	for _, c := range []struct {
+		raw  []byte
+		slot string
+		hard bool
+		ok   bool
+	}{{rare, "boots", false, true}, {rare, "helmet", false, false}, {rare, "", true, true}, {common, "", true, false}, {common, "boots", false, true}} {
+		if _, _, err := CheckItem(c.raw, "blade", 1, c.slot, c.hard); (err == nil) != c.ok {
+			t.Errorf("%s in %q (hard %v): %v", c.raw, c.slot, c.hard, err)
+		}
 	}
 }
 
@@ -175,7 +196,7 @@ func TestTrailLevel(t *testing.T) {
 	if TrailLevel(first-1) <= TrailLevel(first) {
 		t.Error("a level-up should drop the enemies' level")
 	}
-	if d := RegionDifficulty("bow", 0, 0); d != Difficulty("bow", 1) {
+	if d := RegionDifficulty("bow", 0, 0, 0); d != Difficulty("bow", 1) {
 		t.Errorf("a new hero meets level 1 enemies: %v", d)
 	}
 }

@@ -36,10 +36,12 @@ export function describe(item) {
   return parts;
 }
 
-// Three choices: a common, a rare and an epic, in random slots. `level` scales stats a little.
+// Three choices by the place won (game-loop.md 4.3; never by the encounter kind): a common, a
+// rare and an epic; a hard place gives a rare and two different epics. place.slot, if set, is
+// every item's slot, else each rolls its own. `level` scales stats a little.
 // Epic effects stack (one more per item: Opener ×2, ×4, ×6 on the first hit; one Second wind
 // heal each; Steady hand 20% less damage each).
-export function itemChoices(seed, cls, level = 1) {
+export function itemChoices(seed, cls, level = 1, place = {}) {
   const r = mulberry32(seed);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
   const scale = 1 + 0.08 * (level - 1);
@@ -54,11 +56,16 @@ export function itemChoices(seed, cls, level = 1) {
     return out;
   };
   const make = (rarity, nStats, effect) => {
-    const slot = pick(SLOTS);
+    const slot = place.slot || pick(SLOTS);
     const name = effect ? `${EPICS[effect].name} ${noun(slot, cls)}` : `${pick(ADJ)} ${noun(slot, cls)}`;
     return { slot, name, rarity, stats: stat(nStats), effect };
   };
-  return [make("common", 1), make("rare", 2), make("epic", 1, pick(Object.keys(EPICS)))];
+  const effects = Object.keys(EPICS);
+  if (place.type === "hard") {
+    const a = pick(effects);
+    return [make("rare", 2), make("epic", 1, a), make("epic", 1, pick(effects.filter((e) => e !== a)))];
+  }
+  return [make("common", 1), make("rare", 2), make("epic", 1, pick(effects))];
 }
 
 // Equip: a new item replaces whatever was in its slot.

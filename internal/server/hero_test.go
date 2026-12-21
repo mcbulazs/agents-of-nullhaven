@@ -96,7 +96,7 @@ func TestRemoveComputer(t *testing.T) {
 		t.Fatalf("remove: %d %v", rec.Code, rec.Header())
 	}
 	body := anna.do("GET", "/hero/account?done=removed", "").Body.String()
-	if strings.Contains(body, "anna-1") || !strings.Contains(body, "past cards stay") {
+	if strings.Contains(body, "anna-1") || !strings.Contains(body, "stays on your map") {
 		t.Errorf("after remove:\n%s", body)
 	}
 	if rr := e.postReport(annaTok, with("machine", `"anna-1"`)); rr.Code != 401 {
@@ -272,7 +272,7 @@ func TestPublicHeroWeekly(t *testing.T) {
 	looker := `{"read":12,"search":12,"web":0,"edit":0,"shell_look":12,"shell_do":0,"agent":0,"other":0}`
 	e.now = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC) // a Wednesday
 	send(0, doer)
-	if own := anna.do("GET", "/hero", "").Body.String(); strings.Contains(own, "Still forming") {
+	if own := anna.do("GET", "/hero/me", "").Body.String(); strings.Contains(own, "Still forming") {
 		t.Fatal("the owner's page should show this week's turns")
 	}
 	pub := func() string { return e.do("GET", "/h/anna", "").Body.String() }
@@ -294,7 +294,7 @@ func TestPublicHeroWeekly(t *testing.T) {
 	if body := pub(); body != monday {
 		t.Errorf("public page moved with this week's turns:\n%s\n---\n%s", monday, body)
 	}
-	if own := anna.do("GET", "/hero", "").Body.String(); strings.Contains(own, "Still forming") {
+	if own := anna.do("GET", "/hero/me", "").Body.String(); strings.Contains(own, "Still forming") {
 		t.Fatal("owner page")
 	}
 }

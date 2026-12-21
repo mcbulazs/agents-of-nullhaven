@@ -391,10 +391,12 @@ place's reward are visible from the start; what stands there is not. A place is 
 - **Reach:** the hero scouts fogged places at most two steps from land the player holds, so
   there's always fog ahead.
 - **Heading:** the player can point the hero at any place in the region. A turn uncovers the
-  place in reach that is nearest to the heading along the paths.
+  place in reach that is nearest to the heading along the paths. The hero never skips over fog,
+  and while there's nothing to fight it scouts right next to held land, so a turn always leaves
+  something to play.
 - **No heading, or it's already found:** the personality (3.2) decides. A direct hero goes for
-  the gatekeeper; a patient one looks into side places first; ties and Balanced go for the
-  gatekeeper. The map says which: "scouting toward the Old Mill (your order)" or "heading for
+  the gatekeeper; a patient one looks at every place nearby before going deeper; Balanced goes
+  for the gatekeeper. The map says which: "scouting toward the Old Mill (your order)" or "heading for
   the gate (its own idea)".
 - **Finds in waiting:** when nothing in reach is fogged, a turn waits, up to 10 (the oldest go
   first). A waiting find is used as soon as there's fog in reach: after a win, a loss or a new
@@ -409,7 +411,7 @@ place's reward are visible from the start; what stands there is not. A place is 
 | **hard** | carries a condition, shown up front; pick from two epics and a rare |
 | **shrine** (one per region) | a normal win, plus a third potion in every fight until this region's gatekeeper falls |
 
-Conditions: **Fog** (the enemies' first blow comes at once), **Withered** (one potion fewer),
+Conditions: **Fog** (enemies strike sooner and can't be dodged), **Withered** (one potion fewer),
 **Bitter cold** (the ability charges 20% slower). They must stay fair for all four kinds (±5
 points), or a player would wish for a kind of turn.
 
@@ -1085,3 +1087,24 @@ and step 8 targets hold; on Resolve at levels 5–14 fights in the first third o
 78%, in the last third 61%. Gatekeepers and loot levels are unchanged. The fight page's hint
 says when enemies are still weak or have caught up.
 
+### Step 10 · The map (2026-12-22)
+
+The quest board felt "super off" to the user: a pile of cards and no progression. Now there are no
+cards. Each finished turn scouts one place out of the fog, how the turn went decides what stands
+there, and the player points the hero and fights (4.3). What happens in a fight didn't change; the
+user wants the agent to matter more *during* fights, which is a later talk.
+
+**Tuned** with the career check, which now plays the maps: 200 careers of 160 turns for each class
+and personality, on Resolve with a so-so player.
+
+- Win rate at levels 5–14: Boss 72%, Swarm 72%, Explore 70%, Waves 72%; twisted 72% against 71%.
+- Hard places 54%, each condition 51–57% for every kind. Gatekeepers 41%, 51% and 50%.
+- Region 2 opens after about 8 turns (level 3.8), region 3 after about 35 (level 9). After 160
+  turns the hero is about 9 maps deep in Null's Edge; the win rate there holds at 60–68%.
+- Good play: Boss 86%, Swarm 81%, Explore 90%, **Waves 99%** (still open, as after step 8).
+
+**Fog** was first "can't dodge, enemies strike at once" for every kind, and swarms were lost almost
+every time; it's now the Boss's first blow at once and a swarm a fifth sooner.
+
+**Upgrading:** a hero keeps its level, items and regions (regions already behind it count as
+taken); the newest ten unfought cards become finds, fought ones are done.

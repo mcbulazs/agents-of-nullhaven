@@ -1,5 +1,5 @@
 // Command fightdemo runs the game server on a throwaway database with one signed-in player and
-// a dozen cards, for the fight page's smoke test (tools/shot/fight.mjs). It prints the login
+// a dozen turns, for the fight page's smoke test (tools/shot/fight.mjs). It prints the login
 // cookie to use. Never for a real server: the login is made up and printed.
 //
 //	go run ./tools/fightdemo                (127.0.0.1:8095)
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mcbulazs/tokenworks/internal/auth"
+	"github.com/mcbulazs/tokenworks/internal/fight"
 	"github.com/mcbulazs/tokenworks/internal/server"
 	"github.com/mcbulazs/tokenworks/internal/store"
 )
@@ -24,7 +25,7 @@ import (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8095", "listen address")
 	xp := flag.Int("xp", 0, "start the hero with this much XP (900 = level 5, a passive to pick)")
-	region := flag.Int("region", 0, "start the hero with this region open (1 = a region below to fight in)")
+	region := flag.Int("region", 0, "start the hero with this region open (2 = Null's Edge)")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "fightdemo")
 	if err != nil {
@@ -62,9 +63,23 @@ func main() {
 		}
 	}
 	if *xp > 0 || *region > 0 {
-		if err := st.RecordFight(ctx, p.ID, store.CardKey{Session: "demo", Turn: "start"}, store.FightResult{Win: true, XP: *xp, Opens: *region,
-			Slot: "boots", Item: `{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"speed":0.05}}`}); err != nil {
+		if err := st.ChangeMap(ctx, p.ID, func(string, int) (string, *store.FightResult, error) {
+			return "", &store.FightResult{XP: *xp, Opens: *region,
+				Slot: "boots", Item: `{"slot":"boots","name":"Old Boots","rarity":"common","stats":{"speed":0.05}}`}, nil
+		}); err != nil {
 			log.Fatal(err)
+		}
+		// Plain gear of the hero's level, so the later regions can be won.
+		level, _, _ := fight.Level(*xp)
+		for _, slot := range []string{"weapon", "armour", "helmet", "trinket"} {
+			name := map[string]string{"weapon": "Keen Longbow", "armour": "Old Coat", "helmet": "Old Hood", "trinket": "Old Charm"}[slot]
+			item := fmt.Sprintf(`{"slot":%q,"name":%q,"rarity":"rare","stats":{"power":%.2f,"hp":%.2f}}`, slot, name,
+				0.05*(1+0.08*float64(level-1)), 0.06*(1+0.08*float64(level-1)))
+			if err := st.ChangeMap(ctx, p.ID, func(s string, _ int) (string, *store.FightResult, error) {
+				return s, &store.FightResult{Slot: slot, Item: item}, nil
+			}); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 	tok := "ls_demo_login_for_the_smoke_test"

@@ -11,7 +11,7 @@
 #      ~/.config/tokenworks/hook.env (readable by you only)
 #   3. adds the hook to ~/.claude/settings.json for three events (Stop, UserPromptSubmit,
 #      SessionEnd), async, so Claude Code never waits for it; a backup of the old file is kept
-#   4. asks whether to send your last few turns, so your hero starts with cards (default: no)
+#   4. asks whether to send your last few turns, so your hero starts with places already scouted (default: no)
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
 # commands, tool names or output. See what it would send: ~/.claude/hooks/tw-hook.sh --report FILE
@@ -98,7 +98,7 @@ echo "Your hero: $url (sign in with GitHub)"
 answer="${TW_HISTORY:-}"
 if [ -z "$answer" ]; then
 	if { exec 3</dev/tty; } 2>/dev/null; then
-		printf '\nSend your last few turns so your hero starts with cards? Counts only, as the hook sends them. [y/N] ' >/dev/tty
+		printf '\nSend your last few turns so your hero starts with places already scouted? Counts only, as the hook sends them. [y/N] ' >/dev/tty
 		read -r -t 120 answer <&3 || answer=
 		exec 3<&-
 	else
@@ -126,11 +126,11 @@ case "$answer" in
 		done <"$tmp/last3"
 		echo "Sent $sent (turns older than 30 days are refused, and that's fine)."
 	else
-		echo "No past turns found on this computer: your hero starts with a training card."
+		echo "No past turns found on this computer: your hero starts at the first place on the map."
 	fi
 	;;
-*) echo "No history sent: your hero gets its first card when your agent finishes a turn." ;;
+*) echo "No history sent: your hero scouts its first place when your agent finishes a turn." ;;
 esac
 
 echo
-echo "Send Claude Code a prompt: when it finishes, your hero gets a new card."
+echo "Send Claude Code a prompt: when it finishes, your hero scouts a new place on the map."

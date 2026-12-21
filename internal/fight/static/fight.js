@@ -1,4 +1,4 @@
-// The fight page (docs/plans/phase-a.md steps 6 and 8): one card's run with the player's own
+// The fight page (docs/plans/phase-a.md steps 6 and 8): one place's run with the player's own
 // hero, in a very basic lane look (the sprites from the art test, art/). The run (run.js) and
 // the engine decide everything; this file only draws them, asks the choices and sends the
 // result once. `fight` is the room being fought (null at a choice).
@@ -26,10 +26,9 @@ const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onloa
 const meta = await (await fetch(new URL("./art/sheets.json", import.meta.url))).json();
 const imgs = {};
 const wanted = new Set(["blade", "spark", "bow", "warden", "mite", "far", "treeline", "brute", "guardian", "campfire", "shrine"]);
-for (const pl of data.places) {
-  wanted.add(pl.far);
-  if (pl.sprite) wanted.add(pl.sprite);
-}
+const place = data.place;
+wanted.add(place.far);
+if (place.sprite) wanted.add(place.sprite);
 for (const k of wanted) imgs[k] = await load(new URL(`./art/${k}.png`, import.meta.url).href);
 
 const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -47,7 +46,7 @@ function sheet(key) {
 }
 const SHEETS = { blade: sheet("blade"), spark: sheet("spark"), bow: sheet("bow"), warden: sheet("warden"), mite: sheet("mite"),
   brute: sheet("brute"), guardian: sheet("guardian") };
-for (const pl of data.places) if (pl.sprite && !SHEETS[pl.sprite]) SHEETS[pl.sprite] = sheet(pl.sprite);
+if (place.sprite && !SHEETS[place.sprite]) SHEETS[place.sprite] = sheet(place.sprite);
 
 function sprite(sh, frame, x, y, o = {}) {
   const c = sh.frames[frame] || sh.frames.idle;
@@ -105,7 +104,7 @@ let fight = null;
 let fadeAt = 0; // a new room fades in
 let roomLabel = "";
 // the fight log entry, sent with the result: what the hero brought, each room, the choices
-// and the result; no name, no card, no time of day (the server keeps it anonymously)
+// and the result; no name, no turn, no time of day (the server keeps it anonymously)
 let entry = null;
 const frac = (h) => Math.round((100 * Math.max(0, h.hp)) / h.maxHp) / 100;
 let auto = false;
@@ -122,21 +121,14 @@ const RESOLVE_SPEED = 12;
 
 const hero = { ...data.hero, stance: "steady", items: data.hero.items, passives: data.hero.passives || [] };
 const cls = CLASSES[hero.cls];
-let place = data.places[0];
 let maxPotions = 2;
 
-// Where to fight: the top region, the one below (easier, weaker loot) or the gatekeeper.
-const LABEL = { top: (p) => p.region, below: (p) => `${p.region} (easier)`, gate: (p) => `Challenge ${p.gate}` };
+const gate = place.type === "gate";
 const TWIST = { swarm: "a pack on the way", boss: "a sentinel on the way", explore: "a fork on the way", waves: "an extra wave" };
-function choosePlace(p) {
-  place = p;
-  for (const b of $("places").querySelectorAll("button")) b.classList.toggle("primary", b.dataset.place === p.place);
-  $("hint").textContent = hintFor(p);
-}
 function hintFor(p) {
-  if (p.place === "gate") return `The gatekeeper of ${p.region}, a Boss at level ${p.level}: beat it and the next region opens. Losing only spends the card.`;
+  if (gate) return `The gatekeeper of ${p.region}, a Boss at level ${p.level}: beat it and the way on opens. Losing only means your agent has to find the way in again.`;
   const fresh = data.xp.into < data.xp.need / 3;
-  const lvl = `Enemies at level ${p.level}${p.place === "below" ? ", loot to match" : ""}` +
+  const lvl = `Enemies at level ${p.level}` +
     (fresh ? " (still weak: you just levelled up). " : data.xp.into >= (2 * data.xp.need) / 3 ? " (they've caught up: level up soon). " : ". ");
   const twist = data.twist ? ` Twist: ${TWIST[data.twist]}.` : "";
   const how = {
@@ -145,35 +137,24 @@ function hintFor(p) {
     explore: `Three forks: pick a door at each (rest, a shrine's blessing, an ambush, a shortcut), then the guardian. HP carries over; fire ${cls.ability} against the guardian as against a boss.`,
     waves: "Four waves, HP carried over; the brutes wind up heavy blows. Between waves pick 1 of 3 buffs. The Nova comes back each wave.",
   };
-  return lvl + how[p.fight] + twist;
+  return lvl + how[data.fight] + twist;
 }
-for (const p of data.places) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "plain";
-  b.dataset.place = p.place;
-  b.textContent = LABEL[p.place](p);
-  b.onclick = () => choosePlace(p);
-  $("places").appendChild(b);
-}
-
-choosePlace(place);
+$("hint").textContent = hintFor(place);
 
 $("start").onclick = () => {
   hero.stance = document.querySelector('input[name="stance"]:checked')?.value || "steady";
-  const gate = place.place === "gate";
-  run = createRun({ seed: data.seed, kind: place.fight, twist: gate ? "" : data.twist, gate, hero: { ...hero, level: data.xp.level },
-    difficulty: place.difficulty, sprite: place.sprite, name: place.gate });
+  run = createRun({ seed: data.seed, kind: data.fight, twist: data.twist, gate, cond: place.cond, blessed: place.blessed, hero: { ...hero, level: data.xp.level },
+    difficulty: place.difficulty, sprite: place.sprite, name: gate ? place.name : undefined });
   maxPotions = run.carry.potions;
   entry = {
-    v: 1, kind: place.fight, twist: run.twist, place: place.place, region: place.index, enemyLevel: place.level,
+    v: 2, kind: data.fight, twist: run.twist, place: place.type, cond: place.cond, blessed: place.blessed, depth: place.depth,
+    region: place.index, enemyLevel: place.level,
     cls: hero.cls, level: data.xp.level, corner: cornerName(hero.x, hero.y), stance: hero.stance,
     passives: hero.passives, items: (hero.items || []).map((it) => ({ slot: it.slot, rarity: it.rarity, effect: it.effect, stats: it.stats })),
     rooms: [], picks: [], resolved: null,
   };
   handleEvents(run.events);
   enter();
-  $("places").hidden = true;
   $("setup").hidden = true;
   $("controls").hidden = false;
 };
@@ -541,11 +522,11 @@ function render(now) {
   } else {
     // before the fight: the hero waits, the enemy shows at the null's edge
     sprite(SHEETS[hero.cls], Math.floor(now / 500) % 2 ? "idle2" : "idle", HERO_X, GROUND);
-    if (place.fight === "boss") sprite(SHEETS[place.sprite] || SHEETS.warden, "idle", BOSS_X, GROUND, { alpha: place.place === "gate" ? 0.85 : 0.5 });
-    else if (place.fight === "explore") sprite(SHEETS.guardian, "idle", BOSS_X + 20, GROUND, { alpha: 0.45 });
+    if (data.fight === "boss") sprite(SHEETS[place.sprite] || SHEETS.warden, "idle", BOSS_X, GROUND, { alpha: gate ? 0.85 : 0.5 });
+    else if (data.fight === "explore") sprite(SHEETS.guardian, "idle", BOSS_X + 20, GROUND, { alpha: 0.45 });
     else {
       for (let i = 0; i < 3; i++) sprite(SHEETS.mite, "idle", 400 + i * 18, GROUND - (i % 2) * 6, { alpha: 0.5 });
-      if (place.fight === "waves") sprite(SHEETS.brute, "idle", 440, GROUND, { alpha: 0.45 });
+      if (data.fight === "waves") sprite(SHEETS.brute, "idle", 440, GROUND, { alpha: 0.45 });
     }
   }
   vg.clearRect(0, 0, view.width, view.height);
@@ -585,10 +566,10 @@ requestAnimationFrame(frame);
 
 // ------------------------------------------------------------------ after the fight
 async function send(win, item) {
-  const res = await fetch(`/hero/fight/${data.card}/result`, {
+  const res = await fetch(`/hero/fight/${place.id}/result`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ win, item: item || null, place: place.place, index: place.index, log: logEntry(win, item) }),
+    body: JSON.stringify({ win, item: item || null, seed: data.seed, log: logEntry(win, item) }),
   });
   if (res.redirected) throw new Error("you were signed out: sign in again"); // the login ran out
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
@@ -603,13 +584,13 @@ function logEntry(win, item) {
 }
 
 function saved(r) {
-  $("saved").textContent = (r.opened ? `Region opened: ${r.opened}! ` : "") +
+  $("saved").textContent = (r.opened ? `Region opened: ${r.opened}! ` : r.deeper ? "A new, deeper map of Null's Edge lies ahead! " : "") +
     (r.levelUp ? `Level up: your hero is level ${r.level}!` : `+${r.xp} XP · level ${r.level} (${r.into} / ${r.need} to the next)`);
   $("back").hidden = false;
 }
 
 function failed(err) {
-  $("saved").textContent = `Couldn't save the result (${err.message}). Reload the page to fight this card again.`;
+  $("saved").textContent = `Couldn't save the result (${err.message}). Go back to the map to see what stands here now.`;
   $("back").hidden = false;
 }
 
@@ -619,14 +600,14 @@ function afterFight() {
   $("choice").hidden = true;
   $("after").hidden = false;
   if (!win) {
-    $("aftertext").textContent = `Defeated. The card is spent: half XP (+${data.rules.loss}), no loot. Nothing else is lost.`;
+    $("aftertext").textContent = `Defeated: half XP (+${data.rules.loss}), no loot. The fog takes ${place.name} back; your agent's next find there may be something else.`;
     send(false).then(saved, failed);
     return;
   }
-  // loot rolls at the enemies' level: better in the top region and from a gatekeeper
+  // the place decides the loot (items.js), at its own level
   $("aftertext").textContent = `Victory in ${run.t.toFixed(0)}s: +${data.rules.win} XP` +
-    (place.place === "gate" ? `, and ${place.gate} is beaten.` : ".") + " Pick one item to keep:";
-  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level);
+    (gate ? `, and ${place.name} is beaten.` : `. ${place.name} is yours.`) + " Pick one item to keep:";
+  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.loot, place);
   const loot = $("loot");
   for (const it of choices) {
     const b = document.createElement("button");

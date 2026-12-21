@@ -18,6 +18,7 @@ import (
 var t0 = time.Date(2026, 12, 18, 14, 0, 0, 0, time.UTC)
 
 type env struct {
+	db      string // the database file
 	t       *testing.T
 	srv     *Server
 	st      *store.Store
@@ -29,13 +30,14 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	path := filepath.Join(t.TempDir(), "t.db")
+	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
 	h, _ := auth.NewHasher(strings.Repeat("p", 32))
-	e := &env{t: t, st: st, now: t0, tokens: map[string]string{}}
+	e := &env{t: t, db: path, st: st, now: t0, tokens: map[string]string{}}
 	for _, name := range []string{"laptop", "pc"} {
 		tok := auth.NewToken()
 		st.PutMachine(context.Background(), name, h.Hash(tok), t0)

@@ -25,7 +25,8 @@ var heroFuncs = template.FuncMap{
 	"when":    func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
 	"ui":      uiURL,
 	"cardArt": func(kind string) string { return uiURL("card-" + strings.ToLower(kind) + ".png") },
-	"banner":  func(far string) string { return uiURL("banner-" + far + ".png") },
+	"mapArt":  func(far string) string { return uiURL("map-" + far + ".jpg") },
+	"mid":     func(a, b float64) float64 { return (a + b) / 2 },
 	"dotX":    func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
 	"dotY":    func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
 	"pct": func(a, b int) int {
@@ -42,27 +43,22 @@ var playerTmpl = template.Must(template.New("player.html").Funcs(heroFuncs).
 // InstallCodeTTL is how long an install code works (once).
 const InstallCodeTTL = time.Hour
 
+// pageCard is a turn's encounter (internal/encounter), which the map's places are made of.
 type pageCard struct {
 	Kind, Twist string
 	Reason      string
-	Helpers     int
 	End         time.Time
-	// The fight (step 6): ID names the card in /hero/fight/{id}; Fight is what it plays as.
-	ID, Fight   string
+	ID, Fight   string // the turn's hash; run.js's kind
 	Key         store.CardKey
-	Fought, Won bool
-	enc         encounter.Kind
 }
 
 type playerPage struct {
-	Tab        string // cards, hero, world or account (step 9)
+	Tab        string // map, hero or account (steps 9 and 10)
 	Name       string
 	Login      string // GitHub login, shown as "signed in as"
 	Position   encounter.Position
 	Corner     string
 	Tendencies []string
-	Cards      []pageCard // newest first
-	More       int        // cards not shown
 	Reports    []store.Report
 	Machines   []store.Machine
 	Notice     string // a notice after an action
@@ -78,25 +74,15 @@ type playerPage struct {
 	Classes           []classChoice
 	Level, Into, Need int
 	Items             []heroItem
-	Waiting           int // cards not fought yet
-	Ladder            []ladderRegion
+	Waiting           int // places to fight now, on the tab
+	Map               *mapPage
 	Passives          []fight.Passive // picked, for the current class
 	PassivePick       []fight.Passive // the three to pick from now, if a passive level is reached
 	PassiveAt         int
 	Slots             []heroItem // every slot, empty ones with no Name
 }
 
-type ladderRegion struct {
-	Name, Gate string
-	Far        string // the backdrop, for the banner
-	Open, Top  bool
-	Lo, Hi     int
-}
-
 type heroItem struct{ Slot, Name, Rarity, Says string }
-
-// maxCards is how many cards the page lists.
-const maxCards = 60
 
 // hero finds the signed-in player; on false it has answered (a redirect to the start page).
 func (s *Server) hero(w http.ResponseWriter, r *http.Request) (store.Player, bool) {
@@ -130,8 +116,8 @@ func (s *Server) heroOf(name string, reports []store.Report) (pos encounter.Posi
 		if reason != "" {
 			reason = strings.ToUpper(reason[:1]) + reason[1:]
 		}
-		pc := pageCard{Kind: c.Kind.String(), Reason: reason, Helpers: c.Helpers, End: t.End,
-			ID: cardID(t.Session, t.ID), Fight: fight.Kind(c.Kind), Key: store.CardKey{Session: t.Session, Turn: t.ID}, enc: c.Kind}
+		pc := pageCard{Kind: c.Kind.String(), Reason: reason, End: t.End,
+			ID: cardID(t.Session, t.ID), Fight: fight.Kind(c.Kind), Key: store.CardKey{Session: t.Session, Turn: t.ID}}
 		if c.Twist != encounter.None {
 			pc.Twist = c.Twist.String()
 		}
@@ -154,8 +140,8 @@ func describe(p encounter.Position, reports int) (corner string, tendencies []st
 	return p.Name(), p.Tendencies()
 }
 
-// heroTab shows one tab of the signed-in player's guild hall (step 9): the quest board
-// (cards), the hero, the world, or the account with every stored report.
+// heroTab shows one tab of the signed-in player's guild hall: the map, the hero, or the account
+// with every stored report.
 func (s *Server) heroTab(tab string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, ok := s.hero(w, r)
@@ -170,13 +156,19 @@ func (s *Server) heroTab(tab string) http.HandlerFunc {
 func doneNotice(done string) string {
 	switch done {
 	case "reports":
-		return "Your reports are deleted. New turns still make cards; leave the game to stop that."
+		return "Your reports are deleted. New turns still scout the map; leave the game to stop that."
 	case "removed":
-		return "Removed a computer: it can't send reports any more. Its past cards stay with your hero."
+		return "Removed a computer: it can't send reports any more. What it scouted stays on your map."
 	case "public":
 		return "Saved."
-	case "fought":
-		return "That quest has been fought already: every quest is fought once."
+	case "gone":
+		return "There's no fight there now: the map has moved on."
+	case "scout":
+		return "Order given: your agent's next turns scout that way."
+	case "unscout":
+		return "Order taken back: the hero scouts by its own nature."
+	case "noscout":
+		return "The hero can't scout there: nothing hides in the fog there any more."
 	case "passive":
 		return "Passive learned. It works from your next fight on."
 	case "picked":
@@ -190,7 +182,7 @@ func doneNotice(done string) string {
 // renderHero builds the owner's page; tweak may add a notice or an install code.
 func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Player, tab string, tweak func(*playerPage)) {
 	ctx := r.Context()
-	reports, err := s.store.PlayerReports(ctx, p.ID)
+	st, hv, err := s.changeMap(ctx, p, nil)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -200,16 +192,24 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 		s.internal(w, err)
 		return
 	}
-	page := playerPage{Tab: tab, Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
-		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
-	page.Position, page.Cards = s.heroOf(p.Name, reports)
-	page.Corner, page.Tendencies = describe(page.Position, len(reports))
-	if n := len(page.Cards); n > maxCards {
-		page.More, page.Cards = n-maxCards, page.Cards[:maxCards]
-	}
-	if err := s.gameSide(ctx, p, &page); err != nil { // after the cut: only cards with a button count
+	h, err := s.store.HeroState(ctx, p.ID)
+	if err != nil {
 		s.internal(w, err)
 		return
+	}
+	page := playerPage{Tab: tab, Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL, Position: hv.pos,
+		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24), Waiting: readyIn(st)}
+	page.Corner, page.Tendencies = describe(page.Position, len(hv.reports))
+	gameSide(h, &page)
+	if tab == "map" {
+		region, key, ok := spot(r.URL.Query().Get("place"))
+		if !ok {
+			region = -1
+			if n, err := strconv.Atoi(r.URL.Query().Get("region")); err == nil {
+				region = n
+			}
+		}
+		page.Map = mapView(st, hv, h, region, key)
 	}
 	for _, slot := range fight.Slots {
 		it := heroItem{Slot: slot}
@@ -220,8 +220,8 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 		}
 		page.Slots = append(page.Slots, it)
 	}
-	slices.Reverse(reports)
-	page.Reports = reports
+	slices.Reverse(hv.reports)
+	page.Reports = hv.reports
 	if tweak != nil {
 		tweak(&page)
 	}

@@ -337,7 +337,7 @@ func TestInstallEdgeCases(t *testing.T) {
 			home := fakeHome(t)
 			os.RemoveAll(filepath.Join(home, ".claude", "projects"))
 			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
-			if !strings.Contains(out, "training card") {
+			if !strings.Contains(out, "first place on the map") {
 				t.Fatalf("output:\n%s", out)
 			}
 		})

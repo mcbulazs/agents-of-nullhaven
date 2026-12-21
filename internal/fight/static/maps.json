@@ -1,0 +1,63 @@
+{
+  "_": "The handmade maps (game-loop.md 4.3), one per region in rules.json's order; Null's Edge is generated (internal/world). Types: slot (loot of that slot), open (any slot), hard (a condition; two epics and a rare), shrine (a third potion until the gatekeeper falls), gate. x and y are the page's map units (height 560).",
+  "maps": [
+    {
+      "width": 980,
+      "camp": { "x": 60, "y": 300 },
+      "places": [
+        { "key": "ford", "name": "The Ford", "x": 190, "y": 300, "type": "slot", "slot": "weapon" },
+        { "key": "mill", "name": "Old Mill", "x": 330, "y": 170, "type": "slot", "slot": "helmet" },
+        { "key": "farm", "name": "Burnt Farm", "x": 340, "y": 420, "type": "slot", "slot": "armour" },
+        { "key": "shrine", "name": "Mossy Shrine", "x": 500, "y": 110, "type": "shrine" },
+        { "key": "orchard", "name": "Grey Orchard", "x": 520, "y": 290, "type": "open" },
+        { "key": "crypt", "name": "Hollow Crypt", "x": 530, "y": 460, "type": "hard", "cond": "fog" },
+        { "key": "tower", "name": "The Watchtower", "x": 710, "y": 280, "type": "slot", "slot": "boots" },
+        { "key": "gate", "name": "", "x": 880, "y": 280, "type": "gate" }
+      ],
+      "paths": [
+        ["camp", "ford"], ["ford", "mill"], ["ford", "farm"], ["mill", "shrine"], ["mill", "orchard"],
+        ["farm", "orchard"], ["farm", "crypt"], ["shrine", "tower"], ["orchard", "tower"], ["crypt", "tower"],
+        ["tower", "gate"]
+      ]
+    },
+    {
+      "width": 1620,
+      "camp": { "x": 60, "y": 300 },
+      "places": [
+        { "key": "milestone", "name": "First Milestone", "x": 180, "y": 300, "type": "slot", "slot": "boots" },
+        { "key": "bridge", "name": "Broken Bridge", "x": 300, "y": 180, "type": "slot", "slot": "armour" },
+        { "key": "marsh", "name": "Reed Marsh", "x": 300, "y": 420, "type": "slot", "slot": "helmet" },
+        { "key": "toll", "name": "Old Tollhouse", "x": 430, "y": 140, "type": "open" },
+        { "key": "ferry", "name": "Sunken Ferry", "x": 430, "y": 460, "type": "hard", "cond": "withered" },
+        { "key": "cross", "name": "The Crossroads", "x": 550, "y": 300, "type": "slot", "slot": "weapon" },
+        { "key": "inn", "name": "Empty Inn", "x": 670, "y": 180, "type": "slot", "slot": "trinket" },
+        { "key": "quarry", "name": "The Quarry", "x": 670, "y": 420, "type": "slot", "slot": "armour" },
+        { "key": "chapel", "name": "Roadside Chapel", "x": 800, "y": 100, "type": "shrine" },
+        { "key": "caravan", "name": "Lost Caravan", "x": 800, "y": 290, "type": "open" },
+        { "key": "mine", "name": "Deep Mine", "x": 800, "y": 470, "type": "hard", "cond": "cold" },
+        { "key": "statue", "name": "Fallen Statue", "x": 930, "y": 300, "type": "slot", "slot": "helmet" },
+        { "key": "wood", "name": "Whispering Wood", "x": 1050, "y": 170, "type": "slot", "slot": "boots" },
+        { "key": "barrow", "name": "The Barrow", "x": 1050, "y": 440, "type": "hard", "cond": "fog" },
+        { "key": "tents", "name": "Deserted Tents", "x": 1180, "y": 150, "type": "slot", "slot": "weapon" },
+        { "key": "vale", "name": "Ash Vale", "x": 1180, "y": 410, "type": "slot", "slot": "trinket" },
+        { "key": "wall", "name": "Ruined Wall", "x": 1300, "y": 290, "type": "slot", "slot": "armour" },
+        { "key": "signal", "name": "Signal Hill", "x": 1410, "y": 160, "type": "open" },
+        { "key": "rest", "name": "Knight's Rest", "x": 1410, "y": 420, "type": "slot", "slot": "weapon" },
+        { "key": "gate", "name": "", "x": 1530, "y": 290, "type": "gate" }
+      ],
+      "paths": [
+        ["camp", "milestone"], ["milestone", "bridge"], ["milestone", "marsh"], ["bridge", "toll"], ["marsh", "toll"],
+        ["marsh", "ferry"], ["toll", "cross"], ["ferry", "cross"], ["cross", "inn"], ["cross", "quarry"],
+        ["inn", "chapel"], ["inn", "caravan"], ["quarry", "caravan"], ["quarry", "mine"], ["chapel", "statue"],
+        ["caravan", "statue"], ["mine", "statue"], ["statue", "wood"], ["statue", "barrow"], ["wood", "tents"],
+        ["wood", "vale"], ["barrow", "vale"], ["tents", "wall"], ["vale", "wall"], ["wall", "signal"],
+        ["wall", "rest"], ["signal", "gate"], ["rest", "gate"]
+      ]
+    }
+  ],
+  "edge": {
+    "names": ["Pale Field", "Shattered Spire", "The Drop", "Silent Village", "Glass Dunes", "Bone Orchard", "Last Lantern", "Hollow Hill",
+      "Drowned Bell", "Ashen Stair", "The Long Fence", "Starless Pool", "Cinder Gate", "Broken Oath", "Empty Throne", "Withered Oak",
+      "Raven Ledge", "The Quiet Mile", "Salt Chapel", "Fading Bridge", "Grey Harbour", "Torn Banner", "Moth Hollow", "The Unlit Road"]
+  }
+}

@@ -33,11 +33,14 @@ var (
 // ErrItem means the item could not have been rolled.
 var ErrItem = errors.New("not an item the game rolls")
 
-// CheckItem parses an item a hero of this class and level could have won and returns it as it
-// is stored.
-func CheckItem(raw []byte, class string, level int) (Item, []byte, error) {
+// CheckItem parses an item a hero of this class could have won at a place and returns it as it
+// is stored: level is the loot's, slot the place's ("" for any), hard a hard place (no commons).
+func CheckItem(raw []byte, class string, level int, slot string, hard bool) (Item, []byte, error) {
 	var it Item
 	if len(raw) > 1024 || json.Unmarshal(raw, &it) != nil {
+		return it, nil, ErrItem
+	}
+	if (slot != "" && it.Slot != slot) || (hard && it.Rarity == "common") {
 		return it, nil, ErrItem
 	}
 	slotOK := false

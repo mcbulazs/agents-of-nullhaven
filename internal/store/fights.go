@@ -6,9 +6,6 @@ import (
 	"errors"
 )
 
-// ErrFought means the card has been fought already: every card is fought once.
-var ErrFought = errors.New("card already fought")
-
 // ErrPicked means the hero already has a passive at that level for its class.
 var ErrPicked = errors.New("passive already picked")
 
@@ -22,16 +19,15 @@ type HeroState struct {
 	Passives map[int]string    // the current class's passives: passive level index → key
 }
 
-// FightResult is what a fought card gives the hero.
+// FightResult is what a fight gives the hero.
 type FightResult struct {
-	Win   bool
 	XP    int
 	Slot  string // the item won, if Slot is not empty
 	Item  string
 	Opens int // a beaten gatekeeper opens this region (0: none)
 }
 
-// CardKey names a card: the turn it came from.
+// CardKey names a turn.
 type CardKey struct{ Session, Turn string }
 
 // HeroState reads the hero's class, XP and items.
@@ -120,27 +116,34 @@ func (s *Store) SetClass(ctx context.Context, playerID int64, class, weapon stri
 	})
 }
 
-// RecordFight stores a fought card once (ErrFought the second time), adds the XP, puts the item
-// in its slot if there is one, and opens a region if a gatekeeper fell, all in one transaction.
-func (s *Store) RecordFight(ctx context.Context, playerID int64, card CardKey, r FightResult) error {
+// ChangeMap reads a player's map (internal/world's State as JSON; "" when they have none yet)
+// and top region, lets change work on it, and stores the map it returns ("" leaves it as it is)
+// with the fight's XP, item and opened region, if there was one: all in one transaction, so two
+// tabs can't fight the same place twice. An error from change stores nothing.
+func (s *Store) ChangeMap(ctx context.Context, playerID int64, change func(state string, region int) (string, *FightResult, error)) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM players WHERE id = ?", playerID).Scan(&n); err != nil {
-			return err
-		}
-		if n == 0 {
+		var region int
+		var state sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT p.region, m.state FROM players p LEFT JOIN maps m ON m.player_id = p.id WHERE p.id = ?`,
+			playerID).Scan(&region, &state)
+		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM card_results WHERE player_id = ? AND session = ? AND turn = ?",
-			playerID, card.Session, card.Turn).Scan(&n); err != nil {
+		if err != nil {
 			return err
 		}
-		if n > 0 {
-			return ErrFought
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO card_results (player_id, session, turn, win) VALUES (?, ?, ?, ?)",
-			playerID, card.Session, card.Turn, r.Win); err != nil {
+		next, r, err := change(state.String, region)
+		if err != nil {
 			return err
+		}
+		if next != "" && next != state.String {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO maps (player_id, state) VALUES (?, ?)
+				ON CONFLICT (player_id) DO UPDATE SET state = excluded.state`, playerID, next); err != nil {
+				return err
+			}
+		}
+		if r == nil {
+			return nil
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE players SET xp = xp + ?, region = max(region, ?) WHERE id = ?",
 			r.XP, r.Opens, playerID); err != nil {
@@ -149,13 +152,14 @@ func (s *Store) RecordFight(ctx context.Context, playerID int64, card CardKey, r
 		if r.Slot == "" {
 			return nil
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO hero_items (player_id, slot, item) VALUES (?, ?, ?)
+		_, err = tx.ExecContext(ctx, `INSERT INTO hero_items (player_id, slot, item) VALUES (?, ?, ?)
 			ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item`, playerID, r.Slot, r.Item)
 		return err
 	})
 }
 
-// FoughtCards maps the player's fought cards to their result (true = won).
+// FoughtCards maps the turns the player fought before the map (step 10) to their result (true =
+// won); a player's first map leaves them out.
 func (s *Store) FoughtCards(ctx context.Context, playerID int64) (map[CardKey]bool, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT session, turn, win FROM card_results WHERE player_id = ?", playerID)
 	if err != nil {

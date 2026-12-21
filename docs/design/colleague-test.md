@@ -1,19 +1,17 @@
 # Colleague test (phase A, step 4)
 
 The last part of phase A (`docs/plans/phase-a.md`, game-loop.md 10): 3 to 5 colleagues install
-the hook, see their hero and first cards, and get the battle prototype for two weeks. It
-answers the stop rule's two questions: **do the card reasons feel true** ("that was about my
+the hook, see their hero and its map, and get the battle prototype for two weeks. It
+answers the stop rule's two questions: **do the reasons feel true** ("that was about my
 turn"), and **does anyone come back on day 5 and day 10 without being asked**.
 
-What they get: a GitHub sign-in, a hero page with their hero's personality, a card for every
-finished agent turn with its one-line reason, "My computers" (add one with a one-time install
-code, remove one), "My data" and delete buttons, a public or private checkbox for the hero, and
-(since step 6) a **Fight** button on every card: pick a class, fight the card once, win XP,
-levels and loot that stay with the hero; since step 7, three regions behind gatekeepers (fight
-each card in the top region or the easier one below, or spend it on the gatekeeper) and a
-passive to pick at levels 5 and 10; since step 8, each card kind is its own fight (Explore: forks
-of doors, then a guardian; Waves: four waves with a buff pick between them) and a card's twist
-adds a room of its kind. No guild yet: this is a test of the core idea, not the game.
+What they get: a GitHub sign-in, a hero page with their hero's personality, "My computers" (add
+one with a one-time install code, remove one), "My data" and delete buttons, a public or private
+checkbox for the hero, and (since step 10) a **map**: every turn their agent finishes scouts one
+place out of the fog, with a one-line reason for what stands there; they point the hero where to
+go next, pick a class and fight the places next to their land for XP, levels and loot. Three
+regions behind gatekeepers (the third is endless), a passive to pick at levels 5 and 10, and four
+kinds of fight (Boss, Swarm, Explore, Waves). No guild yet: this is a test of the core idea, not the game.
 
 ## Before telling colleagues (the operator)
 
@@ -56,8 +54,8 @@ links are already gone. Step 3 fixes it.
 ## The message to colleagues (copy and send)
 
 > Hi! I'm testing a small game I'm building, **Agents of Nullhaven**: every turn your coding
-> agent (Claude Code) finishes becomes an encounter card for your hero, and how your agent
-> works shapes how your hero fights. It's a two-week test with a few colleagues, and I'd love
+> agent (Claude Code) finishes scouts a new place on your hero's map, and you decide where to go
+> and what to fight. It's a two-week test with a few colleagues, and I'd love
 > your honest reaction.
 >
 > **What it sends:** after each turn, one small report of counts (how many reads, edits, shell
@@ -73,10 +71,10 @@ links are already gone. Step 3 fixes it.
 >
 > Then press **Add a computer** on your hero page and paste the command it shows into a terminal
 > on the computer you code on (Linux, macOS or Windows PowerShell). It asks once whether to send
-> your last 3 turns so your hero starts with cards, default no.
+> your last 3 turns so your hero starts with places already scouted, default no.
 >
 > I keep your GitHub id and user name, nothing else from GitHub. Look at your hero whenever you
-> like, and press Fight on a card to play it (each card once; your hero keeps its XP and loot).
+> like: click a place on the map to fight there or to send your hero that way.
 > Beat a region's gatekeeper to open the next one. I'll ask you three quick
 > questions in a few days. Removing it: the "Leave" button on your hero page deletes everything,
 > then delete the three `tw-hook` lines from Claude Code's `settings.json`.
@@ -181,15 +179,16 @@ build from GitHub Actions. No Umami script: the pages stay free of analytics.
 Per player: the name, the **GitHub numeric id and user name** (nothing else from GitHub: no
 email, no repos; the OAuth token is used once at sign-in and dropped), whether the hero is
 public, the computers' token hashes, the work reports (counts only, 30 days), and the hero's
-game side: class, XP, items, regions opened, passives, and which cards were won or lost (no times; a card's result goes
-when its report does). Logins are a
+game side: class, XP, items, regions opened, passives, and the map: places found and taken, where the hero is sent, and the
+finds in waiting, with turns as hashes and no times. Deleting your reports keeps the map and drops
+the finds in waiting. Logins are a
 cookie, 30 days, sliding. "Leave and delete everything" deletes all of it, the GitHub id and
 user name included.
 
 ## Public heroes
 
 A player can tick "public" on their hero page (default private). Then `/h/<name>` and the home
-page show the **hero only**: name, personality dot, corner and tendencies. Never cards, counts,
+page show the **hero only**: name, personality dot, corner and tendencies. Never the map, counts,
 dates, computers or the GitHub login. A private hero and a name nobody has look the same. The
 public dot is built from the turns before this week's Monday 00:00 UTC only, so it moves at most
 once a week: built from every turn it would move with each one, and anyone reloading the page
@@ -214,7 +213,7 @@ used their agent):
 
 1. "Did you open your hero's page since we last talked, without me reminding you? About how
    many days?"
-2. "Pick two or three of your recent cards. Does the reason fit the turn you remember?
+2. "Pick two or three of the places your agent found lately. Does the reason fit the turn you remember?
    ('that was about my turn', 'kind of', 'no')"
 3. "Anything you wanted to do on the page that you couldn't?" (and, if they played it: did a
    Boss feel different from a Swarm?)
@@ -225,10 +224,10 @@ the tracking rule 7 forbids, even for a test.
 
 ## Passing the stop rule
 
-- **Reasons feel true:** at least half the colleagues say most cards they checked fit their
+- **Reasons feel true:** at least half the colleagues say most reasons they checked fit their
   turn ("that was about my turn"); nobody says they feel random.
 - **They return:** at least one colleague (better: two of five) opened their page on their
   own between signing up and day 5, and again between day 5 and day 10.
 
-If either fails: change the core (what a card is, how it's shown) or stop. Results, with
+If either fails: change the core (what a turn becomes, how it's shown) or stop. Results, with
 the answers in short and no names, go to game-loop.md 12.

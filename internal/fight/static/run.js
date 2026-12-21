@@ -42,8 +42,8 @@ export const RUN = {
   kinds: {
     boss: { at1: 0.983, per: -0.0106, cls: { blade: 1.044, bow: 0.962, spark: 1.035 }, quick: 0.03, direct: 0 },
     swarm: { at1: 0.9, per: 0.072, cls: { blade: 1.017, bow: 0.976, spark: 0.95 }, quick: 0, direct: 0 },
-    explore: { at1: 1.395, per: -0.0158, cls: { blade: 1.054, bow: 0.955, spark: 0.995 }, quick: 0.068, direct: 0 },
-    waves: { at1: 0.75, per: 0.036, cls: { blade: 1.1, bow: 0.845, spark: 1.085 }, quick: 0.075, direct: -0.047 },
+    explore: { at1: 1.395, per: -0.0158, cls: { blade: 1.054, bow: 0.955, spark: 0.965 }, quick: 0.082, direct: 0 },
+    waves: { at1: 0.75, per: 0.036, cls: { blade: 1.1, bow: 0.845, spark: 1.115 }, quick: 0.075, direct: -0.047 },
   },
   explore: {
     guardian: { boss: { hp: 0.7 }, dmg: 1, sprite: "guardian", name: "The Lantern Guardian" },
@@ -67,8 +67,21 @@ export const RUN = {
   },
 };
 
+// Conditions of hard places (game-loop.md 4.3), on the hero for the whole run. mul: a damage
+// scale per kind, so a condition is as hard for every kind (the career check: ±5 points).
+export const CONDS = {
+  fog: { name: "Fog", about: "enemies strike sooner and can't be dodged", apply: (h) => { h.fog = true; h.dodge = 0; },
+    mul: { boss: 1.08, swarm: 0.9, explore: 1.1, waves: 0.9 } },
+  withered: { name: "Withered", about: "one potion fewer", apply: (h) => (h.potions = Math.max(0, h.potions - 1)),
+    mul: { boss: 0.98, swarm: 1.02, explore: 1.1, waves: 1.01 } },
+  cold: { name: "Bitter cold", about: "the ability and the Nova charge 20% slower",
+    apply: (h) => { h.chargeTime *= 1.2; h.novaMul = (h.novaMul || 1) * 1.2; },
+    mul: { boss: 1.09, swarm: 1.12, explore: 1.17, waves: 0.95 } },
+};
+
 // opts = { seed, kind: "boss"|"swarm"|"explore"|"waves", twist: "" or a kind, hero, difficulty,
-//          gate (a gatekeeper: no kind scale), sprite and name (the Boss's, for the page) }
+//          gate (a gatekeeper: no kind scale), sprite and name (the Boss's, for the page),
+//          cond (a hard place's condition), blessed (the region's shrine: one more potion) }
 export function createRun(opts) {
   const r = mulberry32((opts.seed ^ 0x51ed27) >>> 0);
   const k = RUN.kinds[opts.kind];
@@ -78,14 +91,14 @@ export function createRun(opts) {
     kind: opts.kind,
     twist: opts.twist && opts.twist !== opts.kind ? opts.twist : "",
     seed: opts.seed,
-    difficulty: (opts.difficulty || 1) * kmul,
+    difficulty: (opts.difficulty || 1) * kmul * (CONDS[opts.cond]?.mul[opts.kind] ?? 1),
     rng: r,
     roll: 0.8 + 0.4 * r(), // the run's luck: one roll for all its rooms
     plan: [],
     i: -1,
     room: null,
     choice: null,
-    carry: startHero(opts.hero),
+    carry: startHero(opts),
     t: 0,
     rooms: 0, // fights started
     over: false,
@@ -98,10 +111,12 @@ export function createRun(opts) {
 }
 
 // the hero before its first room, in the shape a room's hero carries over
-function startHero(hero) {
+function startHero({ hero, cond, blessed }) {
   const s = heroStats(hero);
-  return { ...s, x: hero.x, y: hero.y, cls: hero.cls, hp: s.maxHp, potions: s.potions, firstHit: true,
+  const h = { ...s, x: hero.x, y: hero.y, cls: hero.cls, hp: s.maxHp, potions: s.potions + (blessed ? 1 : 0), firstHit: true,
     secondWind: s.stacks.secondwind, fired: 0 };
+  CONDS[cond]?.apply(h);
+  return h;
 }
 
 const seedOf = (run) => Math.floor(run.rng() * 2 ** 32);

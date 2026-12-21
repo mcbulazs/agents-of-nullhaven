@@ -174,7 +174,7 @@ func TestSignUpAndHero(t *testing.T) {
 
 	rec := anna.do("GET", "/hero", "")
 	body := rec.Body.String() + anna.do("GET", "/hero/account", "").Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "No quests yet") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
+	if rec.Code != 200 || !strings.Contains(body, "The Ford") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
 		t.Fatalf("empty hero page: %d\n%s", rec.Code, body)
 	}
 	if strings.Contains(body, "/p/") || strings.Contains(body, "pl_") {
@@ -191,7 +191,7 @@ func TestSignUpAndHero(t *testing.T) {
 	}
 
 	body = anna.do("GET", "/hero", "").Body.String() + anna.do("GET", "/hero/me", "").Body.String() + anna.do("GET", "/hero/account", "").Body.String()
-	for _, want := range []string{"anna's hero", "class=\"note pin quest k-", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
+	for _, want := range []string{"anna's hero", "class=\"note pin quest k-Boss", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("anna's page lacks %q", want)
 		}
@@ -281,7 +281,7 @@ func TestOpenSignUp(t *testing.T) {
 	if err != nil || p.Name != "stranger-dev" || p.GitHubLogin != "Stranger-Dev" || p.Public {
 		t.Fatalf("new player %+v %v", p, err)
 	}
-	if body := b.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "stranger-dev's hero") {
+	if body := b.do("GET", "/hero/me", "").Body.String(); !strings.Contains(body, "stranger-dev's hero") {
 		t.Errorf("hero page:\n%s", body)
 	}
 	// Signing in again keeps the same hero.

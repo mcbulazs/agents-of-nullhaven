@@ -399,7 +399,7 @@ function makeBoss(state, o = {}) {
     phase: "normal",
     timer: 0,
     phaseLen: 0,
-    atk: 1.5,
+    atk: state.hero.fog ? DT : 1.5, // out of the fog the first blow comes at once
     recover: 0,
     blowsLeft: 1 + Math.floor(state.rng() * 3),
     enraged: false,
@@ -547,7 +547,8 @@ function swarmTick(state) {
   while (sw.next < sw.spawns.length && sw.spawns[sw.next].t <= state.t) {
     const sp = sw.spawns[sw.next++];
     const hp = Math.round(SWARM.hp * (sp.brute ? BRUTE.hp : 1) * roll(state, 0.75, 1.25));
-    sw.enemies.push({ id: "e" + sw.nextId++, hp, maxHp: hp, atk: (sp.brute ? 2 : 1) + state.rng() * 1.2,
+    const wait = (sp.brute ? 2 : 1) + state.rng() * 1.2;
+    sw.enemies.push({ id: "e" + sw.nextId++, hp, maxHp: hp, atk: state.hero.fog ? wait * 0.8 : wait,
       recover: 0, born: state.t, surge: sp.surge, brute: sp.brute });
     state.events.push({ type: "spawn" });
   }

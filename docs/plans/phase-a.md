@@ -456,11 +456,10 @@ Design (choices made from 4.3; change freely):
   turns are applied in order of their end. Pointing settles first, so a turn follows the
   heading that was in force when it ended. Each turn is applied once (keyed by session + turn),
   in one transaction; a report re-sent later doesn't change a place already found.
-- **Store, migration 010:** `map_places` (player, region, depth, place, state, kind, twist, seed,
-  session, turn), `map_turns` (turns applied or dropped, pruned with their reports like
-  `card_results`), and on `players` the heading, the Edge's depth and seed. A place keeps no
-  reason text: that comes from the report while it exists. When a report is pruned or deleted,
-  the place's session and turn are cleared; its kind stays.
+- **Store, migration 010:** each player's map is one JSON document (`maps`), read, changed and
+  written in one transaction with the fight's XP and loot. Turns are kept as hashed references,
+  never session ids, and no reason text: that comes from the report while it exists.
+  `card_results` stays only to know which turns were fought before the map.
 - **Existing heroes:** in every region already passed, the shortest path is taken and the rest
   is fogged; the current region starts at its camp. Turns already fought count as applied, the
   newest 10 unfought ones become finds in waiting. Nothing is wiped.
@@ -483,7 +482,7 @@ Tasks (commit each, tests green):
 - **A10.2** Engine and loot: conditions, the shrine's potion, reward types, Edge depth; Go item
   checks. Node and Go tests.
 - **A10.3** Balance: the career check plays the maps with a so-so player and checks: region 2
-  opens around level 4–6 and region 3 around 8–11; on Resolve 60–80% in the current region;
+  opens around level 3.5–5 and region 3 around 8–11; on Resolve 60–80% in the current region;
   hard places 45–65%; the Edge at depth 10 at least 55%; the four kinds within ±5 points, per
   condition too.
 - **A10.4** Store: migration 010, settling, existing heroes. Tests on a copy of a step 9
@@ -498,6 +497,13 @@ Tasks (commit each, tests green):
   branch.
 - **A10.8** Docs (game-loop.md 12, colleague-test.md), memory, final review on the most capable
   model, ask before pushing.
+
+**Step 10 built (2026-12-22).** `internal/world` holds the rules (no I/O), `internal/server/map.go`
+the page and the reading of turns, `maps` (migration 010) one JSON state per player. Routes: `/hero`
+(the map; `?region=`, `?place=`), `POST /hero/scout`, `/hero/fight/{place}` and its `/result`, which
+names the encounter by its seed so a stale tab gets a 409. `/hero/world` redirects. Checks:
+`tools/shot/smoke.sh` plays all three regions in parallel and takes screenshots; `career.mjs` plays
+the maps. Results: game-loop.md 12, step 10.
 
 Known gap, not part of this step: the ~10 a day cap (game-loop.md 3.3) was never built. The limit
 of 10 finds in waiting only caps what piles up between visits.

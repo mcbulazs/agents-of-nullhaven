@@ -1,5 +1,5 @@
 {
-  "_": "Game rules shared by the server (internal/fight) and the career check (career.mjs). XP per fight; XP to go from level L to L+1 is first + step*(L-1); enemy damage at level L is start * (1 + per*cls*(L-1)), cls per class (classes grow apart with levels and items) (the engine's difficulty). Regions (step 7): enemy level = the hero's level held inside [lo, hi] (hi 0 = no cap); a gatekeeper is a boss at difficulty(hi) * mul, and beating it opens the next region. Passives: 1 of 3 per class at each level in passiveLevels (effects in engine.js PASSIVES).",
+  "_": "Game rules shared by the server (internal/fight) and the career check (career.mjs). XP per fight; XP to go from level L to L+1 is first + step*(L-1); enemy damage at level L is start * (1 + per*cls*(L-1)), cls per class (classes grow apart with levels and items) (the engine's difficulty). Regions (step 7): enemy level = the hero's level held inside [lo, hi] (hi 0 = no cap); a gatekeeper is a boss at difficulty(hi) * mul, and beating it opens the next region (in the last one, the next map: depth adds enemy to the enemies' strength and loot to the loot level). A region's mul scales its ordinary fights. Passives: 1 of 3 per class at each level in passiveLevels (effects in engine.js PASSIVES).",
   "xp": {
     "win": 100,
     "loss": 50
@@ -27,7 +27,7 @@
       "gate": {
         "name": "Warden of the Margin",
         "sprite": "gate-margin",
-        "mul": 1.35
+        "mul": 1.15
       }
     },
     {
@@ -36,10 +36,11 @@
       "lo": 5,
       "hi": 9,
       "far": "far-road",
+      "mul": 1.07,
       "gate": {
         "name": "The Deprecated Knight",
         "sprite": "gate-knight",
-        "mul": 1.15
+        "mul": 1.07
       }
     },
     {
@@ -47,7 +48,14 @@
       "name": "Null's Edge",
       "lo": 10,
       "hi": 0,
-      "far": "far-edge"
+      "far": "far-edge",
+      "mul": 0.98,
+      "gate": {
+        "name": "The Pale Lantern",
+        "sprite": "guardian",
+        "mul": 0.92
+      },
+      "depth": { "enemy": 0.02, "loot": 1 }
     }
   ],
   "passiveLevels": [

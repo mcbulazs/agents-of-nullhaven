@@ -11,7 +11,7 @@
 #   3. adds the hook to %USERPROFILE%\.claude\settings.json for three events (Stop,
 #      UserPromptSubmit, SessionEnd), async, so Claude Code never waits for it; a backup of the
 #      old file is kept
-#   4. asks whether to send your last few turns, so your hero starts with cards (default: no)
+#   4. asks whether to send your last few turns, so your hero starts with places already scouted (default: no)
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
 # commands, tool names or output. See what it would send: tw-hook.ps1 -Report FILE
@@ -111,7 +111,7 @@ try {
     # three turns.
     $answer = $env:TW_HISTORY
     if (-not $answer) {
-        try { $answer = Read-Host "`nSend your last few turns so your hero starts with cards? Counts only, as the hook sends them. [y/N]" } catch { $answer = 'no' }
+        try { $answer = Read-Host "`nSend your last few turns so your hero starts with places already scouted? Counts only, as the hook sends them. [y/N]" } catch { $answer = 'no' }
     }
     if ($answer -match '^(y|yes)$') {
         $root = Join-Path $claude 'projects'
@@ -145,14 +145,14 @@ try {
             }
             Write-Host "Sent $sent (turns older than 30 days are refused, and that's fine)."
         } else {
-            Write-Host "No past turns found on this computer: your hero starts with a training card."
+            Write-Host "No past turns found on this computer: your hero starts at the first place on the map."
         }
     } else {
-        Write-Host "No history sent: your hero gets its first card when your agent finishes a turn."
+        Write-Host "No history sent: your hero scouts its first place when your agent finishes a turn."
     }
 
     Write-Host ''
-    Write-Host 'Send Claude Code a prompt: when it finishes, your hero gets a new card.'
+    Write-Host 'Send Claude Code a prompt: when it finishes, your hero scouts a new place on the map.'
 } catch {
     Write-Host "install: $($_.Exception.Message)" -ForegroundColor Red
 }

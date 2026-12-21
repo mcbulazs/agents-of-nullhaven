@@ -43,6 +43,8 @@ type Server struct {
 
 	joins, signins, pages *rate.Limiter // routes without a token, all clients together
 
+	mapMu sync.Mutex // changeMap
+
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
 }
@@ -68,9 +70,12 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /login", s.getLogin)
 	s.mux.HandleFunc("GET /auth/github/callback", s.getCallback)
 	s.mux.HandleFunc("POST /logout", s.postLogout)
-	s.mux.HandleFunc("GET /hero", s.heroTab("cards"))
+	s.mux.HandleFunc("GET /hero", s.heroTab("map"))
 	s.mux.HandleFunc("GET /hero/me", s.heroTab("hero"))
-	s.mux.HandleFunc("GET /hero/world", s.heroTab("world"))
+	s.mux.HandleFunc("GET /hero/world", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/hero", http.StatusSeeOther) // the map since step 10
+	})
+	s.mux.HandleFunc("POST /hero/scout", s.postScout)
 	s.mux.HandleFunc("GET /hero/account", s.heroTab("account"))
 	s.mux.HandleFunc("POST /hero/machines/new", s.postNewMachine)
 	s.mux.HandleFunc("POST /hero/machines/{id}/remove", s.postRemoveMachine)
@@ -78,8 +83,8 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /h/{name}", s.getPublicHero)
 	s.mux.HandleFunc("POST /hero/class", s.postClass)
 	s.mux.HandleFunc("POST /hero/passive", s.postPassive)
-	s.mux.HandleFunc("GET /hero/fight/{card}", s.getFight)
-	s.mux.HandleFunc("POST /hero/fight/{card}/result", s.postFightResult)
+	s.mux.HandleFunc("GET /hero/fight/{place}", s.getFight)
+	s.mux.HandleFunc("POST /hero/fight/{place}/result", s.postFightResult)
 	s.mux.HandleFunc("GET /fight/", s.serveFightFiles())
 	s.mux.HandleFunc("GET /ui/v/", serveUI())
 	s.mux.HandleFunc("POST /hero/reports/delete", s.postDeleteReports)

@@ -16,7 +16,8 @@ import (
 type logEntry struct {
 	Kind     string          `json:"kind"`
 	Twist    string          `json:"twist"`
-	Place    string          `json:"place"`
+	Place    string          `json:"place"` // v 2: the place's type; before the map top, below or gate
+	Cond     string          `json:"cond"`
 	Cls      string          `json:"cls"`
 	Level    int             `json:"level"`
 	Win      bool            `json:"win"`
@@ -82,6 +83,9 @@ func summarize(w io.Writer, entries []string) error {
 		kind := e.Kind
 		if e.Twist != "" {
 			kind += "+" + e.Twist
+		}
+		if e.Cond != "" {
+			e.Place += " " + e.Cond
 		}
 		for _, key := range []string{"all\t\t", kind + "\t" + e.Place + "\t" + band(e.Level), "class " + e.Cls + "\t\t"} {
 			a := groups[key]

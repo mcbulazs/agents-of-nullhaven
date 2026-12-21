@@ -122,8 +122,12 @@ func (s *Store) DeletePlayerReports(ctx context.Context, playerID int64) (int64,
 		if n, err = res.RowsAffected(); err != nil {
 			return err
 		}
-		// The cards go with the reports, and with them their fights.
-		_, err = tx.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID)
+		// What still leans on them goes too: the finds in waiting and the turns the map has
+		// counted. Places keep what was found.
+		if _, err = tx.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE maps SET state = json_remove(state, '$.waiting', '$.used') WHERE player_id = ?", playerID)
 		return err
 	})
 	return n, err

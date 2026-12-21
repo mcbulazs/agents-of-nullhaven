@@ -71,14 +71,22 @@ type Rules struct {
 }
 
 // Region is a step of the ladder (step 7): its enemies' levels are the hero's held inside
-// [Lo, Hi] (Hi 0: no cap), and its gatekeeper, if any, opens the next region.
+// [Lo, Hi] (Hi 0: no cap), and its gatekeeper opens the next region, or in the last one the next,
+// deeper map.
 type Region struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-	Lo   int    `json:"lo"`
-	Hi   int    `json:"hi"`
-	Far  string `json:"far"`
-	Gate *Gate  `json:"gate"`
+	Key  string  `json:"key"`
+	Name string  `json:"name"`
+	Lo   int     `json:"lo"`
+	Hi   int     `json:"hi"`
+	Far  string  `json:"far"`
+	Gate *Gate   `json:"gate"`
+	Mul  float64 `json:"mul"` // scales the enemies of the region's ordinary fights (0: 1)
+	// Depth is what each map deeper adds in the endless region: Enemy to the enemies' strength
+	// (0.02 is 2%), Loot to the loot's level.
+	Depth struct {
+		Enemy float64 `json:"enemy"`
+		Loot  int     `json:"loot"`
+	} `json:"depth"`
 }
 
 // Gate is a region's gatekeeper: a Boss at the region's top level, Mul times as strong.
@@ -161,14 +169,23 @@ func TrailLevel(xp int) float64 {
 }
 
 // RegionDifficulty is the enemies' strength in a region for a hero of this class and XP: the
-// trailing level held inside the region's band.
-func RegionDifficulty(class string, region, xp int) float64 {
+// trailing level held inside the region's band, and a little more on each map deeper.
+func RegionDifficulty(class string, region, xp, depth int) float64 {
 	r := rules.Regions[region]
 	lv := TrailLevel(xp)
 	if r.Hi > 0 {
 		lv = min(lv, float64(r.Hi))
 	}
-	return difficulty(class, max(lv, float64(r.Lo)))
+	mul := r.Mul
+	if mul == 0 {
+		mul = 1
+	}
+	return difficulty(class, max(lv, float64(r.Lo))) * mul * (1 + r.Depth.Enemy*float64(depth))
+}
+
+// LootLevel is the level loot rolls at in a region: the enemies', and more on deeper maps.
+func LootLevel(region, level, depth int) int {
+	return EnemyLevel(region, level) + rules.Regions[region].Depth.Loot*depth
 }
 
 // Kind is the fight a card plays as, run.js's kind: "explore", "waves", "swarm" or "boss"
@@ -200,14 +217,15 @@ func EnemyLevel(region, level int) int {
 	return max(level, r.Lo)
 }
 
-// GateDifficulty is the engine's strength of a region's gatekeeper for this class, and its
-// level (the loot's); ok is false when the region has none.
-func GateDifficulty(class string, region int) (d float64, level int, ok bool) {
+// GateDifficulty is the engine's strength of a region's gatekeeper for this class, and the
+// level its loot rolls at: the region's top level, or in the endless region the hero's.
+func GateDifficulty(class string, region, xp, depth int) (d float64, level int) {
 	r := rules.Regions[region]
-	if r.Gate == nil {
-		return 0, 0, false
+	if r.Hi == 0 {
+		lvl, _, _ := Level(xp)
+		return RegionDifficulty(class, region, xp, depth) * r.Gate.Mul, LootLevel(region, lvl, depth)
 	}
-	return Difficulty(class, r.Hi) * r.Gate.Mul, r.Hi, true
+	return Difficulty(class, r.Hi) * r.Gate.Mul, r.Hi
 }
 
 // PassiveLevels are the levels at which a passive is picked (5 and 10).

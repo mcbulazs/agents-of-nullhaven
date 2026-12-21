@@ -1,16 +1,18 @@
-// Career check (docs/plans/phase-a.md A6.2): heroes play card after card on Resolve, level up
-// and keep loot the way the game does, with the difficulty curve from static/rules.json. Prints
-// win rates by level band for every class × personality corner and checks the targets:
-//   on Resolve: levels 1–2 at least 80%, the top region at levels 5–14 within 60–80%, one
-//   region below at least 85%, region 2 open by level 4–7 and region 3 by 9–12 on average, and
-//   within each class the personality corners no more than 12 points apart; step 8: cards cycle
-//   Boss, Swarm, Explore, Waves (a quarter with a twist room), and in the top region at levels
-//   5–14 the four kinds (and twisted against plain cards) stay within ±5 points of each other.
+// Career check (docs/plans/phase-a.md A6.2, A10.3): heroes play turn after turn on Resolve over
+// the maps (static/maps.json, then endless Null's Edge maps), level up and keep loot the way the
+// game does. Prints win rates for every class × personality corner and checks the targets:
+//   on Resolve: levels 1–2 at least 80%; ordinary places at levels 5–14 within 60–80%; hard
+//   places 45–65%, each condition's four kinds within ±5 points; one region below at least 85%;
+//   region 2 open by level 4–6 and region 3 by 8–11 on average; Null's Edge around depth 10 at
+//   least 55%; personality corners no more than 12 points apart within a class; the four kinds
+//   (and twisted against plain) within ±5 points in ordinary places at levels 5–14.
 //   docker compose run --rm fightcheck            (N careers per cell, default 200)
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { CLASSES, CORNERS, POLICIES, mulberry32 } from "./static/engine.js";
-import { simulateRun, PICKS, RUN } from "./static/run.js";
-import { itemChoices, equip } from "./static/items.js";
+import { simulateRun, PICKS, RUN, CONDS } from "./static/run.js";
+import { itemChoices, equip, SLOTS } from "./static/items.js";
 
 const rules = JSON.parse(readFileSync(new URL("./static/rules.json", import.meta.url)));
 // START=… PER=… try other curves without editing rules.json; POLICIES=resolve to skip good play
@@ -23,7 +25,8 @@ if (process.env.KTUNE) for (const t of process.env.KTUNE.split(",")) {
   RUN.kinds[k] = { ...RUN.kinds[k], at1: Number(at1), per: Number(per) };
 }
 const N = Number(process.env.N || 200);
-const CARDS = Number(process.env.CARDS || 80);
+const CARDS = Number(process.env.CARDS || 160);
+const maps = JSON.parse(readFileSync(new URL("./static/maps.json", import.meta.url))).maps;
 
 if (process.env.TRAIL) rules.difficulty.trail = Number(process.env.TRAIL);
 
@@ -41,6 +44,12 @@ function levelInfo(xp) {
   return { level, into: xp, need };
 }
 const difficulty = (cls, level) => rules.difficulty.start * (1 + rules.difficulty.per * rules.difficulty.cls[cls] * (level - 1));
+if (process.env.MUL) process.env.MUL.split(",").forEach((m, i) => (rules.regions[i].mul = Number(m)));
+// CTUNE=fog:boss:1.1,cold:waves:0.9 tries other condition scales
+if (process.env.CTUNE) for (const t of process.env.CTUNE.split(",")) {
+  const [c, k, v] = t.split(":");
+  CONDS[c].mul[k] = Number(v);
+}
 // step 7: the enemy level of a region for a hero of this level (loot), and a gatekeeper's difficulty
 export const enemyLevel = (region, level) => Math.max(region.lo, region.hi ? Math.min(level, region.hi) : level);
 // the enemies' strength level: trailing the hero after a level-up (fight.TrailLevel), held in the band
@@ -49,7 +58,11 @@ const trailLevel = (xp) => {
   return level - (rules.difficulty.trail || 0) * (0.5 - into / need);
 };
 const regionLevel = (region, xp) => Math.max(region.lo, region.hi ? Math.min(trailLevel(xp), region.hi) : trailLevel(xp));
-const gateDifficulty = (cls, region) => difficulty(cls, region.hi) * region.gate.mul;
+const deeper = (region, depth) => 1 + (region.depth?.enemy || 0) * depth;
+const regionDifficulty = (cls, region, xp, depth) => difficulty(cls, regionLevel(region, xp)) * (region.mul || 1) * deeper(region, depth);
+const gateDifficulty = (cls, region, xp, depth) =>
+  (region.hi ? difficulty(cls, region.hi) : regionDifficulty(cls, region, xp, depth)) * region.gate.mul;
+const lootLevel = (region, level, depth) => enemyLevel(region, level) + (region.depth?.loot || 0) * depth;
 
 const BANDS = [[1, 2], [3, 4], [5, 8], [9, 14], [15, 99]];
 const KINDS = ["boss", "swarm", "explore", "waves"];
@@ -57,87 +70,153 @@ const TWIST = Number(process.env.TWIST ?? 0.25); // the share of cards with a tw
 const ONLY = process.env.KINDS ? process.env.KINDS.split(",") : null; // e.g. KINDS=waves to tune one
 const band = (l) => BANDS.findIndex(([a, b]) => l >= a && l <= b);
 
-// A so-so player: fights every card in the top region, challenges the gatekeeper with the
-// first card once at its level, takes a random loot pick and a random passive. Each card is
-// also simulated one region below (not kept) to measure the easy option.
+// The way through one Null's Edge map: 7 places and the gatekeeper, with the types and odds of
+// internal/world's makeEdge (the lanes don't matter to a player who picks at random).
+function edgeWay(r) {
+  const way = [];
+  const shrine = r() < 0.45 ? 2 + Math.floor(r() * 3) : -1; // the chance the way passes the map's shrine
+  for (let k = 0; k < 7; k++) {
+    const n = Math.floor(r() * 10);
+    if (k === shrine) way.push({ type: "shrine" });
+    else if (k > 0 && n < 2) way.push({ type: "hard", cond: Object.keys(CONDS)[Math.floor(r() * 3)] });
+    else if (n < 4) way.push({ type: "open" });
+    else way.push({ type: "slot", slot: SLOTS[Math.floor(r() * SLOTS.length)] });
+  }
+  return [...way, { type: "gate" }];
+}
+
+const tally = () => ({ win: 0, n: 0, t: 0 });
+const count = (o, k, res) => {
+  o[k] ??= tally();
+  o[k].n++;
+  o[k].win += res.win;
+  o[k].t += res.t;
+};
+
+// A so-so player: fights a random place next to held land (the gatekeeper as soon as it can be
+// reached), takes a random loot pick and a random passive. Every fight is one turn. Each fight
+// is also simulated one region below (not kept) to measure the easy option.
 function career(cls, corner, seed0, policy) {
   const r = mulberry32(seed0);
   const hero = { cls, stance: "steady", ...CORNERS[corner], level: 1, items: [], passives: [] };
   let xp = 0;
-  let open = 0; // the top region unlocked, an index into rules.regions
-  const out = BANDS.map(() => ({ win: 0, n: 0 }));
-  const low = { win: 0, n: 0 };
+  let open = 0; // the top region, an index into rules.regions
+  let depth = 0;
+  let taken = new Set(["camp"]);
+  let way = null; // the current Null's Edge way
+  let step = 0;
+  const out = BANDS.map(tally);
+  const low = tally();
   const unlocked = []; // the hero's level when each gate fell
-  const kinds = Object.fromEntries([...KINDS, "twisted", "plain"].map((k) => [k, { win: 0, n: 0, t: 0 }]));
+  const turnsAt = []; // and the turns it took
+  const kinds = Object.fromEntries([...KINDS, "twisted", "plain"].map((k) => [k, tally()]));
+  const more = {}; // hard places per condition and kind, gatekeepers, the Edge by depth
   const play = (o) => simulateRun(o, POLICIES[policy], PICKS[policy] || PICKS.resolve);
   for (let i = 0; i < CARDS; i++) {
     const kinds4 = ONLY || KINDS;
     const kind = kinds4[i % kinds4.length];
     const seed = Math.floor(r() * 2 ** 32);
     const twist = r() < TWIST ? KINDS.filter((k) => k !== kind)[Math.floor(r() * 3)] : "";
-    const top = rules.regions[open];
-    const gate = top.gate && hero.level >= top.hi;
-    let res, lootLevel;
-    if (gate) {
-      res = play({ seed, kind: "boss", gate: true, hero: { ...hero }, difficulty: gateDifficulty(cls, top) });
-      lootLevel = top.hi;
-      if (res.win) {
-        open++;
-        unlocked.push(hero.level);
-      }
+    const region = rules.regions[open];
+    let place, blessed;
+    if (region.hi) {
+      const m = maps[open];
+      const can = m.places.filter((p) => !taken.has(p.key) && m.paths.some(([a, b]) => (a === p.key && taken.has(b)) || (b === p.key && taken.has(a))));
+      place = can.find((p) => p.type === "gate") || can[Math.floor(r() * can.length)];
+      blessed = m.places.some((p) => p.type === "shrine" && taken.has(p.key));
     } else {
-      const el = enemyLevel(top, hero.level);
-      res = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, regionLevel(top, xp)) });
-      lootLevel = el;
-      const b = out[band(hero.level)];
-      b.n++;
-      b.win += res.win;
-      if (process.env.KBAND) {
-        // tuning aid: win rates per kind and level band (KBAND=1)
-        const k = `${kind[0]}${band(hero.level)}`;
-        kinds[k] ??= { win: 0, n: 0, t: 0 };
-        kinds[k].n++;
-        kinds[k].win += res.win;
-      }
-      if (hero.level >= 5 && hero.level <= 14) {
-        const { into, need } = levelInfo(xp);
-        const phase = into < need / 3 ? "fresh" : into >= (2 * need) / 3 ? "late" : null;
-        if (phase) {
-          kinds[phase] ??= { win: 0, n: 0, t: 0 };
-          kinds[phase].n++;
-          kinds[phase].win += res.win;
+      way ??= edgeWay(r);
+      place = way[step];
+      blessed = way.slice(0, step).some((p) => p.type === "shrine");
+    }
+    const base = { seed, hero: { ...hero }, blessed };
+    let res;
+    if (place.type === "gate") {
+      res = play({ ...base, kind: "boss", gate: true, difficulty: gateDifficulty(cls, region, xp, depth) });
+      count(more, `gate ${open + 1}`, res);
+    } else {
+      res = play({ ...base, kind, twist, cond: place.cond, difficulty: regionDifficulty(cls, region, xp, depth) });
+      if (!region.hi) count(more, `depth ${depth < 3 ? "0-2" : depth < 6 ? "3-5" : depth < 9 ? "6-8" : "9+"}`, res);
+      if (place.cond) {
+        if (hero.level >= 5) {
+          count(more, "hard", res);
+          count(more, `${place.cond} ${kind}`, res);
         }
-        for (const k of [kind, twist ? "twisted" : "plain"]) {
-          kinds[k].n++;
-          kinds[k].win += res.win;
-          kinds[k].t += res.t;
+      } else {
+        count(out, band(hero.level), res);
+        if (hero.level >= 5 && hero.level <= 14) {
+          const { into, need } = levelInfo(xp);
+          const phase = into < need / 3 ? "fresh" : into >= (2 * need) / 3 ? "late" : null;
+          if (phase) count(kinds, phase, res);
+          count(kinds, kind, res);
+          count(kinds, twist ? "twisted" : "plain", res);
         }
-      }
-      if (open > 0) {
-        const below = rules.regions[open - 1];
-        const lr = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, regionLevel(below, xp)) });
-        low.n++;
-        low.win += lr.win;
+        if (open > 0) count({ low }, "low", play({ ...base, kind, twist, difficulty: regionDifficulty(cls, rules.regions[open - 1], xp, 0) }));
       }
     }
+    const loot = lootLevel(region, hero.level, depth);
     xp += res.win ? rules.xp.win : rules.xp.loss;
+    if (res.win) {
+      if (place.type === "gate" && region.hi) {
+        unlocked.push(hero.level);
+        turnsAt.push(i + 1);
+        open++;
+        taken = new Set(["camp"]);
+      } else if (place.type === "gate") {
+        depth++;
+        way = null;
+        step = 0;
+      } else if (region.hi) taken.add(place.key);
+      else step++;
+      const choices = itemChoices(seed ^ 0x9e3779b9, cls, loot, place);
+      hero.items = equip(hero.items, choices[Math.floor(r() * 3)]);
+    }
     hero.level = levelOf(xp);
     rules.passiveLevels.forEach((at, k) => {
       if (hero.level >= at && hero.passives.length === k) hero.passives.push(rules.passives[cls][k][Math.floor(r() * 3)].key);
     });
-    if (res.win) {
-      const choices = itemChoices(seed ^ 0x9e3779b9, cls, lootLevel);
-      hero.items = equip(hero.items, choices[Math.floor(r() * 3)]);
-    }
   }
-  return { out, level: hero.level, low, unlocked, kinds };
+  return { out, level: hero.level, low, unlocked, turnsAt, kinds, more, depth };
 }
 
+// Workers play the careers (a cell at a time, the same seeds as in one thread); one core stays free.
+if (!isMainThread) {
+  parentPort.on("message", ({ id, cls, corner, policy }) => {
+    const list = [];
+    for (let k = 0; k < N; k++) list.push(career(cls, corner, 1_000_003 + k * 104729, policy));
+    parentPort.postMessage({ id, list });
+  });
+}
+
+async function playAll(policies) {
+  const jobs = policies.flatMap((policy) => Object.keys(CLASSES).flatMap((cls) => Object.keys(CORNERS).map((corner) => ({ id: `${policy} ${cls} ${corner}`, cls, corner, policy }))));
+  const done = {};
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 1)) }, () => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url));
+    const next = () => {
+      const j = jobs.shift();
+      if (j) w.postMessage(j);
+      else w.terminate().then(resolve);
+    };
+    w.on("message", ({ id, list }) => { done[id] = list; next(); });
+    w.on("error", reject);
+    next();
+  })));
+  return done;
+}
+
+if (isMainThread) {
+const POLICY = (process.env.POLICIES || "resolve,good").split(",");
+const played = await playAll(POLICY);
 let ok = true;
 const pct = (w, n) => (n ? ((100 * w) / n).toFixed(0) + "%" : "-").padStart(5);
 let allKinds;
-for (const policy of (process.env.POLICIES || "resolve,good").split(",")) {
+let allMore;
+for (const policy of POLICY) {
   allKinds = Object.fromEntries([...KINDS, "twisted", "plain"].map((k) => [k, { win: 0, n: 0, t: 0 }]));
+  allMore = {};
+  let deep = 0, cells = 0;
+  const took = [[], []];
   console.log(`\n${policy}: win rate by level band, ${N} careers of ${CARDS} cards per cell`);
   console.log("cell".padEnd(18) + BANDS.map(([a, b]) => `L${a}-${b > 50 ? "" : b}`.padStart(7)).join("") + "  final level");
   const total = BANDS.map(() => ({ win: 0, n: 0 }));
@@ -150,9 +229,16 @@ for (const policy of (process.env.POLICIES || "resolve,good").split(",")) {
       const gates = rules.regions.map(() => []);
       const kinds = Object.fromEntries([...KINDS, "twisted", "plain"].map((k) => [k, { win: 0, n: 0, t: 0 }]));
       for (let k = 0; k < N; k++) {
-        const c = career(cls, corner, 1_000_003 + k * 104729, policy);
+        const c = played[`${policy} ${cls} ${corner}`][k];
         c.out.forEach((b, i) => { sum[i].win += b.win; sum[i].n += b.n; total[i].win += b.win; total[i].n += b.n; });
         lv += c.level;
+        deep += c.depth;
+        cells++;
+        c.turnsAt.forEach((n, g) => took[g].push(n));
+        for (const k in c.more) {
+          allMore[k] ??= tally();
+          for (const f of ["win", "n", "t"]) allMore[k][f] += c.more[k][f];
+        }
         low.win += c.low.win;
         low.n += c.low.n;
         c.unlocked.forEach((l, g) => gates[g].push(l));
@@ -177,7 +263,7 @@ for (const policy of (process.env.POLICIES || "resolve,good").split(",")) {
       }
       if (policy === "resolve") {
         if (low.n && low.win / low.n < 0.85) { ok = false; console.log(`  FAIL one region below ${pct(low.win, low.n)} < 85%`); }
-        const want = [[4, 7], [9, 12]];
+        const want = [[3.5, 5], [8, 11]];
         gates.forEach((g, i) => {
           if (i >= want.length) return;
           const avg = g.length ? g.reduce((a, b) => a + b, 0) / g.length : 99;
@@ -210,6 +296,19 @@ for (const policy of (process.env.POLICIES || "resolve,good").split(",")) {
   }
   console.log("all".padEnd(18) + total.map((b) => pct(b.win, b.n).padStart(7)).join(""));
   console.log("kinds (L5-14)".padEnd(18) + Object.entries(allKinds).filter(([, v]) => v.n).map(([k, v]) => `${k} ${pct(v.win, v.n).trim()} ${(v.t / v.n).toFixed(0)}s`).join("  "));
+  const avg = (l) => (l.length ? (l.reduce((a, b) => a + b, 0) / l.length).toFixed(0) : "-");
+  console.log(`region 2 after ${avg(took[0])} turns, region 3 after ${avg(took[1])}; Null's Edge depth ${(deep / cells).toFixed(1)} after ${CARDS}`);
+  for (const k of Object.keys(allMore).sort()) console.log("  " + k.padEnd(18) + pct(allMore[k].win, allMore[k].n) + `  n ${allMore[k].n}`);
+  if (policy === "resolve") {
+    const rate = (k) => (allMore[k]?.n >= 100 ? allMore[k].win / allMore[k].n : null);
+    const hard = rate("hard");
+    if (hard != null && (hard < 0.45 || hard > 0.65)) { ok = false; console.log("  FAIL hard places outside 45–65%"); }
+    for (const c in CONDS) {
+      const v = KINDS.map((k) => rate(`${c} ${k}`)).filter((x) => x != null);
+      if (v.length > 1 && Math.max(...v) - Math.min(...v) > 0.1) { ok = false; console.log(`  FAIL ${c}: the kinds differ by ${(100 * (Math.max(...v) - Math.min(...v))).toFixed(0)} points (want ±5)`); }
+    }
+    if (rate("depth 9+") != null && rate("depth 9+") < 0.55) { ok = false; console.log("  FAIL Null's Edge at depth 9+ under 55%"); }
+  }
   if (policy === "resolve" && allKinds.twisted.n >= 50 && Math.abs(allKinds.twisted.win / allKinds.twisted.n - allKinds.plain.win / allKinds.plain.n) > 0.05) {
     ok = false;
     console.log("  FAIL twisted and plain cards differ by more than 5 points");
@@ -217,3 +316,4 @@ for (const policy of (process.env.POLICIES || "resolve,good").split(",")) {
 }
 console.log(ok ? "\nok" : "\nFAILED");
 process.exit(ok ? 0 : 1);
+}

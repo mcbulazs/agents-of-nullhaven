@@ -6,40 +6,71 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>{{.Name}} · Agents of Nullhaven</title>
-<style>{{template "css" .}}</style>
+<style>{{template "css" .}}{{if .Map}}body { --w: 1080px; }{{end}}</style>
 </head>
 <body>
 {{template "top" .}}
 <main>
 {{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
 
-{{if eq .Tab "cards"}}
-<h1>The quest board</h1>
-<p class="dim">Each turn your agent finishes pins a quest here for {{.Name}}'s hero.{{if .Waiting}} {{.Waiting}} waiting.{{end}}</p>
-{{if not .Class}}<div class="note pin" style="margin: 16px 0 22px"><h3>Welcome to the guild</h3>
-<p style="margin:0">Every quest is a fight for your hero. Press <b>Fight</b> on one to pick your class and play it.</p></div>{{end}}
-{{if .Cards}}
+{{if eq .Tab "map"}}
+{{with .Map}}
+<nav class="regions">{{range .Tabs}}{{if .Open}}<a href="/hero?region={{.Region}}#here"{{if .On}} class="on"{{end}}>{{.Name}}{{if .Ready}}<span class="n">{{.Ready}}</span>{{end}}</a>
+{{else}}<span class="shut">{{.Name}}</span>{{end}}{{end}}</nav>
+<div class="mapscroll">
+<div class="map" style="width: {{.Width}}px; background-image: url({{mapArt .Far}})">
+<svg viewBox="0 0 {{.Width}} 560" width="{{.Width}}" height="560" aria-hidden="true">
+<defs><radialGradient id="hole"><stop offset="0.35" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<mask id="veil"><rect width="100%" height="100%" fill="#fff"/><circle cx="{{.Camp.X}}" cy="{{.Camp.Y}}" r="130" fill="url(#hole)"/>
+{{range .Places}}{{if eq .Status "taken"}}<circle cx="{{.X}}" cy="{{.Y}}" r="170" fill="url(#hole)"/>{{else if eq .Status "found"}}<circle cx="{{.X}}" cy="{{.Y}}" r="95" fill="url(#hole)"/>{{end}}{{end}}</mask></defs>
+<rect width="100%" height="100%" class="fog" mask="url(#veil)"/>
+{{range .Paths}}<line class="way {{.State}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"/>
+{{end}}</svg>
+<span class="pl camp" style="left: {{.Camp.X}}px; top: {{.Camp.Y}}px"><i class="seal"></i><b>Your camp</b></span>
+{{range .Places}}<a class="pl {{.Status}} t-{{.Type}}{{if .Slot}} s-{{.Slot}}{{end}}{{if .Kind}} k-{{.Kind}}{{end}}{{if .CanFight}} ready{{end}}{{if .Sel}} sel{{end}}{{if .Next}} next{{end}}{{if .Head}} head{{end}}"
+  style="left: {{.X}}px; top: {{.Y}}px" href="/hero?place={{.ID}}#here"{{if .Sel}} aria-current="true"{{end}}><i class="seal">{{if .Kind}}<img src="{{cardArt .Kind}}" alt="{{.Kind}}">{{end}}</i><b>{{.Name}}</b></a>
+{{end}}<span class="me" id="here" style="left: {{if .Sel}}{{.Sel.X}}{{else}}{{.Hero.X}}{{end}}px; top: 0"></span>
+{{if $.Class}}<img class="hero-mark" src="{{ui (printf "portrait-%s.png" $.Class)}}" alt="{{$.Name}}'s hero" style="left: {{.Hero.X}}px; top: {{.Hero.Y}}px">{{end}}
+</div>
+</div>
+<p class="scouting">{{if .Scouting}}Next, your agent scouts <b>{{.Scouting}}</b> <span class="dim">({{if .Ordered}}your order{{if ne .Head .Scouting}}: toward {{.Head}}{{end}}{{else}}the hero's own idea{{end}})</span>
+{{if .Head}}<form method="post" action="/hero/scout"><input type="hidden" name="place" value=""><button class="plain">Take the order back</button></form>{{end}}
+{{else}}Everything in reach is scouted: win a place to push the fog back.{{end}}
+{{if .Waiting}}<span class="dim">{{.Waiting}} more {{if eq .Waiting 1}}find waits{{else}}finds wait{{end}} for new fog.</span>{{end}}</p>
+
+{{with .Sel}}<div class="note pin placenote{{if .Kind}} k-{{.Kind}}{{end}}" id="place">
+<a class="shut" href="/hero?region={{$.Map.Region}}#here" aria-label="Close">×</a>
+<h2>{{.Name}}</h2>
+{{if eq .Status "taken"}}<p>Yours: taken back from the null.</p>
+{{else if eq .Status "closed"}}<p>The road you chose doesn't lead here. What was found here waits for new fog.</p>
+{{else}}
+{{if .Kind}}<p><b class="kind">{{.Kind}}</b>{{if .Twist}} <span class="dim">with a {{.Twist}} room</span>{{end}}<br>
+{{if eq .Type "gate"}}The gatekeeper holds the border.{{end}} {{if .Reason}}{{.Reason}}{{end}}</p>
+{{else if eq .Type "gate"}}<p>The gatekeeper, a Boss. Your agent has to find the way in first.</p>
+{{else}}<p>Fog. What stands here depends on the turn your agent finds it with.</p>{{end}}
+{{if .CondName}}<p><b>{{.CondName}}:</b> {{.CondSays}}.</p>{{end}}
+<p>Reward: <b>{{.Reward}}</b>. <span class="dim">Enemies at level {{.Level}}.</span></p>
+{{if .CanFight}}<a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a>
+{{else if .Kind}}<p class="dim">Take a place next to it first.</p>
+{{else if not .Head}}<form method="post" action="/hero/scout"><input type="hidden" name="place" value="{{.ID}}"><button class="primary">Scout this way</button></form>
+<span class="dim">Your agent's next turns head here.</span>
+{{else}}<p class="dim">Your agent is on its way here.</p>{{end}}
+{{end}}</div>
+{{else}}{{if .Ready}}<h2>Ready to fight</h2>
 <div class="board">
-{{range .Cards}}{{if not .Fought}}<div class="note pin quest k-{{.Kind}}">
+{{range .Places}}{{if .CanFight}}<div class="note pin quest k-{{.Kind}}">
   <img class="art" src="{{cardArt .Kind}}" alt="">
-  <span class="kind">{{.Kind}}</span>
-  {{if .Twist}}<span class="twist">with a {{.Twist}} room</span>{{end}}
-  <span class="reason">{{.Reason}}</span>
-  <span class="foot">{{when .End}} <a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a></span>
+  <span class="kind">{{.Name}}</span>
+  <span class="twist">{{.Kind}}{{if .Twist}} with a {{.Twist}} room{{end}}{{if .CondName}} · {{.CondName}}{{end}}</span>
+  <span class="reason">{{if .Reason}}{{.Reason}}{{else if eq .Type "gate"}}The gatekeeper holds the border.{{else}}A first test for your hero.{{end}}</span>
+  <span class="foot"><span>{{if eq .Type "slot"}}Wins {{.Reward}}{{else if eq .Type "hard"}}Two epics to pick from{{else if eq .Type "shrine"}}A third potion{{else if eq .Type "gate"}}Opens the way on{{else}}Any item{{end}}</span> <a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a></span>
 </div>
 {{end}}{{end}}</div>
-{{if not .Waiting}}<p class="dim">No quests waiting: the next comes when your agent finishes a turn.</p>{{end}}
-<h2>Done</h2>
-<div class="done">
-{{range .Cards}}{{if .Fought}}<div class="note k-{{.Kind}}"><span class="result stamp {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>
-  <b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}}</span>{{end}}<br><span class="dim">{{when .End}}</span></div>
-{{end}}{{end}}</div>
-{{if .More}}<p class="dim">and {{.More}} older quests</p>{{end}}
-{{else}}
-<div class="board"><div class="note pin quest k-Waves"><span class="kind">No quests yet</span>
-<span class="reason">Add a computer in <a href="/hero/account">your account</a>, then send your agent a prompt: when it
-finishes, your hero gets a quest to fight.</span></div></div>
+{{else}}<p class="dim">Nothing to fight yet: your agent's next finished turn finds a place.</p>{{end}}{{end}}
+{{if .Blessed}}<p class="dim">The shrine's blessing: a third potion in every fight here until the gatekeeper falls.</p>{{end}}
+{{if .Depth}}<p class="dim">Null's Edge, map {{.Depth}}. Taking a place closes the roads it doesn't lead to; beat the gatekeeper for a new, harder map.</p>{{end}}
 {{end}}
+{{if not .Machines}}<div class="note" style="margin-top:16px"><p style="margin:0">Add a computer in <a href="/hero/account">your account</a>: each turn your agent finishes there scouts one place on the map.</p></div>{{end}}
 
 {{else if eq .Tab "hero"}}
 <h1>{{.Name}}'s hero</h1>
@@ -72,7 +103,7 @@ finishes, your hero gets a quest to fight.</span></div></div>
 </div>
 </div>
 {{else}}
-<div class="note"><p style="margin:0">Your hero has no class yet: fight a quest from the <a href="/hero">board</a> to pick one.</p></div>
+<div class="note"><p style="margin:0">Your hero has no class yet: fight a place on the <a href="/hero">map</a> to pick one.</p></div>
 {{end}}
 <h2>Personality</h2>
 <div class="note">
@@ -92,21 +123,10 @@ It changes what you play, never how well you do.</p>
 {{range .Classes}}<button class="plain" name="class" value="{{.Key}}"{{if eq .Key $.Class}} disabled{{end}}>{{.Name}}</button> {{end}}</form></div>
 {{end}}
 
-{{else if eq .Tab "world"}}
-<h1>The world</h1>
-<p class="dim">Win fights to level up; at a region's top level, beat its gatekeeper to open the next.</p>
-{{range .Ladder}}<div class="region{{if not .Open}} locked{{end}}">
-  <img src="{{banner .Far}}" alt="">
-  <span class="tag">{{if .Top}}you fight here{{else if .Open}}open{{else}}locked{{end}}</span>
-  <div class="cap"><b>{{.Name}}</b> <span class="dim">· levels {{.Lo}}{{if .Hi}}–{{.Hi}}{{else}}+{{end}}</span>
-  {{if and .Top .Gate}}<br><span class="dim">Its gatekeeper, <b style="font-size:inherit">{{.Gate}}</b>, opens the next region: challenge it from any quest's fight, best at level {{.Hi}}.</span>{{end}}</div>
-</div>
-{{end}}
-
 {{else}}
 <h1>Account</h1>
 <nav class="sub"><a href="#computers">My computers</a><a href="#public">Public or private</a><a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
-<p class="warn"><b>Early test.</b> The game is changing fast: heroes, cards and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
+<p class="warn"><b>Early test.</b> The game is changing fast: heroes, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
 <p class="dim">Signed in as @{{.Login}}.</p>
 <div class="stack">
 <div class="note" id="computers"><h2>My computers</h2>
@@ -127,11 +147,11 @@ shows it only now (reload and it's gone: add another computer for a new one).</p
 <td><form method="post" action="/hero/machines/{{.ID}}/remove"><button class="plain">Remove</button></form></td></tr>
 {{end}}
 </table>
-<p class="dim">Remove stops a computer's reports at once; its past cards stay with your hero. To uninstall the
+<p class="dim">Remove stops a computer's reports at once; what it scouted stays on your map. To uninstall the
 hook there too, delete the three <code>tw-hook</code> entries from <code>~/.claude/settings.json</code>
 (<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>
 {{else if not .Install}}
-<p>Your hero gets cards from your agent's work: add the computer you code on.</p>
+<p>Your agent's work scouts the map: add the computer you code on.</p>
 {{end}}
 <form method="post" action="/hero/machines/new"><button class="primary">Add a computer</button></form>
 </div>
@@ -142,7 +162,7 @@ hook there too, delete the three <code>tw-hook</code> entries from <code>~/.clau
 <button class="plain">Save</button></p>
 </form>
 <p class="dim" style="margin-bottom:0">A public hero shows its name, class, personality and tendencies, on the start page list
-and at <code>/h/{{.Name}}</code>. Never your cards, counts, dates or computers. Its personality there
+and at <code>/h/{{.Name}}</code>. Never your map, counts, dates or computers. Its personality there
 moves once a week (on Mondays, from your turns before then), so it can't show when you work; after
 two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
 that page is a 404.</p>
@@ -150,7 +170,7 @@ that page is a 404.</p>
 
 <div class="note" id="data"><h2>My data</h2>
 <p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP,
-items, regions opened and passives, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
+items and passives, your map (what was found and taken, where you sent the hero; the turns behind it as hashes, no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
 them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a>
 Each fight also adds an anonymous line to a fight log used for balancing (level, class, items, choices, the result; no name,
 no time): it isn't linked to you, so it stays if you leave.</p>
@@ -163,11 +183,11 @@ no time): it isn't linked to you, so it stays if you leave.</p>
 
 <div class="note" id="leave"><h2>Delete or leave</h2>
 <p><form method="post" action="/hero/reports/delete"><button class="danger">Delete my reports</button></form>
-<span class="dim">Removes every report now, and with them their cards' fight results (your hero keeps its XP and items). The hook keeps sending new ones.</span></p>
+<span class="dim">Removes every report now, and the finds that wait for new fog (your hero keeps its XP, items and map). The hook keeps sending new ones.</span></p>
 <form method="post" action="/hero/leave">
 <p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
 <button class="danger">Leave and delete everything</button></p>
-<p class="dim" style="margin-bottom:0">Deletes your hero (class, XP, items, regions, passives, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+<p class="dim" style="margin-bottom:0">Deletes your hero (class, XP, items, map, passives), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
 </form>
 </div>
 

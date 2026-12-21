@@ -18,7 +18,7 @@ for (const [tag, width, height, mobile] of [["d", 1280, 900, false], ["m", 390, 
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
-  for (const [name, path] of [["cards", "/hero"], ["hero", "/hero/me"], ["world", "/hero/world"], ["account", "/hero/account"]]) {
+  for (const [name, path] of [["map", "/hero"], ["hero", "/hero/me"], ["account", "/hero/account"]]) {
     await page.goto(base + path);
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${out}/${tag}-${name}.png`, fullPage: true });
@@ -26,7 +26,7 @@ for (const [tag, width, height, mobile] of [["d", 1280, 900, false], ["m", 390, 
   await page.click(".menu summary");
   await page.screenshot({ path: `${out}/${tag}-menu.png` });
   await page.goto(base + "/hero");
-  const fight = await page.$eval(".quest a.fight", (a) => a.getAttribute("href"));
+  const fight = await page.$eval("a.fight", (a) => a.getAttribute("href"));
   await page.goto(base + fight);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}/${tag}-fight.png`, fullPage: true });
