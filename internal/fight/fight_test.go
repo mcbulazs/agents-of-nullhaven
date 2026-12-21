@@ -113,3 +113,54 @@ func TestItemsMatchJS(t *testing.T) {
 		t.Error("slots or scale differ")
 	}
 }
+
+func TestRegions(t *testing.T) {
+	rs := Regions()
+	if len(rs) != 3 || rs[0].Gate == nil || rs[1].Gate == nil || rs[2].Gate != nil {
+		t.Fatalf("regions %+v", rs)
+	}
+	for _, c := range []struct{ region, level, want int }{
+		{0, 1, 1}, {0, 3, 3}, {0, 9, 4}, {1, 3, 5}, {1, 7, 7}, {1, 20, 9}, {2, 4, 10}, {2, 30, 30},
+	} {
+		if got := EnemyLevel(c.region, c.level); got != c.want {
+			t.Errorf("EnemyLevel(%d, %d) = %d, want %d", c.region, c.level, got, c.want)
+		}
+	}
+	d, lvl, ok := GateDifficulty("bow", 0)
+	if !ok || lvl != 4 || d <= Difficulty("bow", 4) {
+		t.Errorf("gate 0: %v %d %v", d, lvl, ok)
+	}
+	if _, _, ok := GateDifficulty("bow", 2); ok {
+		t.Error("the last region has a gate")
+	}
+}
+
+// Every passive in rules.json has an effect in engine.js, and each class has 3 per level.
+func TestPassivesMatchJS(t *testing.T) {
+	js, err := static.ReadFile("static/engine.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cls := range Classes {
+		if len(rules.Passives[cls]) != len(PassiveLevels()) {
+			t.Fatalf("%s: %d passive levels", cls, len(rules.Passives[cls]))
+		}
+		for n := range PassiveLevels() {
+			ps := PassiveChoices(cls, n)
+			if len(ps) != 3 {
+				t.Errorf("%s pick %d: %d choices", cls, n, len(ps))
+			}
+			for _, p := range ps {
+				if !regexp.MustCompile(`\n  ` + p.Key + `: \{`).Match(js) {
+					t.Errorf("%s: no effect for %q in engine.js", cls, p.Key)
+				}
+				if got, nth, ok := FindPassive(cls, p.Key); !ok || nth != n || got.Name != p.Name {
+					t.Errorf("FindPassive(%s, %s) = %v %d %v", cls, p.Key, got, nth, ok)
+				}
+			}
+		}
+	}
+	if _, _, ok := FindPassive("bow", "cleaver"); ok {
+		t.Error("bow found a blade passive")
+	}
+}

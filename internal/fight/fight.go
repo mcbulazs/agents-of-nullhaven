@@ -40,6 +40,34 @@ type Rules struct {
 		Per   float64            `json:"per"`
 		Cls   map[string]float64 `json:"cls"`
 	} `json:"difficulty"`
+	Regions       []Region               `json:"regions"`
+	PassiveLevels []int                  `json:"passiveLevels"`
+	Passives      map[string][][]Passive `json:"passives"`
+}
+
+// Region is a step of the ladder (step 7): its enemies' levels are the hero's held inside
+// [Lo, Hi] (Hi 0: no cap), and its gatekeeper, if any, opens the next region.
+type Region struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Lo   int    `json:"lo"`
+	Hi   int    `json:"hi"`
+	Far  string `json:"far"`
+	Gate *Gate  `json:"gate"`
+}
+
+// Gate is a region's gatekeeper: a Boss at the region's top level, Mul times as strong.
+type Gate struct {
+	Name   string  `json:"name"`
+	Sprite string  `json:"sprite"`
+	Mul    float64 `json:"mul"`
+}
+
+// Passive is one pick of a class at a passive level; its effect is in engine.js PASSIVES.
+type Passive struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Say  string `json:"say"`
 }
 
 // The rules, read once.
@@ -113,4 +141,50 @@ func Seed(playerID int64, session, turn string) uint32 {
 	f.Write([]byte{byte(playerID), byte(playerID >> 8), byte(playerID >> 16), byte(playerID >> 24)})
 	f.Write([]byte(session + "\x00" + turn))
 	return f.Sum32()
+}
+
+// Regions are the ladder, in order; the player's region is an index into it.
+func Regions() []Region { return rules.Regions }
+
+// EnemyLevel is the level of a region's enemies for a hero of this level.
+func EnemyLevel(region, level int) int {
+	r := rules.Regions[region]
+	if r.Hi > 0 && level > r.Hi {
+		level = r.Hi
+	}
+	return max(level, r.Lo)
+}
+
+// GateDifficulty is the engine's strength of a region's gatekeeper for this class, and its
+// level (the loot's); ok is false when the region has none.
+func GateDifficulty(class string, region int) (d float64, level int, ok bool) {
+	r := rules.Regions[region]
+	if r.Gate == nil {
+		return 0, 0, false
+	}
+	return Difficulty(class, r.Hi) * r.Gate.Mul, r.Hi, true
+}
+
+// PassiveLevels are the levels at which a passive is picked (5 and 10).
+func PassiveLevels() []int { return rules.PassiveLevels }
+
+// PassiveChoices are the three passives a class picks from at its nth passive level.
+func PassiveChoices(class string, nth int) []Passive {
+	ps := rules.Passives[class]
+	if nth < 0 || nth >= len(ps) {
+		return nil
+	}
+	return ps[nth]
+}
+
+// FindPassive finds a passive of a class by key, and which pick it is.
+func FindPassive(class, key string) (p Passive, nth int, ok bool) {
+	for n, picks := range rules.Passives[class] {
+		for _, p := range picks {
+			if p.Key == key {
+				return p, n, true
+			}
+		}
+	}
+	return Passive{}, 0, false
 }

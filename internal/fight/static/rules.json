@@ -1,6 +1,167 @@
 {
-  "_": "Game rules shared by the server (internal/fight) and the career check (career.mjs). XP per fight; XP to go from level L to L+1 is first + step*(L-1); enemy damage at level L is start * (1 + per*cls*(L-1)), cls per class (classes grow apart with levels and items) (the engine's difficulty).",
-  "xp": { "win": 100, "loss": 50 },
-  "levels": { "first": 150, "step": 50 },
-  "difficulty": { "start": 0.85, "per": 0.23, "cls": { "blade": 1.12, "bow": 0.97, "spark": 0.9 } }
+  "_": "Game rules shared by the server (internal/fight) and the career check (career.mjs). XP per fight; XP to go from level L to L+1 is first + step*(L-1); enemy damage at level L is start * (1 + per*cls*(L-1)), cls per class (classes grow apart with levels and items) (the engine's difficulty). Regions (step 7): enemy level = the hero's level held inside [lo, hi] (hi 0 = no cap); a gatekeeper is a boss at difficulty(hi) * mul, and beating it opens the next region. Passives: 1 of 3 per class at each level in passiveLevels (effects in engine.js PASSIVES).",
+  "xp": {
+    "win": 100,
+    "loss": 50
+  },
+  "levels": {
+    "first": 150,
+    "step": 50
+  },
+  "difficulty": {
+    "start": 0.85,
+    "per": 0.26,
+    "cls": {
+      "blade": 1.12,
+      "bow": 0.97,
+      "spark": 0.9
+    }
+  },
+  "regions": [
+    {
+      "key": "margin",
+      "name": "The Green Margin",
+      "lo": 1,
+      "hi": 4,
+      "far": "far",
+      "gate": {
+        "name": "Warden of the Margin",
+        "sprite": "gate-margin",
+        "mul": 1.35
+      }
+    },
+    {
+      "key": "road",
+      "name": "The Deprecated Road",
+      "lo": 5,
+      "hi": 9,
+      "far": "far-road",
+      "gate": {
+        "name": "The Deprecated Knight",
+        "sprite": "gate-knight",
+        "mul": 1.15
+      }
+    },
+    {
+      "key": "edge",
+      "name": "Null's Edge",
+      "lo": 10,
+      "hi": 0,
+      "far": "far-edge"
+    }
+  ],
+  "passiveLevels": [
+    5,
+    10
+  ],
+  "passives": {
+    "blade": [
+      [
+        {
+          "key": "iron",
+          "name": "Iron skin",
+          "say": "takes 6% less damage"
+        },
+        {
+          "key": "cleaver",
+          "name": "Heavy cleave",
+          "say": "Cleave hits 25% harder"
+        },
+        {
+          "key": "flask",
+          "name": "Deep flask",
+          "say": "a third potion every fight"
+        }
+      ],
+      [
+        {
+          "key": "thick",
+          "name": "Thick hide",
+          "say": "+12% HP"
+        },
+        {
+          "key": "fury",
+          "name": "Battle fury",
+          "say": "below 40% HP, attacks 25% faster"
+        },
+        {
+          "key": "primed",
+          "name": "War cry",
+          "say": "starts every fight with half a charge"
+        }
+      ]
+    ],
+    "bow": [
+      [
+        {
+          "key": "eagle",
+          "name": "Eagle eye",
+          "say": "+6% crit chance"
+        },
+        {
+          "key": "quickdraw",
+          "name": "Quick draw",
+          "say": "+10% attack speed"
+        },
+        {
+          "key": "firstcrit",
+          "name": "Opening shot",
+          "say": "the first shot of a fight always crits"
+        }
+      ],
+      [
+        {
+          "key": "pierce",
+          "name": "Deep pierce",
+          "say": "Piercing shot hits 25% harder"
+        },
+        {
+          "key": "nimble",
+          "name": "Nimble",
+          "say": "dodges 20% of blows instead of 12%"
+        },
+        {
+          "key": "flask",
+          "name": "Deep flask",
+          "say": "a third potion every fight"
+        }
+      ]
+    ],
+    "spark": [
+      [
+        {
+          "key": "focus",
+          "name": "Focus",
+          "say": "Flare charges 15% faster"
+        },
+        {
+          "key": "bright",
+          "name": "Bright flare",
+          "say": "Flare hits 20% harder"
+        },
+        {
+          "key": "ward",
+          "name": "Ward",
+          "say": "takes 6% less damage"
+        }
+      ],
+      [
+        {
+          "key": "overload",
+          "name": "Overload",
+          "say": "+8% damage"
+        },
+        {
+          "key": "mend",
+          "name": "Mending",
+          "say": "potions heal 50% instead of 35%"
+        },
+        {
+          "key": "primed",
+          "name": "Kindling",
+          "say": "starts every fight with half a charge"
+        }
+      ]
+    ]
+  }
 }

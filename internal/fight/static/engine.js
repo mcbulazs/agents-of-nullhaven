@@ -95,9 +95,35 @@ export const TUNE = {
     centre: { blade: -0.008, bow: -0.035, spark: -0.043 } },
 };
 
+// ---------- passives ----------
+// Picked on the hero page, 1 of 3 per class at levels 5 and 10 (docs/plans/phase-a.md step 7;
+// names and the lists per class and level are in rules.json). Each changes a stat or a rule.
+//   guard: added; power, speed, hp, ability: multipliers; charge: charge time multiplier;
+//   crit: added; flags: potions3 (a third potion), mend (potions heal 50%), fury (below 40% HP
+//   attacks 25% faster), firstcrit (the first hit crits), nimble (dodge 20%), primed (starts
+//   with half a charge)
+export const PASSIVES = {
+  iron: { guard: 0.06 },
+  cleaver: { ability: 1.25 },
+  flask: { flags: ["potions3"] },
+  thick: { hp: 1.12 },
+  fury: { flags: ["fury"] },
+  primed: { flags: ["primed"] },
+  eagle: { crit: 0.06 },
+  quickdraw: { speed: 1.1 },
+  firstcrit: { flags: ["firstcrit"] },
+  pierce: { ability: 1.25 },
+  nimble: { flags: ["nimble"] },
+  focus: { charge: 0.85 },
+  bright: { ability: 1.2 },
+  ward: { guard: 0.06 },
+  overload: { power: 1.08 },
+  mend: { flags: ["mend"] },
+};
+
 // ---------- hero ----------
 
-// hero = { cls, stance, x, y, level, items: [{slot, name, rarity, stats, effect}] }
+// hero = { cls, stance, x, y, level, items: [{slot, name, rarity, stats, effect}], passives: [key] }
 export function heroStats(hero) {
   const c = CLASSES[hero.cls];
   const st = STANCES[hero.stance];
@@ -108,18 +134,30 @@ export function heroStats(hero) {
     for (const k in it.stats || {}) sum[k] += it.stats[k];
     if (it.effect) effects.add(it.effect);
   }
+  const p = { guard: 0, power: 1, speed: 1, hp: 1, ability: 1, charge: 1, crit: 0 };
+  for (const key of hero.passives || []) {
+    const ps = PASSIVES[key];
+    if (!ps) continue;
+    p.guard += ps.guard || 0;
+    p.crit += ps.crit || 0;
+    for (const k of ["power", "speed", "hp", "ability", "charge"]) p[k] *= ps[k] || 1;
+    for (const f of ps.flags || []) effects.add(f);
+  }
   const quick = (hero.y + 1) / 2; // 0 deliberate .. 1 quick
   return {
-    maxHp: Math.round(c.hp * lvl * (1 + sum.hp)),
-    power: c.power * lvl * st.power * (1 + sum.power),
-    guard: Math.min(0.6, c.guard + st.guard + sum.guard),
-    interval: c.interval / (1 + sum.speed),
+    maxHp: Math.round(c.hp * lvl * (1 + sum.hp) * p.hp),
+    power: c.power * lvl * st.power * (1 + sum.power) * p.power,
+    guard: Math.min(0.6, c.guard + st.guard + sum.guard + p.guard),
+    interval: c.interval / (1 + sum.speed) / p.speed,
     // quick heroes charge faster: they fire often, deliberate ones fire well
-    chargeTime: (c.charge * (1.12 - 0.24 * quick)) / (1 + sum.focus),
+    chargeTime: ((c.charge * (1.12 - 0.24 * quick)) / (1 + sum.focus)) * p.charge,
     quick,
-    crit: 0.05 + sum.focus / 3,
-    abilityMul: c.abilityMul,
+    crit: 0.05 + sum.focus / 3 + p.crit,
+    abilityMul: c.abilityMul * p.ability,
     potionAt: 0.35 + 0.05 * hero.y + st.potion,
+    potions: effects.has("potions3") ? 3 : 2,
+    potionHeal: effects.has("mend") ? 0.5 : 0.35,
+    dodge: effects.has("nimble") ? 0.2 : 0.12,
     effects,
   };
 }
@@ -149,10 +187,10 @@ export function createFight(opts) {
       cls: opts.hero.cls,
       hp: s.maxHp,
       atk: 0.5,
-      charge: opts.kind === "boss" ? 0.4 : 0,
+      charge: Math.min(1, (opts.kind === "boss" ? 0.4 : 0) + (s.effects.has("primed") ? 0.5 : 0)),
       readyFor: 0,
       skill: 0,
-      potions: 2,
+      potions: s.potions,
       drinkCd: 0,
       firstHit: true,
       secondWind: s.effects.has("secondwind"),
@@ -236,7 +274,7 @@ function heroAttack(state) {
   let dmg = h.power * roll(state, 0.9, 1.1);
   if (open) dmg *= 1.2 + 0.2 * (1 - a);
   let crit = false;
-  if (state.rng() < h.crit) {
+  if (state.rng() < h.crit || (h.firstHit && h.effects.has("firstcrit"))) {
     dmg *= 1.8;
     crit = true;
   }
@@ -244,13 +282,14 @@ function heroAttack(state) {
   h.firstHit = false;
   dealDamage(state, target, dmg, { crit, open });
   // carry the remainder: resetting to the full interval would round it up to whole ticks
-  h.atk = Math.max(h.atk, -DT) + h.interval * (1.1 - 0.2 * a);
+  const fury = h.effects.has("fury") && h.hp < 0.4 * h.maxHp ? 1.25 : 1;
+  h.atk = Math.max(h.atk, -DT) + (h.interval * (1.1 - 0.2 * a)) / fury;
 }
 
 function heroHurt(state, dmg, from) {
   const h = state.hero;
   const a = directness(h);
-  if (from !== "slam" && state.rng() < 0.12) {
+  if (from !== "slam" && state.rng() < h.dodge) {
     state.events.push({ type: "dodge" });
     return;
   }
@@ -281,7 +320,7 @@ function potions(state) {
   if (h.hp < at * h.maxHp) {
     h.potions--;
     h.drinkCd = 3;
-    heal(state, 0.35, "Potion");
+    heal(state, h.potionHeal, "Potion");
   }
 }
 
