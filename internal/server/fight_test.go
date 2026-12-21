@@ -72,10 +72,8 @@ func TestFightFlow(t *testing.T) {
 
 	// A win with an item; the card is spent.
 	item := `{"slot":"weapon","name":"Keen Longbow","rarity":"common","stats":{"power":0.05}}`
-	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":{"slot":"weapon","name":"Keen Sword","rarity":"common","stats":{"power":0.05}}}`); rec.Code != 400 {
-		t.Errorf("another class's weapon: %d %s", rec.Code, rec.Body)
-	}
-	rec = anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":`+item+`}`)
+	// A weapon rolled before a class change (in another tab) is renamed for the class, not refused.
+	rec = anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":{"slot":"weapon","name":"Keen Sword","rarity":"common","stats":{"power":0.05}}}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"xp":100`) || !strings.Contains(rec.Body.String(), `"level":1`) {
 		t.Fatalf("result: %d %s", rec.Code, rec.Body)
 	}

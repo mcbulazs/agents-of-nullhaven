@@ -2,7 +2,7 @@
 // a dozen cards, for the fight page's smoke test (tools/shot/fight.mjs). It prints the login
 // cookie to use. Never for a real server: the login is made up and printed.
 //
-//	go run ./tools/fightdemo -addr :8095
+//	go run ./tools/fightdemo                (127.0.0.1:8095)
 package main
 
 import (
@@ -22,7 +22,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", ":8095", "listen address")
+	addr := flag.String("addr", "127.0.0.1:8095", "listen address")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "fightdemo")
 	if err != nil {

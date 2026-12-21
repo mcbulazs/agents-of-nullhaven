@@ -236,7 +236,11 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 			httpError(w, http.StatusBadRequest, "no loot from a loss")
 			return
 		}
-		it, b, err := fight.CheckItem(in.Item, h.Class, level)
+		raw := in.Item
+		if w := fight.Reweapon(string(raw), h.Class); w != "" {
+			raw = json.RawMessage(w) // the class may have changed in another tab since the roll
+		}
+		it, b, err := fight.CheckItem(raw, h.Class, level)
 		if err != nil {
 			httpError(w, http.StatusBadRequest, "not an item this hero could win")
 			return

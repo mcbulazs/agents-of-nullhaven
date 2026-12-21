@@ -44,7 +44,7 @@ It changes what you play, never how well you do.</p>
 <ul class="cards">
 {{range .Cards}}<li class="card k-{{.Kind}}"><b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}} room</span>{{end}}
   <span class="dim">· {{when .End}}</span>
-  {{if .Fought}}<span class="result {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>{{else}}<a class="fight" href="/hero/fight/{{.ID}}"><button type="button" class="primary">Fight</button></a>{{end}}
+  {{if .Fought}}<span class="result {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>{{else}}<a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a>{{end}}
   <br><span class="reason">{{.Reason}}</span></li>
 {{end}}
 </ul>
@@ -94,8 +94,8 @@ that page is a 404.</p>
 
 
 <h2>My data</h2>
-<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), and the reports below,
-exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
+<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP and
+items, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
 them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a></p>
 <details>
 <summary>{{len .Reports}} reports</summary>
@@ -106,11 +106,11 @@ them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/de
 <h2>Delete</h2>
 <div class="box">
 <p><form method="post" action="/hero/reports/delete"><button>Delete my reports</button></form>
-<span class="dim">Removes every report now. The hook keeps sending new ones.</span></p>
+<span class="dim">Removes every report now, and with them their cards' fight results (your hero keeps its XP and items). The hook keeps sending new ones.</span></p>
 <form method="post" action="/hero/leave">
 <p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
 <button>Leave and delete everything</button></p>
-<p class="dim">Deletes your hero, reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+<p class="dim">Deletes your hero (class, XP, items, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
 </form>
 </div>
 

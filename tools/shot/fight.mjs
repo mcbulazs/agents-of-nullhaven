@@ -1,6 +1,6 @@
 // Smoke test for the fight page (docs/plans/phase-a.md A6.4): against tools/fightdemo, picks a
 // class, plays a Boss and a Swarm card to the end, keeps the loot, and fails on any page error.
-//   go run ./tools/fightdemo -addr :8095        (prints the cookie)
+//   docker compose run --rm -p 127.0.0.1:8095:8095 test go run ./tools/fightdemo -addr :8095   (prints the cookie)
 //   docker run --rm --network host -u 1000:1000 -e HOME=/tmp -v "$PWD":/src -w /src/tools/shot \
 //     mcr.microsoft.com/playwright:v1.65.0-noble node fight.mjs http://localhost:8095 <cookie> [outdir]
 import { chromium } from "playwright";

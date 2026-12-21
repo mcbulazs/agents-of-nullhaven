@@ -396,6 +396,7 @@ async function send(win, item) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ win, item: item || null }),
   });
+  if (res.redirected) throw new Error("you were signed out: sign in again"); // the login ran out
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
   return res.json();
 }

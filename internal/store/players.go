@@ -112,16 +112,21 @@ func (s *Store) PlayerReports(ctx context.Context, playerID int64) ([]Report, er
 
 // DeletePlayerReports deletes every report of the player's machines and returns how many.
 func (s *Store) DeletePlayerReports(ctx context.Context, playerID int64) (int64, error) {
-	res, err := s.db.ExecContext(ctx,
-		"DELETE FROM reports WHERE machine_id IN (SELECT id FROM machines WHERE player_id = ?)", playerID)
-	if err != nil {
-		return 0, err
-	}
-	// The cards go with the reports, and with them their fights.
-	if _, err := s.db.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID); err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	var n int64
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			"DELETE FROM reports WHERE machine_id IN (SELECT id FROM machines WHERE player_id = ?)", playerID)
+		if err != nil {
+			return err
+		}
+		if n, err = res.RowsAffected(); err != nil {
+			return err
+		}
+		// The cards go with the reports, and with them their fights.
+		_, err = tx.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID)
+		return err
+	})
+	return n, err
 }
 
 // DeletePlayer removes a player and everything their machines sent: reports, events and

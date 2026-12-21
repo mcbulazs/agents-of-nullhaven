@@ -177,12 +177,12 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
 	page.Position, page.Cards = s.heroOf(p.Name, reports)
 	page.Corner, page.Tendencies = describe(page.Position, len(reports))
-	if err := s.gameSide(ctx, p, &page); err != nil {
-		s.internal(w, err)
-		return
-	}
 	if n := len(page.Cards); n > maxCards {
 		page.More, page.Cards = n-maxCards, page.Cards[:maxCards]
+	}
+	if err := s.gameSide(ctx, p, &page); err != nil { // after the cut: only cards with a button count
+		s.internal(w, err)
+		return
 	}
 	slices.Reverse(reports)
 	page.Reports = reports

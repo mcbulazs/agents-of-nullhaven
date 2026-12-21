@@ -890,7 +890,14 @@ in the throwaway prototype, nothing kept.
 
 **Decided:** the browser runs the fight and is trusted (it's a game among colleagues; the
 server checks only the shape: one result per card, a loss has no item, an item must fit its
-slot, rarity, class and level). The prototype at `/proto/` stays as a throwaway.
+slot, rarity, class and level). The prototype at `/proto/` stays as a throwaway. Known gap that follows: a
+result is sent only when the fight ends (a win only after the loot pick), so closing the tab
+before then lets a player replay the card. Accepted for now.
+
+**Final review (Opus):** no serious bugs. Fixed: "My data" and the delete texts now list the
+game side; a login that ran out mid-fight now says so; "N to fight" counts only cards shown; a
+weapon rolled before a class change in another tab is renamed, not refused; deleting reports is
+one transaction; Fight and Back are styled links, not buttons inside links.
 
 **Checked:** Go tests for the routes (class pick, data, one result per card, other players'
 cards, cross-site posts, junk bodies, the served files, nothing on public pages), and a
