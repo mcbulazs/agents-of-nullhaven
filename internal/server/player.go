@@ -23,6 +23,7 @@ import (
 
 var heroFuncs = template.FuncMap{
 	"when": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
+	"ui":   uiURL,
 	"dotX": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
 	"dotY": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
 	"pct": func(a, b int) int {

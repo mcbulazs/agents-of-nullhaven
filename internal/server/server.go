@@ -78,6 +78,7 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /hero/fight/{card}", s.getFight)
 	s.mux.HandleFunc("POST /hero/fight/{card}/result", s.postFightResult)
 	s.mux.HandleFunc("GET /fight/", s.serveFightFiles())
+	s.mux.HandleFunc("GET /ui/v/", serveUI())
 	s.mux.HandleFunc("POST /hero/reports/delete", s.postDeleteReports)
 	s.mux.HandleFunc("POST /hero/leave", s.postLeave)
 	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
