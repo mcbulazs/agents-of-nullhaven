@@ -5,16 +5,39 @@
 package fight
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"hash/fnv"
 	"io/fs"
+	"sync"
 
 	"github.com/mcbulazs/tokenworks/internal/encounter"
 )
 
 //go:embed static
 var static embed.FS
+
+// Version is a hash of the fight page's files: the page loads them from /fight/v/<version>/, so
+// a release changes every URL and a browser (or Cloudflare, which rewrites the cache headers)
+// never runs an old engine against a new server.
+var Version = sync.OnceValue(func() string {
+	h := sha256.New()
+	err := fs.WalkDir(static, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := static.ReadFile(p)
+		h.Write([]byte(p))
+		h.Write(b)
+		return err
+	})
+	if err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
+})
 
 // Static is the fight page's files (engine.js, items.js, rules.json, ...), at the root.
 func Static() fs.FS {

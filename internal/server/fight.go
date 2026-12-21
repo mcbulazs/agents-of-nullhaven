@@ -124,6 +124,7 @@ type fightPage struct {
 	Classes  []classChoice
 	Data     template.JS // JSON for the script (json.Marshal escapes <, > and &); empty on the class pick
 	Operator string
+	Version  string // the fight files' version, in their URL
 }
 
 type classChoice struct{ Key, Name, About string }
@@ -181,7 +182,7 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	page := fightPage{Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator}
+	page := fightPage{Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
 	if h.Class != "" {
 		level, into, need := fight.Level(h.XP)
 		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Reason: c.Reason,
@@ -369,10 +370,23 @@ func (s *Server) postPassive(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/hero?done=passive", http.StatusSeeOther)
 }
 
-// serveFightFiles serves the engine, loot, rules and art at /fight/, no folder listings.
+// serveFightFiles serves the engine, loot, rules and art at /fight/, no folder listings. The page
+// asks for them at /fight/v/<version>/…: the current version is cached for good (a release
+// changes the URL); an old one (a page loaded before the release) gets today's files, uncached.
 func (s *Server) serveFightFiles() http.HandlerFunc {
 	files := http.StripPrefix("/fight", http.FileServer(http.FS(fight.Static())))
 	return func(w http.ResponseWriter, r *http.Request) {
+		cache := "no-cache"
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/fight/v/"); ok {
+			ver, file, _ := strings.Cut(rest, "/")
+			cache = "no-store"
+			if ver == fight.Version() {
+				cache = "public, max-age=31536000, immutable"
+			}
+			r = r.Clone(r.Context())
+			r.URL.Path = "/fight/" + file
+			r.URL.RawPath = ""
+		}
 		ext := path.Ext(r.URL.Path)
 		if strings.HasSuffix(r.URL.Path, "/") || (ext != ".js" && ext != ".json" && ext != ".png") {
 			http.NotFound(w, r)
@@ -382,7 +396,7 @@ func (s *Server) serveFightFiles() http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", cache)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		files.ServeHTTP(w, r)
 	}

@@ -69,7 +69,7 @@ func TestFightFlow(t *testing.T) {
 		d.Seed == 0 || (d.Fight != "boss" && d.Fight != "swarm") || d.Rules.Win != 100 {
 		t.Fatalf("fight data %+v", d)
 	}
-	if !strings.Contains(rec.Body.String(), `src="/fight/fight.js"`) {
+	if !strings.Contains(rec.Body.String(), `src="/fight/v/`+fight.Version()+`/fight.js"`) {
 		t.Error("no script")
 	}
 
@@ -162,6 +162,7 @@ func TestFightFiles(t *testing.T) {
 		"/fight/engine.js": 200, "/fight/items.js": 200, "/fight/rules.json": 200, "/fight/fight.js": 200,
 		"/fight/art/blade.png": 200, "/fight/": 404, "/fight/art/": 404, "/fight/career.mjs": 404,
 		"/fight/fight.go": 404, "/fight/nope.js": 404, "/fight/../fight.go": 307, // the mux redirects to the clean path
+		"/fight/v/" + fight.Version() + "/engine.js": 200, "/fight/v/old/art/blade.png": 200, "/fight/v/x/career.mjs": 404,
 	} {
 		rec := e.do("GET", path, "")
 		if rec.Code != want {
@@ -169,6 +170,15 @@ func TestFightFiles(t *testing.T) {
 		}
 		if want == 200 && strings.HasSuffix(path, ".js") && !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
 			t.Errorf("%s type %q", path, rec.Header().Get("Content-Type"))
+		}
+	}
+	// the current version is cached for good, an old one and the bare path are not
+	for path, want := range map[string]string{
+		"/fight/v/" + fight.Version() + "/fight.js": "public, max-age=31536000, immutable",
+		"/fight/v/old/fight.js":                     "no-store", "/fight/fight.js": "no-cache",
+	} {
+		if got := e.do("GET", path, "").Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s Cache-Control %q, want %q", path, got, want)
 		}
 	}
 }

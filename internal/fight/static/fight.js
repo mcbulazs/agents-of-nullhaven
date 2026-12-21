@@ -20,14 +20,15 @@ vg.imageSmoothingEnabled = false;
 g.imageSmoothingEnabled = false;
 
 const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
-const meta = await (await fetch("/fight/art/sheets.json")).json();
+// relative to this file: its URL carries the version (fight.Version), so a release reloads all
+const meta = await (await fetch(new URL("./art/sheets.json", import.meta.url))).json();
 const imgs = {};
 const wanted = new Set(["blade", "spark", "bow", "warden", "mite", "far", "treeline"]);
 for (const pl of data.places) {
   wanted.add(pl.far);
   if (pl.sprite) wanted.add(pl.sprite);
 }
-for (const k of wanted) imgs[k] = await load(`/fight/art/${k}.png`);
+for (const k of wanted) imgs[k] = await load(new URL(`./art/${k}.png`, import.meta.url).href);
 
 const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
