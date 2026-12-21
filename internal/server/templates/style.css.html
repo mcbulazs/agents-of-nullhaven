@@ -1,27 +1,40 @@
 {{define "css"}}
-  /* The guild hall (docs/plans/phase-a.md step 9): dark wood planks, parchment notes pinned to
-     them, brass and iron, candle light. Serif headings from system fonts (the CSP allows no
-     outside fonts). */
+  /* The guild hall (docs/plans/phase-a.md step 9): a tavern by the fire, parchment notes, brass and iron, candle light. Fonts are self-hosted (the CSP allows no outside ones):
+     Cinzel, carved capitals, for the sign, tabs and headings; Alegreya, a book serif, for the text. */
+  @font-face { font-family: "Cinzel"; src: url({{ui "font-cinzel.woff2"}}) format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "Alegreya"; src: url({{ui "font-alegreya.woff2"}}) format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "Alegreya"; src: url({{ui "font-alegreya-italic.woff2"}}) format("woff2"); font-weight: 400 900; font-style: italic; font-display: swap; }
   :root {
     color-scheme: dark;
     --ink: #3a2816; --ink-dim: #7a6146; --parch: #ecdcb6; --parch-edge: #b89464;
     --gold: #f2c66d; --brass: #c89a45; --wood-dark: #24150b; --cream: #f6e7c4;
-    --serif: "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", Georgia, serif;
+    --display: "Cinzel", "Trajan Pro", "Palatino Linotype", Georgia, serif;
+    --serif: "Alegreya", "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", Georgia, serif;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; color: var(--cream); font: 15px/1.5 system-ui, sans-serif;
-    background: radial-gradient(ellipse at 50% 0%, rgba(255, 190, 110, .16), rgba(0, 0, 0, 0) 60%),
-      linear-gradient(rgba(20, 10, 4, .55), rgba(20, 10, 4, .72)), url({{ui "wood.jpg"}}) 0 0 / 384px repeat, #3a2212;
-    background-color: #2a180c; min-height: 100vh;
+    margin: 0; color: var(--cream); font: 16px/1.5 var(--serif);
+    background: #150d09; min-height: 100vh;
   }
+  /* the guild's tavern behind everything: it stays put while the page scrolls (a fixed layer, since
+     phones handle background-attachment badly), darkest in the middle, under the text */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1;
+    background: linear-gradient(90deg, rgba(18, 10, 6, .3), rgba(18, 10, 6, .72) 24%, rgba(18, 10, 6, .72) 76%, rgba(18, 10, 6, .3)),
+      url({{ui "hall.jpg"}}) 50% 62% / cover no-repeat; }
   main { max-width: var(--w, 880px); margin: 0 auto; padding: 18px 16px 90px; }
-  h1, h2, h3, .sign, .tabs a { font-family: var(--serif); }
-  h1 { font-size: 28px; margin: 4px 0 6px; color: var(--gold); text-shadow: 0 2px 0 #1a0d05; letter-spacing: .5px; }
-  h2 { font-size: 20px; margin: 26px 0 10px; color: var(--gold); text-shadow: 0 2px 0 #1a0d05; font-weight: normal; }
-  h3 { font-size: 17px; margin: 0 0 6px; color: var(--ink); }
+  h1, h2, h3, .sign, .tabs a, .menu summary { font-family: var(--display); }
+  /* h1: gold capitals over a flourish; h2 on the wood: a red cloth ribbon; inside a note: ink over a rule */
+  h1 { font-size: 27px; font-weight: 700; margin: 6px 0 4px; color: var(--gold); letter-spacing: 1px;
+    text-shadow: 0 2px 0 #1a0d05, 0 0 18px rgba(255, 190, 90, .25); }
+  h1::after { content: ""; display: block; width: 220px; max-width: 70%; height: 12px; margin-top: 2px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 12'%3E%3Cdefs%3E%3ClinearGradient id='g'%3E%3Cstop offset='0' stop-color='%23f2c66d'/%3E%3Cstop offset='1' stop-color='%23f2c66d' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 6l5-5 5 5-5 5z' fill='%23f2c66d'/%3E%3Cpath d='M14 6l3-3 3 3-3 3z' fill='%23c89a45'/%3E%3Crect x='22' y='5' width='198' height='2' fill='url(%23g)'/%3E%3C/svg%3E") 0 0 / 220px 12px no-repeat; }
+  h2 { display: inline-block; font-size: 16px; font-weight: 700; letter-spacing: 1px; margin: 28px 0 12px -4px; padding: 5px 30px 4px;
+    color: #fbe3b0; text-shadow: 0 1px 0 #3a0c06;
+    background: linear-gradient(rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, .22)), linear-gradient(90deg, #7a2016, #a33424 20%, #a33424 80%, #7a2016);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%); }
+  h3 { font-size: 15px; font-weight: 700; letter-spacing: .5px; margin: 0 0 6px; color: var(--ink); }
   a { color: #ffd98a; }
-  .dim { color: #c9b08a; }
+  .dim { color: #d8c19c; }
   code, pre { font: 12px/1.4 ui-monospace, monospace; }
   pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
   details { margin: 6px 0; } summary { cursor: pointer; }
@@ -33,16 +46,24 @@
   header.hall { background: linear-gradient(#4a2b14, #2c180a); border-bottom: 3px solid #120903;
     box-shadow: 0 4px 14px rgba(0, 0, 0, .5); position: sticky; top: 0; z-index: 10; }
   header.hall .in { max-width: var(--w, 880px); margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 14px; }
-  .sign { color: var(--gold); font-size: 20px; text-decoration: none; text-shadow: 0 2px 0 #120903; white-space: nowrap; }
+  /* the sign: a carved plank on two brass nails, letters cut in and gilded */
+  .sign { position: relative; color: #f6cf73; font-size: 18px; font-weight: 800; letter-spacing: 1.5px; text-decoration: none; white-space: nowrap;
+    padding: 5px 22px 4px; border-radius: 3px; border: 2px solid #160a03;
+    background: linear-gradient(rgba(255, 205, 130, .16), rgba(0, 0, 0, .3)), url({{ui "wood.jpg"}}) 40px 10px / 192px, #5a3418;
+    box-shadow: inset 0 0 0 1px rgba(255, 214, 150, .22), inset 0 -4px 8px rgba(0, 0, 0, .45), 0 3px 0 #120903, 0 6px 10px rgba(0, 0, 0, .45);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 226, 160, .3); }
+  .sign::before, .sign::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe7a3, #b07a24 60%, #4a2c07); box-shadow: 0 1px 1px rgba(0, 0, 0, .7); }
+  .sign::before { left: 7px; } .sign::after { right: 7px; }
   .tabs { display: flex; gap: 6px; margin-left: auto; }
   .tabs a { display: block; padding: 6px 14px 7px; border-radius: 6px 6px 2px 2px; text-decoration: none; color: #f1dcb3;
-    background: linear-gradient(#6b4220, #4a2b14); border: 1px solid #1f1006; box-shadow: inset 0 1px 0 rgba(255, 220, 160, .25); font-size: 16px; }
+    background: linear-gradient(#6b4220, #4a2b14); border: 1px solid #1f1006; box-shadow: inset 0 1px 0 rgba(255, 220, 160, .25); font-size: 14px; font-weight: 700; letter-spacing: .5px; }
   .tabs a:hover { background: linear-gradient(#7d4f27, #573319); }
   .tabs a.on { background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border-color: var(--parch-edge); }
   .tabs a .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #a3341f;
     color: #fff3dc; font: bold 12px/18px system-ui, sans-serif; text-align: center; }
   .menu { position: relative; }
-  .menu summary { list-style: none; padding: 6px 10px; color: #f1dcb3; font-family: var(--serif); font-size: 16px; }
+  .menu summary { list-style: none; padding: 6px 10px; color: #f1dcb3; font-size: 14px; font-weight: 700; }
   .menu summary::-webkit-details-marker { display: none; }
   .menu[open] .drop { display: block; }
   .drop { display: none; position: absolute; right: 0; top: 100%; min-width: 210px; padding: 6px; z-index: 20;
@@ -56,7 +77,8 @@
     border-radius: 3px; padding: 14px 16px; box-shadow: 0 6px 14px rgba(0, 0, 0, .45), inset 0 0 30px rgba(120, 80, 30, .25); }
   .note a { color: #7a3d12; }
   .note .dim { color: var(--ink-dim); }
-  .note h2 { color: var(--ink); text-shadow: none; margin-top: 0; }
+  .note h2 { display: block; color: var(--ink); text-shadow: none; margin: 0 0 10px; padding: 0 0 4px; background: none; clip-path: none;
+    border-bottom: 1px solid var(--parch-edge); font-size: 17px; }
   .pin::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #ffe7a3, #c48a2c 55%, #6b4310); box-shadow: 0 2px 3px rgba(0, 0, 0, .5); }
   .stack > .note + .note { margin-top: 14px; }
@@ -74,18 +96,23 @@
   button.danger { background: linear-gradient(#8a2a1e, #5c170f); border-color: #2a0804; }
 
   /* the quest board: cards pinned as notes */
-  .board { display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); padding: 10px 2px; }
-  .quest { display: flex; flex-direction: column; gap: 6px; transform: rotate(-.6deg); min-height: 170px; }
+  .board { display: grid; gap: 20px 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; padding: 10px 2px; }
+  .quest { display: flex; flex-direction: column; gap: 3px; transform: rotate(-.6deg); padding: 12px 12px 10px; }
   .quest:nth-child(3n+2) { transform: rotate(.7deg); } .quest:nth-child(3n) { transform: rotate(-.2deg); }
-  .quest .art { position: absolute; right: 10px; top: 12px; height: 64px; max-width: 78px; object-fit: contain; object-position: right top; opacity: .95; }
-  .quest .kind { font: bold 18px var(--serif); color: var(--k); }
-  .quest .twist { font-size: 13px; color: var(--ink-dim); }
-  .quest .reason { font-size: 14px; padding-right: 74px; flex: 1; }
-  .quest .foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-dim); }
+  /* the card's picture sits on a wax seal in its kind's colour */
+  .quest .art { position: absolute; right: 8px; top: 10px; width: 54px; height: 54px; padding: 5px; object-fit: contain; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--k) 55%, #fff) , var(--k) 70%, color-mix(in srgb, var(--k) 60%, #000));
+    box-shadow: 0 2px 3px rgba(0, 0, 0, .45), inset 0 0 0 2px rgba(0, 0, 0, .15); }
+  .quest .kind { font: 700 16px var(--display); letter-spacing: .5px; color: var(--k); padding-right: 60px; }
+  .quest .twist { font-size: 13px; font-style: italic; color: var(--ink-dim); margin-top: -3px; }
+  .quest .reason { font-size: 14px; line-height: 1.4; padding-right: 60px; flex: 1; margin-top: 2px; }
+  .quest .foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-dim);
+    margin-top: 6px; padding-top: 7px; border-top: 1px dashed rgba(122, 97, 70, .45); }
+  .quest .foot .fight { padding: 4px 18px; font-size: 15px; }
   .k-Explore { --k: #2f7d5b; } .k-Waves { --k: #2f5fa8; } .k-Swarm { --k: #b2552d; } .k-Boss { --k: #6d3fa0; }
   .done { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
   .done .note { padding: 8px 10px; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
-  .done b { color: var(--k); font-family: var(--serif); }
+  .done b { color: var(--k); font-family: var(--display); font-size: 13px; }
   .result { font: bold 13px var(--serif); } .result.won { color: #2f7a3a; } .result.lost { color: #9a2f22; }
   .stamp { float: right; padding: 0 6px; border: 2px solid currentColor; border-radius: 3px; transform: rotate(6deg); text-transform: uppercase; font-size: 11px; }
 
@@ -93,12 +120,26 @@
   .hero { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
   .portrait { text-align: center; padding: 10px; }
   .portrait img { max-width: 100%; height: 240px; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
-  .portrait .lvl { font: bold 22px var(--serif); }
+  .portrait .lvl { font: 700 18px var(--display); }
   .xp { height: 10px; background: rgba(90, 60, 30, .3); border: 1px solid var(--parch-edge); border-radius: 5px; margin: 6px 0 2px; overflow: hidden; }
   .xp div { height: 100%; background: linear-gradient(#f5c451, #c8902f); }
   .slots { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .slot { border: 1px dashed var(--parch-edge); border-radius: 4px; padding: 6px 8px; min-height: 64px; background: rgba(255, 248, 230, .35); font-size: 13px; }
-  .slot .sl { font: 12px var(--serif); text-transform: uppercase; letter-spacing: 1px; color: var(--ink-dim); display: block; }
+  .slot { position: relative; border: 1px dashed var(--parch-edge); border-radius: 4px; padding: 6px 8px 6px 50px; min-height: 52px;
+    background: rgba(255, 248, 230, .35); font-size: 13px; line-height: 1.35; }
+  .slot::before { content: ""; position: absolute; left: 6px; top: 7px; width: 36px; height: 36px; border-radius: 5px;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 245, 220, .7), rgba(150, 110, 60, .25)); border: 1px solid var(--parch-edge);
+    box-shadow: inset 0 1px 3px rgba(60, 35, 10, .35); }
+  .slot::after { content: ""; position: absolute; left: 13px; top: 14px; width: 24px; height: 24px; background: var(--c, #4a3a2a);
+    -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+  .slot.empty::after { --c: rgba(122, 97, 70, .35); }
+  .slot.q-rare::before { border-color: #1f4f9a; box-shadow: inset 0 0 6px rgba(31, 79, 154, .45); } .slot.q-rare { --c: #1f4f9a; }
+  .slot.q-epic::before { border-color: #6b2fa3; box-shadow: inset 0 0 8px rgba(107, 47, 163, .55); } .slot.q-epic { --c: #6b2fa3; }
+  .s-weapon { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 2h2v2L11.5 14.5l-2-2z'/%3E%3Cpath d='M5.5 12.5l1.5-1.5 6 6-1.5 1.5z'/%3E%3Cpath d='M9 16l1.2 1.2-4.4 4.4-1.2-1.2z'/%3E%3Ccircle cx='4' cy='20' r='2'/%3E%3C/svg%3E"); }
+  .s-armour { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3l2.5 2h5L17 3l4.5 3.5-2.5 4.5v10H5V11L2.5 6.5z'/%3E%3C/svg%3E"); }
+  .s-helmet { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a8 8 0 0 0-8 8v8h5.5v-5h1.5v7h2v-7h1.5v5H20v-8a8 8 0 0 0-8-8z'/%3E%3C/svg%3E"); }
+  .s-boots { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h7v11l5.5 2.5c1.4.7 2 1.8 2 3V21H4.5v-4L7 13z'/%3E%3C/svg%3E"); }
+  .s-trinket { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2l7 9 7-9h-2.2L12 8.2 7.2 2z'/%3E%3Ccircle cx='12' cy='15.5' r='5.5'/%3E%3C/svg%3E"); }
+  .slot .sl { font: 700 11px var(--display); text-transform: uppercase; letter-spacing: 1px; color: var(--ink-dim); display: block; }
   .slot.empty { color: var(--ink-dim); font-style: italic; }
   .r-common { color: #4a3a2a; } .r-rare { color: #1f4f9a; } .r-epic { color: #6b2fa3; }
   .loot { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -110,7 +151,7 @@
   .region + .region { margin-top: 14px; }
   .region img { display: block; width: 100%; height: 150px; object-fit: cover; image-rendering: pixelated; }
   .region .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px; background: linear-gradient(rgba(20, 10, 4, 0), rgba(20, 10, 4, .9) 45%); }
-  .region .cap b { font: 20px var(--serif); color: var(--gold); }
+  .region .cap b { font: 700 20px var(--display); letter-spacing: 1px; color: var(--gold); }
   .region.locked img { filter: grayscale(.85) brightness(.45); }
   .region.locked .cap b { color: #b9a58a; }
   .region .tag { position: absolute; top: 10px; right: 10px; padding: 2px 10px; font: 13px var(--serif); border-radius: 3px;
@@ -136,7 +177,9 @@
     .hero { grid-template-columns: 1fr; }
     .portrait img { height: 180px; }
     .quest, .quest:nth-child(3n+2), .quest:nth-child(3n) { transform: none; min-height: 0; }
-    h1 { font-size: 24px; }
+    body::before { background: linear-gradient(rgba(18, 10, 6, .66), rgba(18, 10, 6, .66)), url({{ui "hall.jpg"}}) 22% 50% / cover no-repeat; }
+    h1 { font-size: 22px; }
+    .sign { font-size: 15px; padding: 4px 18px 3px; letter-spacing: 1px; }
   }
 {{end}}
 

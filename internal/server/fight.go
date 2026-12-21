@@ -34,7 +34,7 @@ func cardID(session, turn string) string {
 
 // fightCSP lets the fight page run its own scripts and post its result; every other page
 // keeps cspHeader (no scripts at all).
-const fightCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const fightCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 var fightTmpl = template.Must(template.New("fight.html").Funcs(heroFuncs).
 	ParseFS(templates, "templates/fight.html", "templates/style.css.html"))

@@ -12,7 +12,7 @@ import (
 )
 
 // The guild hall's pictures and textures (docs/plans/phase-a.md step 9): portraits, card
-// pictures, region banners, wood and parchment. Pages ask for them at /ui/v/<version>/<file>,
+// pictures, region banners, wood and parchment, and the two fonts (Cinzel, Alegreya; OFL, see fonts-OFL.txt). Pages ask for them at /ui/v/<version>/<file>,
 // so a release changes their URLs (Cloudflare rewrites cache headers, see fight.Version).
 //
 //go:embed ui
@@ -45,7 +45,7 @@ func serveUI() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ver, file, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/ui/v/"), "/")
 		ext := path.Ext(file)
-		if !ok || file == "" || strings.Contains(file, "/") || (ext != ".png" && ext != ".jpg") {
+		if !ok || file == "" || strings.Contains(file, "/") || (ext != ".png" && ext != ".jpg" && ext != ".woff2") {
 			http.NotFound(w, r)
 			return
 		}
@@ -59,6 +59,9 @@ func serveUI() http.HandlerFunc {
 		}
 		w.Header().Set("Cache-Control", cache)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if ext == ".woff2" {
+			w.Header().Set("Content-Type", "font/woff2")
+		}
 		r = r.Clone(r.Context())
 		r.URL.Path = "/" + file
 		r.URL.RawPath = ""

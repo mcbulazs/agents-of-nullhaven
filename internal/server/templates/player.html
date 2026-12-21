@@ -53,7 +53,7 @@ finishes, your hero gets a quest to fight.</span></div></div>
 </div>
 <div class="stack">
 <div class="note"><h3>Equipment</h3>
-<div class="slots">{{range .Slots}}<div class="slot{{if not .Name}} empty{{end}}"><span class="sl">{{.Slot}}</span>
+<div class="slots">{{range .Slots}}<div class="slot s-{{.Slot}}{{if .Name}} q-{{.Rarity}}{{else}} empty{{end}}"><span class="sl">{{.Slot}}</span>
   {{if .Name}}<b class="r-{{.Rarity}}">{{.Name}}</b><br>{{.Says}}{{else}}empty{{end}}</div>
 {{end}}</div>
 {{if not .Items}}<p class="dim" style="margin-bottom:0">Win a fight and pick an item.</p>{{end}}

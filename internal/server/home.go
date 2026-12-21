@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-const cspHeader = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const cspHeader = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 var homeTmpl = template.Must(template.New("home.html").Funcs(heroFuncs).ParseFS(templates, "templates/home.html", "templates/style.css.html"))
 
