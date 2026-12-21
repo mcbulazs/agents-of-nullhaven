@@ -49,6 +49,9 @@ func (s *Sweeper) Prune(ctx context.Context) {
 	} else if n > 0 {
 		slog.Info("pruned old reports", "count", n)
 	}
+	if _, err := s.Store.PruneCardResults(ctx); err != nil {
+		slog.Error("prune card results", "err", err)
+	}
 }
 
 // Run sweeps every 30 s and prunes at start and daily, until ctx is done.

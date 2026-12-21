@@ -117,6 +117,10 @@ func (s *Store) DeletePlayerReports(ctx context.Context, playerID int64) (int64,
 	if err != nil {
 		return 0, err
 	}
+	// The cards go with the reports, and with them their fights.
+	if _, err := s.db.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID); err != nil {
+		return 0, err
+	}
 	return res.RowsAffected()
 }
 
@@ -142,7 +146,7 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 			return err
 		}
 		// Foreign keys are on, but delete explicitly rather than lean on CASCADE.
-		for _, t := range []string{"logins", "install_codes", "invites"} {
+		for _, t := range []string{"logins", "install_codes", "invites", "card_results", "hero_items"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE player_id = ?", playerID); err != nil {
 				return err
 			}
