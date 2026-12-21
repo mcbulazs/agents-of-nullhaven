@@ -17,6 +17,22 @@
    "hurt",
    "exposed"
   ],
+  "gate-margin": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ],
+  "gate-knight": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ],
   "mite": [
    "idle",
    "idle2",
@@ -44,6 +60,35 @@
   "n": 6,
   "ax": 63.5,
   "ay": 112
+ },
+ "bow": {
+  "w": 75,
+  "h": 83,
+  "n": 7,
+  "ax": 38.5,
+  "ay": 83
+ },
+ "gate-margin": {
+  "w": 116,
+  "h": 114,
+  "n": 6,
+  "ax": 54.0,
+  "ay": 114
+ },
+ "gate-knight": {
+  "w": 152,
+  "h": 120,
+  "n": 6,
+  "ax": 78.0,
+  "ay": 120
+ },
+ "far-road": {
+  "w": 480,
+  "h": 200
+ },
+ "far-edge": {
+  "w": 480,
+  "h": 200
  },
  "mite": {
   "w": 32,

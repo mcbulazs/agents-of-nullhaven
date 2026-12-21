@@ -185,6 +185,18 @@ def far_layer(height):
     return {"w": w, "h": height}
 
 
+def region_strip(name, src, top):
+    """A still backdrop for a region (the fight page doesn't scroll): a band of the painting at
+    the far layer's shape (480×200), starting `top` of the way down, pixelated to 32 colours."""
+    im = Image.open(f"{SRC}/{src}").convert("RGB")
+    h = round(im.width * 200 / 480)
+    y = round(im.height * top)
+    im = im.crop((0, y, im.width, y + h)).resize((480, 200), Image.BOX)
+    im = im.quantize(32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    im.convert("RGB").save(f"{OUT}/{name}.png")
+    return {"w": 480, "h": 200}
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     # (squash, lean degrees forward, white flash)
@@ -192,12 +204,24 @@ if __name__ == "__main__":
     sheets = {
         "_frames": {"hero": ["idle", "idle2", "windup", "strike", "follow", "hurt", "recoil"],
                     "warden": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
+                    "gate-margin": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
+                    "gate-knight": ["idle", "idle2", "windup", "slam", "hurt", "exposed"],
                     "mite": ["idle", "idle2", "lunge", "hurt"]},
         "blade": bake("blade", "blade-cut.png", 78, hero, mirror=True),  # FLUX drew him facing left
         "spark": bake("spark", "spark-cut.png", 82, hero),
         "warden": bake("warden", "warden-cut.png", 112,
                        [(1, 0, 0), (0.98, 0, 0), (0.97, -10, 0), (1.02, 16, 0), (1, -5, 1), (0.95, -14, 0)],
                        line=WIRE, mirror=True, back=True),
+        # step 7: the Bow, the gatekeepers (painted facing left already) and two region backdrops
+        "bow": bake("bow", "bow-cut.png", 80, hero),
+        "gate-margin": bake("gate-margin", "gate-margin-cut.png", 116,
+                            [(1, 0, 0), (0.98, 0, 0), (0.97, -10, 0), (1.02, 16, 0), (1, -5, 1), (0.95, -14, 0)],
+                            line=WIRE, back=True, key=True),
+        "gate-knight": bake("gate-knight", "gate-knight-cut.png", 118,
+                            [(1, 0, 0), (0.98, 0, 0), (0.97, -10, 0), (1.02, 16, 0), (1, -5, 1), (0.95, -14, 0)],
+                            line=WIRE, back=True, ),  # no key: it would eat the rust
+        "far-road": region_strip("far-road", "region-road.png", 0.12),
+        "far-edge": region_strip("far-edge", "region-edge.png", 0.24),
         "mite": bake("mite", "mite-cut.png", 24, [(1, 0, 0), (0.9, 0, 0), (1, 12, 0), (1, -8, 1)],
                      colours=12, line=WIRE, key=True),
         "far": far_layer(200),
