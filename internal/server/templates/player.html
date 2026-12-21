@@ -11,6 +11,7 @@
 <body>
 <main>
 <h1>{{.Name}}'s hero</h1>
+<p class="warn"><b>Early test.</b> The game is changing fast: heroes, cards and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
 <p class="dim">Agents of Nullhaven · closed test · signed in as @{{.Login}}
 <form method="post" action="/logout"><button class="plain">Log out</button></form></p>
 {{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
