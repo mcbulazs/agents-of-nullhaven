@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mcbulazs/tokenworks/internal/fight"
+	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
 // fightSetup signs anna up with a computer and two cards (turns p-1 and p-2).
@@ -62,7 +63,9 @@ func TestFightFlow(t *testing.T) {
 	// The fight page carries the seed, difficulty and hero.
 	rec = anna.do("GET", "/hero/fight/"+c1, "")
 	d := fightDataOf(t, rec.Body.String())
-	if d.Card != c1 || d.Hero.Cls != "bow" || d.Hero.Level != 1 || d.Difficulty != fight.Difficulty("bow", 1) ||
+	if d.Card != c1 || d.Hero.Cls != "bow" || d.Hero.Level != 1 || len(d.Places) != 2 ||
+		d.Places[0].Place != "top" || d.Places[0].Difficulty != fight.Difficulty("bow", 1) || d.Places[0].Fight != d.Fight ||
+		d.Places[1].Place != "gate" || d.Places[1].Fight != "boss" || d.Places[1].Gate == "" ||
 		d.Seed == 0 || (d.Fight != "boss" && d.Fight != "swarm") || d.Rules.Win != 100 {
 		t.Fatalf("fight data %+v", d)
 	}
@@ -203,6 +206,87 @@ func TestFightsStayPrivate(t *testing.T) {
 			t.Fatalf("%s doesn't list anna", path)
 		}
 		for _, leak := range []string{"level", "XP", "Longbow", ">won<", "to fight", "/hero/fight/"} {
+			if strings.Contains(body, leak) {
+				t.Errorf("%s shows %q", path, leak)
+			}
+		}
+	}
+}
+
+// Step 7: the gatekeeper opens the next region; the region below and passives follow.
+func TestRegionsAndPassivesRoutes(t *testing.T) {
+	e, anna := fightSetup(t)
+	c1, c2 := cardID("a50df38e-1111", "p-1"), cardID("a50df38e-1111", "p-2")
+	anna.do("POST", "/hero/class", "class=blade")
+	p, _ := e.st.PlayerByName(t.Context(), "anna")
+
+	// No region below the first one yet.
+	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"below"}`); rec.Code != 400 {
+		t.Errorf("below the first region: %d", rec.Code)
+	}
+	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"moon"}`); rec.Code != 400 {
+		t.Errorf("unknown place: %d", rec.Code)
+	}
+	// Loot from the gatekeeper rolls at its level (4), more than the hero's.
+	strong := `{"slot":"weapon","name":"Keen Sword","rarity":"common","stats":{"power":0.07}}`
+	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":`+strong+`}`); rec.Code != 400 {
+		t.Errorf("level-4 loot from a level-1 fight: %d", rec.Code)
+	}
+	rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"gate","item":`+strong+`}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"opened":"The Deprecated Road"`) {
+		t.Fatalf("gate: %d %s", rec.Code, rec.Body)
+	}
+	h, _ := e.st.HeroState(t.Context(), p.ID)
+	if h.Region != 1 {
+		t.Fatalf("region %d", h.Region)
+	}
+	// Now there's a region below, and the next gatekeeper.
+	d := fightDataOf(t, anna.do("GET", "/hero/fight/"+c2, "").Body.String())
+	if len(d.Places) != 3 || d.Places[0].Region != "The Deprecated Road" || d.Places[0].Level != 5 ||
+		d.Places[1].Place != "below" || d.Places[1].Level != 1 || d.Places[2].Gate != "The Deprecated Knight" {
+		t.Fatalf("places %+v", d.Places)
+	}
+	page := anna.do("GET", "/hero", "").Body.String()
+	if !strings.Contains(page, "The Deprecated Knight") || !strings.Contains(page, `class="top"><b>The Deprecated Road`) {
+		t.Errorf("hero page lacks the ladder")
+	}
+
+	// Passives: not before level 5, then once, and they reach the fight page.
+	if rec := anna.do("POST", "/hero/passive", "passive=iron"); rec.Code != 400 {
+		t.Errorf("passive at level 1: %d", rec.Code)
+	}
+	// 100 XP from the gate + 800 = 900: level 5
+	if err := e.st.RecordFight(t.Context(), p.ID, store.CardKey{Session: "x", Turn: "y"}, store.FightResult{Win: true, XP: 800}); err != nil {
+		t.Fatal(err)
+	}
+	if page := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(page, "Level 5: pick a passive") || !strings.Contains(page, `value="cleaver"`) {
+		t.Errorf("no passive pick at level 5")
+	}
+	if rec := anna.do("POST", "/hero/passive", "passive=eagle"); rec.Code != 400 {
+		t.Errorf("another class's passive: %d", rec.Code)
+	}
+	if rec := anna.do("POST", "/hero/passive", "passive=thick"); rec.Code != 400 {
+		t.Errorf("a level-10 passive at 5: %d", rec.Code)
+	}
+	if rec := anna.do("POST", "/hero/passive", "passive=iron"); rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=passive" {
+		t.Fatalf("pick: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := anna.do("POST", "/hero/passive", "passive=cleaver"); rec.Header().Get("Location") != "/hero?done=picked" {
+		t.Errorf("second pick: %s", rec.Header().Get("Location"))
+	}
+	if d := fightDataOf(t, anna.do("GET", "/hero/fight/"+c2, "").Body.String()); len(d.Hero.Passives) != 1 || d.Hero.Passives[0] != "iron" {
+		t.Errorf("fight passives %v", d.Hero.Passives)
+	}
+	evil := e.browser()
+	evil.cookies, evil.origin = anna.cookies, "https://evil.example"
+	if rec := evil.do("POST", "/hero/passive", "passive=thick"); rec.Code != 403 {
+		t.Errorf("cross-site passive: %d", rec.Code)
+	}
+	// None of it on the public page.
+	anna.do("POST", "/hero/public", "public=on")
+	for _, path := range []string{"/h/anna", "/"} {
+		body := e.do("GET", path, "").Body.String()
+		for _, leak := range []string{"Deprecated", "Margin", "Iron skin", "passive"} {
 			if strings.Contains(body, leak) {
 				t.Errorf("%s shows %q", path, leak)
 			}

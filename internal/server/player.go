@@ -75,6 +75,16 @@ type playerPage struct {
 	Level, Into, Need int
 	Items             []heroItem
 	Waiting           int // cards not fought yet
+	Ladder            []ladderRegion
+	Passives          []fight.Passive // picked, for the current class
+	PassivePick       []fight.Passive // the three to pick from now, if a passive level is reached
+	PassiveAt         int
+}
+
+type ladderRegion struct {
+	Name, Gate string
+	Open, Top  bool
+	Lo, Hi     int
 }
 
 type heroItem struct{ Slot, Name, Rarity, Says string }
@@ -154,6 +164,10 @@ func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
 			pg.Notice = "Saved."
 		case "fought":
 			pg.Notice = "That card has been fought already: every card is fought once."
+		case "passive":
+			pg.Notice = "Passive learned. It works from your next fight on."
+		case "picked":
+			pg.Notice = "Your hero already has a passive for that level."
 		case "class":
 			pg.Notice = "Class changed. Your level and items stay; your weapon follows the new class."
 		}

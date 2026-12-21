@@ -33,6 +33,18 @@ It changes what you play, never how well you do.</p>
 <div class="xp"><div style="width: {{pct .Into .Need}}%"></div></div>
 {{if .Items}}<ul class="items">{{range .Items}}<li><span class="r-{{.Rarity}}">{{.Name}}</span> <span class="dim">· {{.Slot}} · {{.Says}}</span></li>{{end}}</ul>
 {{else}}<p class="dim">No items yet: win a fight and pick one.</p>{{end}}
+{{if .PassivePick}}<div class="box">
+<p><b>Level {{.PassiveAt}}: pick a passive</b> <span class="dim">(for your {{.ClassName}}; it can't be changed)</span></p>
+<form method="post" action="/hero/passive" class="loot">
+{{range .PassivePick}}<button class="plain" name="passive" value="{{.Key}}"><b>{{.Name}}</b> {{.Say}}</button>
+{{end}}</form>
+</div>{{end}}
+{{if .Passives}}<p>Passives: {{range $i, $p := .Passives}}{{if $i}} · {{end}}<b>{{$p.Name}}</b> <span class="dim">{{$p.Say}}</span>{{end}}</p>{{end}}
+<ol class="ladder">
+{{range .Ladder}}<li class="{{if .Top}}top{{else if .Open}}open{{else}}locked{{end}}"><b>{{.Name}}</b>
+  <span class="dim">· levels {{.Lo}}{{if .Hi}}–{{.Hi}}{{else}}+{{end}}{{if .Top}} · you fight here{{else if not .Open}} · locked{{end}}</span>
+  {{if and .Top .Gate}}<br><span class="dim">Its gatekeeper, <b>{{.Gate}}</b>, opens the next region: challenge it from any card's fight, best at level {{.Hi}}.</span>{{end}}</li>
+{{end}}</ol>
 <form method="post" action="/hero/class"><span class="dim">Change class:</span>
 {{range .Classes}}<button class="plain" name="class" value="{{.Key}}"{{if eq .Key $.Class}} disabled{{end}}>{{.Name}}</button> {{end}}</form>
 {{else}}

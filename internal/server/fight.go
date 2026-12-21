@@ -40,24 +40,70 @@ var fightTmpl = template.Must(template.New("fight.html").Funcs(heroFuncs).
 
 // fightData is what the page's script gets (as JSON in the page).
 type fightData struct {
-	Card       string       `json:"card"`
-	Kind       string       `json:"kind"` // the card's kind (Explore, Waves, Swarm, Boss)
-	Fight      string       `json:"fight"`
-	Reason     string       `json:"reason"`
-	Seed       uint32       `json:"seed"`
-	Difficulty float64      `json:"difficulty"`
-	Hero       fightHero    `json:"hero"`
-	XP         fightXP      `json:"xp"`
-	Rules      fightXPRules `json:"rules"`
+	Card   string       `json:"card"`
+	Kind   string       `json:"kind"` // the card's kind (Explore, Waves, Swarm, Boss)
+	Fight  string       `json:"fight"`
+	Reason string       `json:"reason"`
+	Seed   uint32       `json:"seed"`
+	Places []fightPlace `json:"places"` // where the card can be fought: top region, one below, gatekeeper
+	Hero   fightHero    `json:"hero"`
+	XP     fightXP      `json:"xp"`
+	Rules  fightXPRules `json:"rules"`
 }
 
 type fightHero struct {
-	Name  string            `json:"name"`
-	Cls   string            `json:"cls"`
-	X     float64           `json:"x"`
-	Y     float64           `json:"y"`
-	Level int               `json:"level"`
-	Items []json.RawMessage `json:"items"`
+	Name     string            `json:"name"`
+	Cls      string            `json:"cls"`
+	X        float64           `json:"x"`
+	Y        float64           `json:"y"`
+	Level    int               `json:"level"`
+	Items    []json.RawMessage `json:"items"`
+	Passives []string          `json:"passives"`
+}
+
+// fightPlace is one place a card can be fought (step 7): the top region opened, the one
+// below it (easier, weaker loot), or the top region's gatekeeper (opens the next region).
+type fightPlace struct {
+	Place      string  `json:"place"` // "top", "below" or "gate"
+	Region     string  `json:"region"`
+	Far        string  `json:"far"`   // the backdrop
+	Fight      string  `json:"fight"` // "boss" or "swarm"
+	Difficulty float64 `json:"difficulty"`
+	Level      int     `json:"level"` // the enemies' level, which loot rolls at
+	Gate       string  `json:"gate,omitempty"`
+	Sprite     string  `json:"sprite,omitempty"`
+}
+
+// placesFor lists where a hero can fight a card of this fight kind.
+func placesFor(h store.HeroState, kind string, level int) []fightPlace {
+	regions := fight.Regions()
+	top := min(h.Region, len(regions)-1)
+	at := func(place string, i int) fightPlace {
+		el := fight.EnemyLevel(i, level)
+		return fightPlace{Place: place, Region: regions[i].Name, Far: regions[i].Far, Fight: kind,
+			Difficulty: fight.Difficulty(h.Class, el), Level: el}
+	}
+	out := []fightPlace{at("top", top)}
+	if top > 0 {
+		out = append(out, at("below", top-1))
+	}
+	if d, gl, ok := fight.GateDifficulty(h.Class, top); ok {
+		g := regions[top].Gate
+		out = append(out, fightPlace{Place: "gate", Region: regions[top].Name, Far: regions[top].Far, Fight: "boss",
+			Difficulty: d, Level: gl, Gate: g.Name, Sprite: g.Sprite})
+	}
+	return out
+}
+
+// passivesOf lists the hero's passives for its class, in pick order.
+func passivesOf(h store.HeroState) []string {
+	out := []string{}
+	for n := range fight.PassiveLevels() {
+		if k, ok := h.Passives[n]; ok {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 type fightXP struct {
@@ -138,8 +184,9 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 	if h.Class != "" {
 		level, into, need := fight.Level(h.XP)
 		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Reason: c.Reason,
-			Seed: fight.Seed(p.ID, c.Key.Session, c.Key.Turn), Difficulty: fight.Difficulty(h.Class, level),
-			Hero:  fightHero{Name: p.Name, Cls: h.Class, X: pos.X, Y: pos.Y, Level: level, Items: []json.RawMessage{}},
+			Seed: fight.Seed(p.ID, c.Key.Session, c.Key.Turn), Places: placesFor(h, c.Fight, level),
+			Hero: fightHero{Name: p.Name, Cls: h.Class, X: pos.X, Y: pos.Y, Level: level, Items: []json.RawMessage{},
+				Passives: passivesOf(h)},
 			XP:    fightXP{Level: level, Into: into, Need: need},
 			Rules: fightXPRules{Win: fight.XPFor(true), Loss: fight.XPFor(false)}}
 		for _, slot := range fight.Slots {
@@ -199,8 +246,9 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Win  bool            `json:"win"`
-		Item json.RawMessage `json:"item"`
+		Win   bool            `json:"win"`
+		Item  json.RawMessage `json:"item"`
+		Place string          `json:"place"` // "top" (the default), "below" or "gate"
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<10)
 	dec := json.NewDecoder(r.Body)
@@ -230,6 +278,24 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 	xp := fight.XPFor(in.Win)
 	before, _, _ := fight.Level(h.XP)
 	level, into, need := fight.Level(h.XP + xp)
+	if in.Place == "" {
+		in.Place = "top"
+	}
+	var place *fightPlace
+	for _, pl := range placesFor(h, c.Fight, before) {
+		if pl.Place == in.Place {
+			place = &pl
+		}
+	}
+	if place == nil {
+		httpError(w, http.StatusBadRequest, "no such place to fight")
+		return
+	}
+	opens, opened := 0, ""
+	if place.Place == "gate" && in.Win {
+		opens = h.Region + 1
+		opened = fight.Regions()[opens].Name
+	}
 	slot, item := "", ""
 	if len(in.Item) > 0 && string(in.Item) != "null" {
 		if !in.Win {
@@ -240,14 +306,14 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		if w := fight.Reweapon(string(raw), h.Class); w != "" {
 			raw = json.RawMessage(w) // the class may have changed in another tab since the roll
 		}
-		it, b, err := fight.CheckItem(raw, h.Class, level)
+		it, b, err := fight.CheckItem(raw, h.Class, place.Level)
 		if err != nil {
 			httpError(w, http.StatusBadRequest, "not an item this hero could win")
 			return
 		}
 		slot, item = it.Slot, string(b)
 	}
-	switch err := s.store.RecordFight(r.Context(), p.ID, c.Key, store.FightResult{Win: in.Win, XP: xp, Slot: slot, Item: item}); {
+	switch err := s.store.RecordFight(r.Context(), p.ID, c.Key, store.FightResult{Win: in.Win, XP: xp, Slot: slot, Item: item, Opens: opens}); {
 	case errors.Is(err, store.ErrFought):
 		httpError(w, http.StatusConflict, "this card has been fought")
 		return
@@ -257,7 +323,41 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]any{"xp": xp, "level": level, "into": into, "need": need, "levelUp": level > before})
+	json.NewEncoder(w).Encode(map[string]any{"xp": xp, "level": level, "into": into, "need": need, "levelUp": level > before,
+		"opened": opened})
+}
+
+// postPassive keeps the passive the player picked for the hero's class, once per passive
+// level, and only once the hero has reached it.
+func (s *Server) postPassive(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	p, ok := s.hero(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	h, err := s.store.HeroState(r.Context(), p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	ps, nth, ok := fight.FindPassive(h.Class, r.PostFormValue("passive"))
+	level, _, _ := fight.Level(h.XP)
+	if !ok || level < fight.PassiveLevels()[nth] {
+		http.Error(w, "not a passive this hero can pick", http.StatusBadRequest)
+		return
+	}
+	switch err := s.store.SetPassive(r.Context(), p.ID, h.Class, nth, ps.Key); {
+	case errors.Is(err, store.ErrPicked):
+		http.Redirect(w, r, "/hero?done=picked", http.StatusSeeOther)
+		return
+	case err != nil:
+		s.internal(w, err)
+		return
+	}
+	http.Redirect(w, r, "/hero?done=passive", http.StatusSeeOther)
 }
 
 // serveFightFiles serves the engine, loot, rules and art at /fight/, no folder listings.
@@ -296,6 +396,22 @@ func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage)
 		}
 	}
 	page.Level, page.Into, page.Need = fight.Level(h.XP)
+	regions := fight.Regions()
+	for i, rg := range regions {
+		lr := ladderRegion{Name: rg.Name, Open: i <= h.Region, Top: i == min(h.Region, len(regions)-1), Lo: rg.Lo, Hi: rg.Hi}
+		if rg.Gate != nil {
+			lr.Gate = rg.Gate.Name
+		}
+		page.Ladder = append(page.Ladder, lr)
+	}
+	for n, at := range fight.PassiveLevels() {
+		if key, ok := h.Passives[n]; ok {
+			ps, _, _ := fight.FindPassive(h.Class, key)
+			page.Passives = append(page.Passives, ps)
+		} else if h.Class != "" && page.Level >= at && page.PassivePick == nil {
+			page.PassivePick, page.PassiveAt = fight.PassiveChoices(h.Class, n), at
+		}
+	}
 	for _, slot := range fight.Slots {
 		raw, ok := h.Items[slot]
 		if !ok {
