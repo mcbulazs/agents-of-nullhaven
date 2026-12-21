@@ -103,6 +103,8 @@ report to the central server, which builds the card. Rules:
 
 ### 3.1 Level maker
 
+**(2026-12-22: cards became places on a map, 4.3. How a turn picks its kind, below, is unchanged.)**
+
 Every finished turn makes one **encounter card**, even a turn with no tool calls at all. The
 turn's shape decides the encounter's kind. Four signals, each a **share** of the turn (never a
 count, so a talkative agent and a terse one are treated alike):
@@ -356,6 +358,85 @@ levels" without being told, and leave with a quick win and a next goal.
    The region's gatekeeper is shown as the next goal; abilities, the guild hall and the rest
    appear as they unlock, never all at once.
 
+### 4.3 The map: the agent explores, the player conquers (user's picks, 2026-12-22)
+
+**Why:** the user, playing the quest board: "it feels super off, I get a bunch of cards from the
+completed tasks and there isn't any kind of progression". A first idea (cards spent as moves on
+a map) was turned down: "it feels like claude is just fuel". So there are **no cards any more**.
+This section replaces the card hand in 3.1, 3.3 and the loop above; the turn's shape still
+decides the encounter kind exactly as in 3.1.
+
+**In one line:** each finished turn, the hero (the agent) scouts one place out of the fog; how
+the agent worked decides what stands there; the player says where to scout and what to take.
+
+**Places.** A region is a graph of places from the camp to the gatekeeper. The paths and every
+place's reward are visible from the start; what stands there is not. A place is one of:
+
+| State | Meaning |
+|---|---|
+| **fogged** | reward visible, encounter unknown |
+| **found** | a turn uncovered it: kind, twist and seed come from that turn, and are then fixed |
+| **taken** | beaten; land won back from the null, lit up for good |
+| **closed** | Null's Edge only: on a branch the player didn't choose |
+
+- A found place can be fought when it's joined to land the player holds (the camp counts).
+- **Win:** the place is taken, its reward is given. **Loss:** half XP as now, and the fog takes
+  the place back; the next turn that scouts it brings its own encounter (often another kind,
+  not always).
+- **The gatekeeper** is always a Boss and always visible, but needs a turn to find the way in,
+  and again after a loss, like any place. It can be fought from the last place of any path.
+- So one turn is still at most one fight, whatever its size (rule 1).
+
+**Scouting.**
+- **Reach:** the hero scouts fogged places at most two steps from land the player holds, so
+  there's always fog ahead.
+- **Heading:** the player can point the hero at any place in the region. A turn uncovers the
+  place in reach that is nearest to the heading along the paths.
+- **No heading, or it's already found:** the personality (3.2) decides. A direct hero goes for
+  the gatekeeper; a patient one looks into side places first; ties and Balanced go for the
+  gatekeeper. The map says which: "scouting toward the Old Mill (your order)" or "heading for
+  the gate (its own idea)".
+- **Finds in waiting:** when nothing in reach is fogged, a turn waits, up to 10 (the oldest go
+  first). A waiting find is used as soon as there's fog in reach: after a win, a loss or a new
+  region. That keeps the game playable while the agent is idle (rule 5 of the design rules).
+
+**Rewards belong to the place, never to the turn or the kind:**
+
+| Place | Reward |
+|---|---|
+| **slot** (most) | the three items to pick from are all for the slot shown (helmet, weapon…) |
+| **open** | three items of any slot, as today |
+| **hard** | carries a condition, shown up front; pick from two epics and a rare |
+| **shrine** (one per region) | a normal win, plus a third potion in every fight until this region's gatekeeper falls |
+
+Conditions: **Fog** (the enemies' first blow comes at once), **Withered** (one potion fewer),
+**Bitter cold** (the ability charges 20% slower). They must stay fair for all four kinds (±5
+points), or a player would wish for a kind of turn.
+
+**Regions.**
+
+| Region | Map | Places | Shortest path (gatekeeper included) | Rules |
+|---|---|---|---|---|
+| The Green Margin | by hand | 8 | 5 (about 6 wins in practice) | go back for skipped places any time |
+| The Deprecated Road | by hand | 20 | 12 (about 15 in practice) | same |
+| Null's Edge | generated, endless | 3 lanes × 7 steps + a gatekeeper | 8 | taking a place closes the branches it doesn't lead to |
+
+- **Null's Edge** is the Slay the Spire part: choosing gives something up. A find on a branch
+  that closes isn't lost: it goes back to the finds in waiting. Beating its gatekeeper makes the
+  next map, one **depth** deeper: slightly stronger enemies, loot one level higher. A loss never
+  resets the map.
+- Opened regions stay on the map; places left behind there can still be scouted (point the hero
+  at one) and fought at that region's levels: the easy option from step 7.
+- **First visit:** the first place of the Green Margin is found from the start (a Boss, no turn
+  needed), so a new player can fight before their agent has worked.
+
+**Rule check (7):** the kind never changes the reward or the odds; a turn's length and calls
+change nothing; no model calls and nothing in the agent's context; what the agent does sets
+what the player fights and where its hero goes on its own; the map is on the owner's page only.
+
+**Not in this step:** the agent mattering *during* fights (the user wants "more on claude": the
+next design talk), a base, towns, side quests.
+
 ---
 
 ## 5 · Progression
@@ -377,6 +458,7 @@ levels" without being told, and leave with a quick win and a next goal.
 - **Risk per card:** play it in the highest unlocked region (aim ~65% wins with a decent build,
   best loot) or one below (~90%, weaker loot).
 - **Abilities:** at levels 5, 10, 15… pick 1 of 3 class abilities or passives.
+- **(2026-12-22: the choice per card and when to challenge the gatekeeper are replaced by the map, 4.3.)**
 - **Regions open through a gatekeeper:** challenge it by spending any card, of any kind; win
   and the next region opens, lose and try again later. Never gated on an encounter kind.
 - **Cap per hero** (not per player): each hero's journey is independent. A player with more

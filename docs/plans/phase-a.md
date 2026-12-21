@@ -432,3 +432,72 @@ FLUX texture; parchment is made in code (Cloudflare's filter refused every paper
 NSFW); portraits and card pictures are the fight paintings; banners are the fight backdrops.
 Checks: `tools/shot/tabs.mjs` (every tab, desktop and phone, the fight and start pages; fails on
 page errors or failed requests) after `fight.mjs`.
+
+## Step 10 · The map: the agent explores, the player conquers
+Why (2026-12-22): the quest board is a to-do list of finished turns with no sense of getting
+anywhere. The design is game-loop.md 4.3; read it first. User's picks: a map instead of the
+board; handmade regions 1 and 2 where you can go back; Slay the Spire paths in Null's Edge; the
+agent scouts, the player points and fights (cards as "moves" were turned down: "claude is just
+fuel").
+
+Done when: `/hero` is the map; a finished turn uncovers a place, following the heading or the
+personality; a won place stays taken and a lost one fogs over; both handmade regions and the
+endless Null's Edge can be played through; existing heroes keep level, items, passives and
+regions; the career check holds the targets below.
+
+Design (choices made from 4.3; change freely):
+- **Maps are data:** `internal/fight/static/maps.json`, read by Go and the career check: per
+  region its places (key, name, x, y, type, slot or condition) and paths. Null's Edge is
+  generated from a seed (player + depth) in Go.
+- **`internal/world`, new and pure** (no database, no clock): the graph, reach, what a turn
+  uncovers, what can be fought, taking, losing and closing places, generating the Edge. It
+  gets turns that already have a kind and gives back the new state.
+- **Settling:** the map catches up when the player opens it, points the hero or fights: new
+  turns are applied in order of their end. Pointing settles first, so a turn follows the
+  heading that was in force when it ended. Each turn is applied once (keyed by session + turn),
+  in one transaction; a report re-sent later doesn't change a place already found.
+- **Store, migration 010:** `map_places` (player, region, depth, place, state, kind, twist, seed,
+  session, turn), `map_turns` (turns applied or dropped, pruned with their reports like
+  `card_results`), and on `players` the heading, the Edge's depth and seed. A place keeps no
+  reason text: that comes from the report while it exists. When a report is pruned or deleted,
+  the place's session and turn are cleared; its kind stays.
+- **Existing heroes:** in every region already passed, the shortest path is taken and the rest
+  is fogged; the current region starts at its camp. Turns already fought count as applied, the
+  newest 10 unfought ones become finds in waiting. Nothing is wiped.
+- **Fights:** `/hero/fight/{place}` replaces `/hero/fight/{card}`; the place picker leaves the
+  fight page. The result names the place and its seed, so a stale tab can't take a place that
+  has changed or been fought (409, reload).
+- **Loot:** `itemChoices` takes the place's type; `CheckItem` also checks slot and rarity.
+- **The page has no scripts** (the CSP stays): the map is an SVG drawn by the server, places are
+  links (`?place=`) that open a parchment note with the reward, what was found and why, and
+  **Fight** or **Scout here**. On phones the map scrolls sideways inside its frame.
+- **Tabs:** Map, Hero, Account. `/hero/world` redirects to `/hero`.
+- **Texts:** My data and Leave say what the map holds; Leave deletes it; Delete my reports keeps
+  the map and drops the finds in waiting.
+- **Rule 7:** the map grows with work: owner's page only, public pages unchanged (tested).
+
+Tasks (commit each, tests green):
+- **A10.1** `internal/world` and the two handmade maps. Tests: every place reachable; path
+  lengths as in 4.3; reach; heading and personality choices; loss, re-scouting; the Edge's
+  generator (1,000 seeds: always solvable, closing works, finds return to waiting).
+- **A10.2** Engine and loot: conditions, the shrine's potion, reward types, Edge depth; Go item
+  checks. Node and Go tests.
+- **A10.3** Balance: the career check plays the maps with a so-so player and checks: region 2
+  opens around level 4–6 and region 3 around 8–11; on Resolve 60–80% in the current region;
+  hard places 45–65%; the Edge at depth 10 at least 55%; the four kinds within ±5 points, per
+  condition too.
+- **A10.4** Store: migration 010, settling, existing heroes. Tests on a copy of a step 9
+  database, a settle run twice, two tabs at once.
+- **A10.5** Server: the map page's data, pointing, fights by place, redirects, texts. Tests,
+  public pages included.
+- **A10.6** The map page: the SVG map (fog, paths, lit land, kind seals, the hero's marker, the
+  gatekeeper), notes, tabs, phone. The region paintings come from FLUX or the nightly stock.
+  Screenshots to the user before polishing.
+- **A10.7** Fight page: place, condition and reward shown; the end screen says what was taken
+  or lost and links back to the map. Smoke test: win, lose, re-scout, a gatekeeper, an Edge
+  branch.
+- **A10.8** Docs (game-loop.md 12, colleague-test.md), memory, final review on the most capable
+  model, ask before pushing.
+
+Known gap, not part of this step: the ~10 a day cap (game-loop.md 3.3) was never built. The limit
+of 10 finds in waiting only caps what piles up between visits.
