@@ -130,9 +130,13 @@ export function heroStats(hero) {
   const lvl = 1 + 0.03 * ((hero.level || 1) - 1);
   const sum = { power: 0, guard: 0, speed: 0, focus: 0, hp: 0 };
   const effects = new Set();
+  const stacks = { opener: 0, secondwind: 0, steady: 0 }; // epic effects stack, one per item
   for (const it of hero.items || []) {
     for (const k in it.stats || {}) sum[k] += it.stats[k];
-    if (it.effect) effects.add(it.effect);
+    if (it.effect) {
+      effects.add(it.effect);
+      stacks[it.effect] = (stacks[it.effect] || 0) + 1;
+    }
   }
   const p = { guard: 0, power: 1, speed: 1, hp: 1, ability: 1, charge: 1, crit: 0 };
   for (const key of hero.passives || []) {
@@ -159,6 +163,7 @@ export function heroStats(hero) {
     potionHeal: effects.has("mend") ? 0.5 : 0.35,
     dodge: effects.has("nimble") ? 0.2 : 0.12,
     effects,
+    stacks,
   };
 }
 
@@ -193,7 +198,7 @@ export function createFight(opts) {
       potions: s.potions,
       drinkCd: 0,
       firstHit: true,
-      secondWind: s.effects.has("secondwind"),
+      secondWind: s.stacks.secondwind, // heals left: one per Second wind item
       // how big a group the hero waits for before its own Nova (Resolve): 6 quick … 8
       // deliberate, drawn per fight so it moves smoothly with the slider
       novaAt: Math.floor(6 + 2 * (1 - s.quick) + rng()),
@@ -278,7 +283,7 @@ function heroAttack(state) {
     dmg *= 1.8;
     crit = true;
   }
-  if (h.firstHit && h.effects.has("opener")) dmg *= 2;
+  if (h.firstHit && h.stacks.opener) dmg *= 2 * h.stacks.opener; // 2 + 2 + …: ×2, ×4, ×6
   h.firstHit = false;
   dealDamage(state, target, dmg, { crit, open });
   // carry the remainder: resetting to the full interval would round it up to whole ticks
@@ -294,13 +299,13 @@ function heroHurt(state, dmg, from) {
     return;
   }
   const k = TUNE[state.kind];
-  const steady = h.effects.has("steady") && h.hp < 0.3 * h.maxHp ? 0.8 : 1;
+  const steady = h.effects.has("steady") && h.hp < 0.3 * h.maxHp ? 0.8 ** h.stacks.steady : 1;
   const taken = steady * dmg * (1 - h.guard) * (1 + k.direct[h.cls] * (a - 0.5)) * (1 - k.quick[h.cls] * (h.quick - 0.5)) *
     (1 + k.centre[h.cls] * (1 - h.x * h.x) * (1 - h.y * h.y)) * k.cls[h.cls] * k.dmg * state.roll * state.difficulty;
   h.hp -= taken;
   state.events.push({ type: "hurt", amount: Math.round(taken), from });
-  if (h.secondWind && h.hp > 0 && h.hp < 0.25 * h.maxHp) {
-    h.secondWind = false;
+  if (h.secondWind > 0 && h.hp > 0 && h.hp < 0.25 * h.maxHp) {
+    h.secondWind--;
     heal(state, 0.15, "Second wind");
   }
 }
@@ -316,7 +321,7 @@ function potions(state) {
   const h = state.hero;
   if (state.over || h.potions <= 0 || h.drinkCd > 0 || h.hp <= 0) return;
   let at = h.potionAt;
-  if (h.effects.has("steady") && h.hp < 0.3 * h.maxHp) at += 0.1;
+  if (h.effects.has("steady") && h.hp < 0.3 * h.maxHp) at += 0.1 * h.stacks.steady;
   if (h.hp < at * h.maxHp) {
     h.potions--;
     h.drinkCd = 3;

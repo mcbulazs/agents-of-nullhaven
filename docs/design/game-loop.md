@@ -940,3 +940,8 @@ another tab) could win "the gate" again and open the region after next, skipping
 Results now name the region they were fought in, and a gatekeeper result for another region is
 refused (reload). Also: passives are picked in order, and the region index is guarded. A full
 200-career run of the check passes.
+
+**Epic effects stack (2026-12-21, user: "for now, might remove later"):** Opener adds ×2 per
+item on the first hit (×2, ×4, ×6: the user's "2+2+2"), each Second wind item heals once, each
+Steady hand item takes another 20% off below 30% HP. Loot offers any effect again. The career
+check is unchanged (random picks rarely stack).

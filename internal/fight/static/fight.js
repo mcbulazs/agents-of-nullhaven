@@ -453,7 +453,7 @@ function afterFight() {
   // loot rolls at the enemies' level: better in the top region and from a gatekeeper
   $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP` +
     (place.place === "gate" ? `, and ${place.gate} is beaten.` : ".") + " Pick one item to keep:";
-  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level, hero.items || []);
+  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level);
   const loot = $("loot");
   for (const it of choices) {
     const b = document.createElement("button");
@@ -467,7 +467,7 @@ function afterFight() {
     const what = document.createElement("span");
     const dup = it.effect && (hero.items || []).some((o) => o.effect === it.effect && o.slot !== it.slot);
     what.textContent = describe(it).join(", ") + (old ? ` (replaces ${old.name})` : "") +
-      (dup ? ` · you already have ${EPICS[it.effect].name}: it doesn't stack` : "");
+      (dup ? ` · stacks with your other ${EPICS[it.effect].name}` : "");
     b.append(tag, name, what);
     b.onclick = () => {
       for (const x of loot.querySelectorAll("button")) x.disabled = true;
