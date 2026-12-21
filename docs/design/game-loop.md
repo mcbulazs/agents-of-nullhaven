@@ -869,9 +869,8 @@ their own hero; Leave deletes everything).
 in the throwaway prototype, nothing kept.
 
 **Built** (A6.1 to A6.5):
-- Each unfought card on the hero page has a **Fight** button. Boss and Explore cards play as the
-  Boss fight, Swarm and Waves as the Swarm fight, until Explore and Waves fights exist (the page
-  says so). Every card is fought once; the result is kept, with no time.
+- Each unfought card on the hero page has a **Fight** button. Boss and Explore cards played as the
+  Boss fight, Swarm and Waves as the Swarm fight, until Explore and Waves fights existed (step 8). Every card is fought once; the result is kept, with no time.
 - The class (Blade, Bow, Spark) is picked before the first fight and can be changed on the hero
   page; level and items stay, the weapon is renamed for the new class.
 - A win gives 100 XP and a 1-of-3 loot pick (items.js, rolled at the level after the win); a
@@ -945,3 +944,45 @@ refused (reload). Also: passives are picked in order, and the region index is gu
 item on the first hit (×2, ×4, ×6: the user's "2+2+2"), each Second wind item heals once, each
 Steady hand item takes another 20% off below 30% HP. Loot offers any effect again. The career
 check is unchanged (random picks rarely stack).
+
+### Step 8 · Explore and Waves fights (2026-12-21)
+
+**Why:** half the cards still played as a Boss or Swarm fight in disguise, so a card's kind (the
+link to what the agent did) showed only in its name. Built while the colleague test runs. User's
+picks: Explore = three forks, then a guardian; Waves = four waves with 1 of 3 buffs between;
+twist rooms now; two new enemies.
+
+**Built** (A8.1 to A8.5):
+- **Runs of rooms** (`internal/fight/static/run.js`): a card is a run; each room is an engine
+  fight (Boss-like or Swarm-like, scaled) or a choice that stops the clock. HP, potions and buffs
+  carry over; losing a room loses the run. Plain Boss and Swarm cards are exactly the step 7 fight.
+- **Explore:** three forks of two doors, each showing what's behind it: Ambush (a small fight,
+  then a free shrine), Rest (heal 30%), Shrine (a buff for the run), Shortcut (skip the next
+  fork). Then the Lantern Guardian, a boss with 70% of the HP. Resolve rests below half HP,
+  otherwise takes a shrine.
+- **Waves:** four waves with brutes (slow, tough, a telegraphed heavy blow), the Nova back each
+  wave, and 1 of 3 buffs after waves 1–3 (Might, Ward, Focus, Thorns, Second breath). Resolve
+  takes the first offered.
+- **Twists:** a card's twist adds one room of its kind (a pack, a sentinel, a fork, an extra
+  wave), and its own rooms ease to make space (×0.93). The card and the fight page say which.
+- **Art:** a null brute, the guardian (repainted once: the first had its hood and body facing
+  opposite ways), a campfire and a shrine; doors drawn in code; rooms fade in.
+- **Caching:** the fight files load from `/fight/v/<content hash>/`. Cloudflare had rewritten
+  their `no-cache` into a 4-hour max-age, so browsers ran an old engine after a release until
+  Ctrl+F5.
+
+**Tuned** with the career check, which now plays all four kinds (a quarter with a twist) and
+checks they stay within ±5 points of each other per class and personality. It found an older
+imbalance: on Resolve at levels 5–14 Boss cards won 52% and Swarm cards 90% (heroes outgrow
+mites, not bosses); only the average had been checked. Each kind now has its own enemy damage
+scale by level, class and personality (`RUN.kinds`; gatekeepers exempt). Result over 200
+careers: Boss 71%, Swarm 70%, Explore 70%, Waves 71%, twisted 71% against plain 70%; the step 7
+targets still hold. A run takes about 30 s (Explore, Boss) to 60 s (Waves, Swarm). Good play:
+Boss 88%, Swarm 78%, Explore 90%, **Waves 99%** (picking the right buffs is strong; to look at
+after the colleague test).
+
+**Final review (Opus):** no bugs found. Plain Boss and Swarm cards and the gatekeepers are the
+step 7 fight unchanged (same seed, luck and scale); results are checked as before. Accepted: a
+fight page loaded just before a release asks for the old file version and gets today's files
+(uncached); a reload fixes any mismatch.
+

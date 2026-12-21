@@ -11,8 +11,9 @@ code, remove one), "My data" and delete buttons, a public or private checkbox fo
 (since step 6) a **Fight** button on every card: pick a class, fight the card once, win XP,
 levels and loot that stay with the hero; since step 7, three regions behind gatekeepers (fight
 each card in the top region or the easier one below, or spend it on the gatekeeper) and a
-passive to pick at levels 5 and 10. No guild yet, and Explore and Waves cards play as Boss
-and Swarm fights for now: this is a test of the core idea, not the game.
+passive to pick at levels 5 and 10; since step 8, each card kind is its own fight (Explore: forks
+of doors, then a guardian; Waves: four waves with a buff pick between them) and a card's twist
+adds a room of its kind. No guild yet: this is a test of the core idea, not the game.
 
 ## Before telling colleagues (the operator)
 
