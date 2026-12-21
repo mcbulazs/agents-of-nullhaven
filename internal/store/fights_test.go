@@ -30,13 +30,13 @@ func TestFights(t *testing.T) {
 		t.Fatal(err)
 	}
 	c1 := CardKey{"s", "t1"}
-	if err := s.RecordFight(ctx, a.ID, c1, true, 100, "weapon", `{"name":"Keen Sword"}`); err != nil {
+	if err := s.RecordFight(ctx, a.ID, c1, FightResult{Win: true, XP: 100, Slot: "weapon", Item: `{"name":"Keen Sword"}`}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RecordFight(ctx, a.ID, c1, false, 50, "", ""); !errors.Is(err, ErrFought) {
+	if err := s.RecordFight(ctx, a.ID, c1, FightResult{XP: 50}); !errors.Is(err, ErrFought) {
 		t.Fatalf("second fight of a card: %v", err)
 	}
-	if err := s.RecordFight(ctx, a.ID, CardKey{"s", "t2"}, false, 50, "", ""); err != nil {
+	if err := s.RecordFight(ctx, a.ID, CardKey{"s", "t2"}, FightResult{XP: 50}); err != nil {
 		t.Fatal(err)
 	}
 	h, _ = s.HeroState(ctx, a.ID)
@@ -44,7 +44,7 @@ func TestFights(t *testing.T) {
 		t.Fatalf("after fights %+v", h)
 	}
 	// A new item replaces the slot; a class change renames the weapon.
-	s.RecordFight(ctx, b.ID, c1, true, 100, "weapon", `{"name":"bob's"}`) // bob's own, no clash
+	s.RecordFight(ctx, b.ID, c1, FightResult{Win: true, XP: 100, Slot: "weapon", Item: `{"name":"bob's"}`}) // bob's own, no clash
 	if err := s.SetClass(ctx, a.ID, "spark", `{"name":"Keen Staff"}`); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestFights(t *testing.T) {
 	if len(f) != 2 || !f[c1] || f[CardKey{"s", "t2"}] {
 		t.Fatalf("fought %v", f)
 	}
-	if err := s.RecordFight(ctx, 999, CardKey{"x", "y"}, true, 1, "", ""); !errors.Is(err, ErrNotFound) {
+	if err := s.RecordFight(ctx, 999, CardKey{"x", "y"}, FightResult{Win: true, XP: 1}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown player: %v", err)
 	}
 
@@ -85,5 +85,53 @@ func TestFights(t *testing.T) {
 	}
 	if _, err := s.HeroState(ctx, a.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("hero after leave: %v", err)
+	}
+}
+
+func TestRegionsAndPassives(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	a, _ := s.SignUpGitHub(ctx, 1, "anna", time.Unix(0, 0))
+	if err := s.SetClass(ctx, a.ID, "bow", ""); err != nil {
+		t.Fatal(err)
+	}
+	h, _ := s.HeroState(ctx, a.ID)
+	if h.Region != 0 || len(h.Passives) != 0 {
+		t.Fatalf("new hero %+v", h)
+	}
+	// A gatekeeper win opens region 1; a later lower number never closes it.
+	if err := s.RecordFight(ctx, a.ID, CardKey{"s", "g"}, FightResult{Win: true, XP: 100, Opens: 1}); err != nil {
+		t.Fatal(err)
+	}
+	s.RecordFight(ctx, a.ID, CardKey{"s", "h"}, FightResult{XP: 50})
+	if h, _ = s.HeroState(ctx, a.ID); h.Region != 1 || h.XP != 150 {
+		t.Fatalf("after the gate %+v", h)
+	}
+	// One passive per class and level; another class keeps its own.
+	if err := s.SetPassive(ctx, a.ID, "bow", 0, "eagle"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassive(ctx, a.ID, "bow", 0, "quickdraw"); !errors.Is(err, ErrPicked) {
+		t.Errorf("second pick: %v", err)
+	}
+	s.SetPassive(ctx, a.ID, "blade", 0, "iron")
+	if h, _ = s.HeroState(ctx, a.ID); h.Passives[0] != "eagle" || len(h.Passives) != 1 {
+		t.Errorf("bow passives %v", h.Passives)
+	}
+	s.SetClass(ctx, a.ID, "blade", "")
+	if h, _ = s.HeroState(ctx, a.ID); h.Passives[0] != "iron" || h.Region != 1 {
+		t.Errorf("blade %+v", h)
+	}
+	if err := s.SetPassive(ctx, 999, "bow", 0, "eagle"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown player: %v", err)
+	}
+	// Leave deletes them.
+	if err := s.DeletePlayer(ctx, a.ID, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	s.db.QueryRow("SELECT count(*) FROM hero_passives").Scan(&n)
+	if n != 0 {
+		t.Errorf("%d passives left", n)
 	}
 }

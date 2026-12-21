@@ -9,12 +9,26 @@ import (
 // ErrFought means the card has been fought already: every card is fought once.
 var ErrFought = errors.New("card already fought")
 
+// ErrPicked means the hero already has a passive at that level for its class.
+var ErrPicked = errors.New("passive already picked")
+
 // HeroState is the game side of a hero: what the player chose and won, never anything about
 // their work (game-loop.md 7). The level comes from XP (internal/game).
 type HeroState struct {
-	Class string // "blade", "bow", "spark", or "" before the first fight
+	Class    string // "blade", "bow", "spark", or "" before the first fight
+	XP       int
+	Items    map[string]string // slot → the item as JSON
+	Region   int               // the top region opened, an index into internal/fight's regions
+	Passives map[int]string    // the current class's passives: passive level index → key
+}
+
+// FightResult is what a fought card gives the hero.
+type FightResult struct {
+	Win   bool
 	XP    int
-	Items map[string]string // slot → the item as JSON
+	Slot  string // the item won, if Slot is not empty
+	Item  string
+	Opens int // a beaten gatekeeper opens this region (0: none)
 }
 
 // CardKey names a card: the turn it came from.
@@ -24,7 +38,7 @@ type CardKey struct{ Session, Turn string }
 func (s *Store) HeroState(ctx context.Context, playerID int64) (HeroState, error) {
 	var h HeroState
 	var class sql.NullString
-	err := s.db.QueryRowContext(ctx, "SELECT class, xp FROM players WHERE id = ?", playerID).Scan(&class, &h.XP)
+	err := s.db.QueryRowContext(ctx, "SELECT class, xp, region FROM players WHERE id = ?", playerID).Scan(&class, &h.XP, &h.Region)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, ErrNotFound
 	}
@@ -45,7 +59,46 @@ func (s *Store) HeroState(ctx context.Context, playerID int64) (HeroState, error
 		}
 		h.Items[slot] = item
 	}
-	return h, rows.Err()
+	if err := rows.Err(); err != nil {
+		return h, err
+	}
+	h.Passives = map[int]string{}
+	prows, err := s.db.QueryContext(ctx, "SELECT nth, passive FROM hero_passives WHERE player_id = ? AND class = ?", playerID, h.Class)
+	if err != nil {
+		return h, err
+	}
+	defer prows.Close()
+	for prows.Next() {
+		var nth int
+		var key string
+		if err := prows.Scan(&nth, &key); err != nil {
+			return h, err
+		}
+		h.Passives[nth] = key
+	}
+	return h, prows.Err()
+}
+
+// SetPassive keeps a passive the hero picked for a class at a passive level, once (ErrPicked).
+func (s *Store) SetPassive(ctx context.Context, playerID int64, class string, nth int, key string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var n int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM players WHERE id = ?", playerID).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrNotFound
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO hero_passives (player_id, class, nth, passive) VALUES (?, ?, ?, ?)
+			ON CONFLICT DO NOTHING`, playerID, class, nth, key)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrPicked
+		}
+		return nil
+	})
 }
 
 // SetClass sets the hero's class. weapon, if not empty, replaces the item in the "weapon" slot
@@ -67,9 +120,9 @@ func (s *Store) SetClass(ctx context.Context, playerID int64, class, weapon stri
 	})
 }
 
-// RecordFight stores a fought card once (ErrFought the second time), adds the XP and, if slot
-// is not empty, puts the item in that slot, all in one transaction.
-func (s *Store) RecordFight(ctx context.Context, playerID int64, card CardKey, win bool, xp int, slot, item string) error {
+// RecordFight stores a fought card once (ErrFought the second time), adds the XP, puts the item
+// in its slot if there is one, and opens a region if a gatekeeper fell, all in one transaction.
+func (s *Store) RecordFight(ctx context.Context, playerID int64, card CardKey, r FightResult) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM players WHERE id = ?", playerID).Scan(&n); err != nil {
@@ -86,17 +139,18 @@ func (s *Store) RecordFight(ctx context.Context, playerID int64, card CardKey, w
 			return ErrFought
 		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO card_results (player_id, session, turn, win) VALUES (?, ?, ?, ?)",
-			playerID, card.Session, card.Turn, win); err != nil {
+			playerID, card.Session, card.Turn, r.Win); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE players SET xp = xp + ? WHERE id = ?", xp, playerID); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE players SET xp = xp + ?, region = max(region, ?) WHERE id = ?",
+			r.XP, r.Opens, playerID); err != nil {
 			return err
 		}
-		if slot == "" {
+		if r.Slot == "" {
 			return nil
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO hero_items (player_id, slot, item) VALUES (?, ?, ?)
-			ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item`, playerID, slot, item)
+			ON CONFLICT (player_id, slot) DO UPDATE SET item = excluded.item`, playerID, r.Slot, r.Item)
 		return err
 	})
 }

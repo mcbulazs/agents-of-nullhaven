@@ -247,7 +247,7 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		}
 		slot, item = it.Slot, string(b)
 	}
-	switch err := s.store.RecordFight(r.Context(), p.ID, c.Key, in.Win, xp, slot, item); {
+	switch err := s.store.RecordFight(r.Context(), p.ID, c.Key, store.FightResult{Win: in.Win, XP: xp, Slot: slot, Item: item}); {
 	case errors.Is(err, store.ErrFought):
 		httpError(w, http.StatusConflict, "this card has been fought")
 		return
