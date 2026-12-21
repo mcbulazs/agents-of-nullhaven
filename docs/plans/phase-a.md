@@ -330,3 +330,58 @@ Tasks (commit each, tests green):
   a top-region card, a lower-region card and a gatekeeper.
 - **A7.5** Docs (game-loop.md 12, colleague-test.md), memory, final review on the most capable
   model, then ask before pushing.
+
+## Step 8 · Explore and Waves fights
+Why (2026-12-21, while colleagues test): half the cards still play as a Boss or Swarm fight in
+disguise. game-loop.md 3.1 and 4.1 want each kind to ask for a different skill, or a card is
+"just a ticket" and the agent link stays cosmetic, which is what the test measures. User's
+picks: **Explore = 3 forks, then a guardian**; **Waves = 4 waves, 1 of 3 buffs between**;
+**twist rooms now, simply**; **two new enemies** (FLUX), rooms joined by a short fade.
+
+Done when: Explore and Waves cards play their own fights (the "plays as a Boss fight" note is
+gone); twists add a room or wave of their kind; Resolve plays any of them with default choices;
+the career check holds every kind's win rate within ±5 points of the others for every class
+and personality (3.1), and the step 7 targets still hold.
+
+Design (choices made from game-loop.md; change freely):
+- **One run, several rooms:** the engine's fight becomes a run of rooms, each a fight of the
+  existing kinds (a Boss-like or a Swarm-like room, scaled) or a pause with a choice. HP,
+  potions and charge carry over between rooms; a lost room loses the run. The player's input
+  grows from "fire" to "fire, or pick option i" at a choice. Gatekeepers stay plain Boss fights.
+- **Explore:** the hero walks three forks; each shows two doors and what's behind them:
+  **Ambush** (a small fight, then a free Shrine), **Rest** (heal 30%), **Shrine** (a buff for the
+  rest of the run), **Shortcut** (skip the next fork). Then the **guardian**, a mid-size boss
+  with the Boss's telegraphs (wind-up, exposed, shield) but less HP. Win = the guardian falls.
+  The choice is HP now against strength for the guardian. Resolve takes Rest below half HP,
+  else Shrine.
+- **Waves:** four waves, HP carried over: mites, then mites with **brutes** (a slower, tougher
+  Swarm enemy that winds up a heavy blow), the last wave the biggest. After waves 1–3 pick 1 of
+  3 buffs for the rest of the run (e.g. +15% damage, heal 25% now, the ability charges 25%
+  faster, thorns: blows hurt the attacker). Every wave gets its Nova back: the one choice in a
+  wave stays "when". Resolve takes the first buff offered.
+- **Twists:** a card's twist adds one room of its kind: in Explore one fork's door becomes a
+  Swarm or Boss room (shown on the door); in Waves one wave becomes a swarm pack or a mini-boss;
+  a Boss card with a Swarm twist starts with a pack, a Swarm card with a Boss twist ends with a
+  mini-boss. The twist never makes a run longer by more than one room.
+- **Equal pay (3.1):** every kind gives the same XP and loot as now. No extra items from Explore
+  rooms; Shrines and buffs last only for the run.
+- **Art:** FLUX + `bake_lane.py`: a null brute (Waves) and an Explore guardian, a campfire (Rest)
+  and a shrine prop; doors drawn in code. Between rooms the hero walks off to the right and the
+  next room fades in.
+- **Seeds:** as now (player + card); room order, doors and buffs come from the seed, so a
+  reload replays the same run.
+
+Tasks (commit each, tests green):
+- **A8.1** Art: the brute, the guardian, the campfire and the shrine, baked into
+  `internal/fight/static/art/` (sheets with frames for the two enemies).
+- **A8.2** Engine: runs of rooms; Explore (forks, rooms, guardian), Waves (four waves, brutes,
+  buffs), twists; the choice input; Resolve's defaults. Node tests: determinism, every room
+  type reachable, Resolve finishes every kind.
+- **A8.3** Balance: the career check plays all four kinds (and twists) and checks them within
+  ±5 points per class and personality; retune until it and the step 7 checks pass.
+- **A8.4** Server: Explore and Waves map to their own fights, the twist goes to the page; the
+  result is unchanged. Tests.
+- **A8.5** Fight page: door and buff choices (buttons, Resolve picks the default), room
+  transitions, the new sprites and props, the brute's wind-up and the guardian's telegraphs.
+  Smoke test plays an Explore, a Waves and a twisted card to the end.
+- **A8.6** Docs (game-loop.md 12, colleague-test.md), memory, final review, ask before pushing.
