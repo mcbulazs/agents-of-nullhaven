@@ -127,3 +127,15 @@ services:
       - .:/src
     command: ["node", "check.js"]
     profiles: ["tools"]
+
+  # Career check of the game's fight rules (internal/fight): docker compose run --rm fightcheck
+  fightcheck:
+    image: node:24-alpine
+    working_dir: /src/internal/fight
+    user: "1000:1000"
+    environment:
+      N: ${N:-200}
+    volumes:
+      - .:/src
+    command: ["node", "career.mjs"]
+    profiles: ["tools"]

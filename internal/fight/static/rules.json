@@ -1,0 +1,6 @@
+{
+  "_": "Game rules shared by the server (internal/fight) and the career check (career.mjs). XP per fight; XP to go from level L to L+1 is first + step*(L-1); enemy damage at level L is start * (1 + per*cls*(L-1)), cls per class (classes grow apart with levels and items) (the engine's difficulty).",
+  "xp": { "win": 100, "loss": 50 },
+  "levels": { "first": 150, "step": 50 },
+  "difficulty": { "start": 0.85, "per": 0.23, "cls": { "blade": 1.12, "bow": 0.97, "spark": 0.9 } }
+}
