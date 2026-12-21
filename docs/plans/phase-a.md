@@ -385,3 +385,41 @@ Tasks (commit each, tests green):
   transitions, the new sprites and props, the brute's wind-up and the guardian's telegraphs.
   Smoke test plays an Explore, a Waves and a twisted card to the end.
 - **A8.6** Docs (game-loop.md 12, colleague-test.md), memory, final review, ask before pushing.
+
+## Step 9 · A cosy guild hall (UI)
+Why (2026-12-21): the user wants the site to feel like a game: "a better page layout,
+multipages, submenus, some art". User's picks: **game tabs + an Account menu**; a **cosy
+wooden fantasy look** ("wooden things and notes"); art: **hero portraits, region banners, card
+art per kind**; **straight to code**, screenshots after each page.
+
+Done when: the signed-in site is four tabs (Cards, Hero, World, Account) in one wooden frame,
+on desktop and phone; the fight page, the home page and the public hero page share the look;
+every old link and notice still lands somewhere sensible; tests and the smoke test pass.
+
+Design (choices made from the picks; change freely):
+- **Look:** the guild hall. Dark wood planks for the frame and the tab bar, parchment notes for
+  content, iron and brass details, warm candle light; serif headings (system fonts: CSP allows
+  no outside fonts), the game's rarity colours. Textures are FLUX paintings made tileable
+  (`ai-image tile --both`), served versioned like the fight files.
+- **Cards** (`/hero`, the default): a **quest board**: each unfought card a parchment note
+  pinned to the board with its kind's picture, reason and Fight button; fought cards below as
+  smaller notes marked won or lost.
+- **Hero** (`/hero/me`): the class portrait, level and XP bar, equipment slots with the items,
+  passives (and the pick when due), the personality, the class change.
+- **World** (`/hero/world`): the region ladder as banners (cropped from the fight backdrops),
+  the open region, the next gatekeeper.
+- **Account** (`/hero/account`, a menu with sub-pages): My computers, Public or private, My
+  data, Delete and leave, Who runs this.
+- Phones: the tabs move to a bottom bar; notes stack in one column.
+- Art (about 9 FLUX images): wood and parchment textures, 3 class portraits (the 12 class ×
+  personality ones later, from the queue), 4 card pictures (Explore, Waves, Swarm, Boss).
+
+Tasks (commit each, tests green):
+- **A9.1** Art: textures, portraits, card pictures, banners; a versioned `/ui/` file route.
+- **A9.2** The frame: a shared layout template (header, tabs, Account menu, footer), the wood
+  and parchment styles, mobile bottom bar.
+- **A9.3** Split the hero page into Cards, Hero, World and Account; redirects and notices go to
+  the right tab; tests.
+- **A9.4** The fight page, home page and public hero page in the same frame.
+- **A9.5** Screenshots (desktop and phone) for the user, docs, memory, final review, ask before
+  pushing.
