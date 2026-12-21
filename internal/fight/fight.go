@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"io/fs"
+	"strings"
 	"sync"
 
 	"github.com/mcbulazs/tokenworks/internal/encounter"
@@ -147,15 +148,13 @@ func Difficulty(class string, level int) float64 {
 	return rules.Difficulty.Start * (1 + rules.Difficulty.Per*c*float64(level-1))
 }
 
-// Kind is the fight a card plays as: Boss and Swarm as themselves; Explore and Waves as a
-// Boss and a Swarm until their own fights exist (every card is playable, rule 7).
+// Kind is the fight a card plays as, run.js's kind: "explore", "waves", "swarm" or "boss"
+// (each its own fight since step 8). A card with no kind (None) plays as a Swarm.
 func Kind(k encounter.Kind) string {
-	switch k {
-	case encounter.Boss, encounter.Explore:
-		return "boss"
-	default:
+	if k < 0 || k >= encounter.NumKinds {
 		return "swarm"
 	}
+	return strings.ToLower(k.String())
 }
 
 // Seed is the card's fight: the same player and card always give the same fight.

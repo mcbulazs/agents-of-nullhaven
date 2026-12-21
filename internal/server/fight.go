@@ -41,8 +41,9 @@ var fightTmpl = template.Must(template.New("fight.html").Funcs(heroFuncs).
 // fightData is what the page's script gets (as JSON in the page).
 type fightData struct {
 	Card   string       `json:"card"`
-	Kind   string       `json:"kind"` // the card's kind (Explore, Waves, Swarm, Boss)
-	Fight  string       `json:"fight"`
+	Kind   string       `json:"kind"`  // the card's kind (Explore, Waves, Swarm, Boss)
+	Fight  string       `json:"fight"` // what it plays as: run.js's kind
+	Twist  string       `json:"twist"` // a twist room's kind ("" for none), run.js's kind
 	Reason string       `json:"reason"`
 	Seed   uint32       `json:"seed"`
 	Places []fightPlace `json:"places"` // where the card can be fought: top region, one below, gatekeeper
@@ -68,7 +69,7 @@ type fightPlace struct {
 	Index      int     `json:"index"` // the region's place on the ladder, sent back with the result
 	Region     string  `json:"region"`
 	Far        string  `json:"far"`   // the backdrop
-	Fight      string  `json:"fight"` // "boss" or "swarm"
+	Fight      string  `json:"fight"` // the card's kind (run.js), or "boss" for a gatekeeper
 	Difficulty float64 `json:"difficulty"`
 	Level      int     `json:"level"` // the enemies' level, which loot rolls at
 	Gate       string  `json:"gate,omitempty"`
@@ -185,7 +186,7 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 	page := fightPage{Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
 	if h.Class != "" {
 		level, into, need := fight.Level(h.XP)
-		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Reason: c.Reason,
+		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Twist: strings.ToLower(c.Twist), Reason: c.Reason,
 			Seed: fight.Seed(p.ID, c.Key.Session, c.Key.Turn), Places: placesFor(h, c.Fight, level),
 			Hero: fightHero{Name: p.Name, Cls: h.Class, X: pos.X, Y: pos.Y, Level: level, Items: []json.RawMessage{},
 				Passives: passivesOf(h)},

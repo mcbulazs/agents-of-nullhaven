@@ -31,7 +31,8 @@ func TestLevels(t *testing.T) {
 }
 
 func TestKindAndSeed(t *testing.T) {
-	want := map[encounter.Kind]string{encounter.Boss: "boss", encounter.Explore: "boss", encounter.Swarm: "swarm", encounter.Waves: "swarm"}
+	want := map[encounter.Kind]string{encounter.Boss: "boss", encounter.Explore: "explore", encounter.Swarm: "swarm",
+		encounter.Waves: "waves", encounter.None: "swarm"}
 	for k, w := range want {
 		if Kind(k) != w {
 			t.Errorf("%v plays as %s", k, Kind(k))

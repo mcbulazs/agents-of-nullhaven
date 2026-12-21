@@ -169,17 +169,22 @@ export function heroStats(hero) {
 
 // ---------- fight ----------
 
-// opts = { seed, kind: "boss"|"swarm", hero, difficulty (1 = first region) }
+// opts = { seed, kind: "boss"|"swarm", hero, difficulty (1 = first region) }, and for a room of
+// a run (run.js): roll (the run's luck), dmg (a damage scale), boss: {hp} (an HP scale), wave:
+// a Swarm wave's spawns (makeSwarm), sprite and name (what the page draws), carry (the hero as
+// the last room left it: HP, potions, buffs).
 export function createFight(opts) {
   const rng = mulberry32(opts.seed);
   const s = heroStats(opts.hero);
   const state = {
     kind: opts.kind,
     seed: opts.seed,
-    difficulty: opts.difficulty || 1,
+    difficulty: (opts.difficulty || 1) * (opts.dmg || 1),
+    sprite: opts.sprite,
+    name: opts.name,
     // how strong this encounter's enemies are, rolled once: a fight's luck, so the win rate
     // falls smoothly with difficulty instead of off a cliff
-    roll: 0.8 + 0.4 * rng(),
+    roll: opts.roll ?? 0.8 + 0.4 * rng(),
     rng,
     t: 0,
     over: false,
@@ -205,8 +210,14 @@ export function createFight(opts) {
       fired: 0,
     },
   };
-  if (opts.kind === "boss") state.boss = makeBoss(state);
-  else state.swarm = makeSwarm(state);
+  if (opts.carry) {
+    // a later room of a run: the hero arrives as the last room left it; the move's charge,
+    // swing and drink timers start fresh
+    const keep = { atk: state.hero.atk, charge: state.hero.charge, readyFor: 0, skill: 0, drinkCd: 0, novaAt: state.hero.novaAt };
+    Object.assign(state.hero, opts.carry, keep);
+  }
+  if (opts.kind === "boss") state.boss = makeBoss(state, opts.boss);
+  else state.swarm = makeSwarm(state, opts.wave);
   return state;
 }
 
@@ -234,7 +245,7 @@ export function step(state, fire) {
   // Nova (single use, the player's choice) and the class ability fires by itself
   const swarm = state.kind === "swarm";
   if (!(swarm && state.swarm.novaUsed)) {
-    if (h.charge < 1) h.charge = Math.min(1, h.charge + DT / (swarm ? SWARM.novaCharge : h.chargeTime));
+    if (h.charge < 1) h.charge = Math.min(1, h.charge + DT / (swarm ? state.swarm.novaCharge * (h.novaMul || 1) : h.chargeTime));
     if (h.charge >= 1) h.readyFor += DT;
   }
   if (swarm) {
@@ -304,6 +315,11 @@ function heroHurt(state, dmg, from) {
     (1 + k.centre[h.cls] * (1 - h.x * h.x) * (1 - h.y * h.y)) * k.cls[h.cls] * k.dmg * state.roll * state.difficulty;
   h.hp -= taken;
   state.events.push({ type: "hurt", amount: Math.round(taken), from });
+  if (h.thorns && h.hp > 0) {
+    // a run buff: the blow hurts whoever struck it
+    const by = state.kind === "boss" ? state.boss : state.swarm.enemies.find((e) => e.id === from && !e.dead);
+    if (by) dealDamage(state, by, taken * h.thorns, { thorns: true });
+  }
   if (h.secondWind > 0 && h.hp > 0 && h.hp < 0.25 * h.maxHp) {
     h.secondWind--;
     heal(state, 0.15, "Second wind");
@@ -374,11 +390,12 @@ function isOpen(state, target) {
 
 const BOSS = { hp: 2600, blow: 22, interval: 1.9, slam: 3, windup: 2.2, exposed: 2.6, shield: 3, shieldChance: 0.45 };
 
-function makeBoss(state) {
+function makeBoss(state, o = {}) {
+  const hp = Math.round(BOSS.hp * (o.hp || 1));
   return {
     id: "boss",
-    hp: BOSS.hp,
-    maxHp: BOSS.hp,
+    hp,
+    maxHp: hp,
     phase: "normal",
     timer: 0,
     phaseLen: 0,
@@ -456,11 +473,25 @@ function bossAbility(state) {
 // (Nova) is single use and hits everything on the field.
 
 const SWARM = { hp: 60, blow: 7.5, interval: 1.8, nova: 4.2, novaCharge: 24, skill: 0.45, front: 4 };
+// The brute (Waves): a slow, tough null creature that winds up a heavy blow (shown for
+// BRUTE.windup seconds before it lands).
+export const BRUTE = { hp: 4, blow: 2.6, interval: 3.6, windup: 1.2 };
 
-function makeSwarm(state) {
+// wave (Waves and twist rooms): { trickle, pack, brutes, nova }: a trickle of single enemies,
+// then one announced pack with the brutes in it; nova is the Nova's charge time
+function makeSwarm(state, wave) {
   const r = state.rng;
   const spawns = [];
-  const add = (t, surge) => spawns.push({ t: Math.max(0.5, t), surge });
+  const add = (t, surge, brute = false) => spawns.push({ t: Math.max(0.5, t), surge, brute });
+  if (wave) {
+    for (let i = 0; i < wave.trickle; i++) add(1.5 + i * 2.4 + (r() - 0.5) * 1.2, 0);
+    const s1 = 1.5 + wave.trickle * 2.4 + 2 + r() * 2;
+    for (let i = 0; i < wave.pack; i++) add(s1 + i * 0.05, 1, i < (wave.brutes || 0));
+    spawns.sort((p, q) => p.t - q.t);
+    const surges = wave.pack ? [s1] : [];
+    return { spawns, next: 0, enemies: [], novaUsed: false, surges, warned: surges.map(() => false),
+      total: spawns.length, nextId: 1, novaCharge: wave.nova || SWARM.novaCharge, crowd: Math.max(3, wave.pack) };
+  }
   const n1 = 5 + Math.floor(r() * 3), p1 = 5 + Math.floor(r() * 3);
   const n2 = 4 + Math.floor(r() * 3), p2 = 8 + Math.floor(r() * 4);
   for (let i = 0; i < n1; i++) add(2 + i * 3 + (r() - 0.5) * 1.6, 0);
@@ -479,6 +510,8 @@ function makeSwarm(state) {
     warned: [false, false],
     total: spawns.length,
     nextId: 1,
+    novaCharge: SWARM.novaCharge,
+    crowd: 99, // the biggest group Resolve waits for
   };
 }
 
@@ -507,14 +540,15 @@ function swarmTick(state) {
   sw.surges.forEach((s, i) => {
     if (!sw.warned[i] && state.t >= s - 4) {
       sw.warned[i] = true;
-      state.events.push({ type: "say", who: "swarm", text: i ? "The horde is coming!" : "A pack is coming!" });
+      const last = i === sw.surges.length - 1 && sw.surges.length > 1;
+      state.events.push({ type: "say", who: "swarm", text: last ? "The horde is coming!" : "A pack is coming!" });
     }
   });
   while (sw.next < sw.spawns.length && sw.spawns[sw.next].t <= state.t) {
     const sp = sw.spawns[sw.next++];
-    const hp = Math.round(SWARM.hp * roll(state, 0.75, 1.25));
-    sw.enemies.push({ id: "e" + sw.nextId++, hp, maxHp: hp, atk: 1 + state.rng() * 1.2,
-      recover: 0, born: state.t, surge: sp.surge });
+    const hp = Math.round(SWARM.hp * (sp.brute ? BRUTE.hp : 1) * roll(state, 0.75, 1.25));
+    sw.enemies.push({ id: "e" + sw.nextId++, hp, maxHp: hp, atk: (sp.brute ? 2 : 1) + state.rng() * 1.2,
+      recover: 0, born: state.t, surge: sp.surge, brute: sp.brute });
     state.events.push({ type: "spawn" });
   }
   let front = 0;
@@ -523,10 +557,11 @@ function swarmTick(state) {
     if (e.recover > 0) e.recover -= DT;
     if (++front > SWARM.front) continue; // crowding behind, waiting for a gap
     e.atk -= DT;
+    if (e.brute) e.winding = e.atk < BRUTE.windup; // the page shows the wind-up
     if (e.atk <= 0) {
-      heroHurt(state, SWARM.blow * roll(state, 0.6, 1.4), e.id);
+      heroHurt(state, SWARM.blow * (e.brute ? BRUTE.blow : 1) * roll(state, 0.6, 1.4), e.id);
       e.recover = 0.7;
-      e.atk += SWARM.interval * roll(state, 0.9, 1.1);
+      e.atk += SWARM.interval * (e.brute ? BRUTE.interval / SWARM.interval : 1) * roll(state, 0.9, 1.1);
       if (state.hero.hp <= 0) return;
     }
   }
@@ -579,7 +614,7 @@ export const POLICIES = {
     }
     const n = alive(state);
     if (h.hp < 0.3 * h.maxHp && n >= 3) return true;
-    return n >= h.novaAt;
+    return n >= Math.min(h.novaAt, state.swarm.crowd);
   },
 
   // A player who reads the fight: interrupt the wind-up or hit the exposed boss, never the
@@ -598,7 +633,8 @@ export const POLICIES = {
     const sw = state.swarm;
     const hordeIn = sw.spawns.length - sw.next;
     if (h.hp < 0.25 * h.maxHp && n >= 4) return true;
-    return state.t >= sw.surges[1] && (n >= 8 || hordeIn === 0);
+    const last = sw.surges[sw.surges.length - 1] ?? 0;
+    return state.t >= last && (n >= Math.min(8, sw.crowd) || hordeIn === 0);
   },
 
   // A careless player: presses the button the moment it lights up.

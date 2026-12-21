@@ -66,7 +66,7 @@ func TestFightFlow(t *testing.T) {
 	if d.Card != c1 || d.Hero.Cls != "bow" || d.Hero.Level != 1 || len(d.Places) != 2 ||
 		d.Places[0].Place != "top" || d.Places[0].Difficulty != fight.Difficulty("bow", 1) || d.Places[0].Fight != d.Fight ||
 		d.Places[1].Place != "gate" || d.Places[1].Fight != "boss" || d.Places[1].Gate == "" ||
-		d.Seed == 0 || (d.Fight != "boss" && d.Fight != "swarm") || d.Rules.Win != 100 {
+		d.Seed == 0 || d.Fight != strings.ToLower(d.Kind) || d.Rules.Win != 100 {
 		t.Fatalf("fight data %+v", d)
 	}
 	if !strings.Contains(rec.Body.String(), `src="/fight/v/`+fight.Version()+`/fight.js"`) {

@@ -28,7 +28,7 @@
 <main class="wide">
 <p><a href="/hero">← {{.Name}}'s hero</a></p>
 <h1><span class="k-{{.Card.Kind}}" style="color: var(--k)">{{.Card.Kind}}</span></h1>
-<p>{{.Card.Reason}}{{if ne .Card.Kind "Boss"}}{{if ne .Card.Kind "Swarm"}} <span class="dim">· plays as a {{if eq .Card.Fight "boss"}}Boss{{else}}Swarm{{end}} fight until {{.Card.Kind}} fights exist</span>{{end}}{{end}}</p>
+<p>{{.Card.Reason}}{{if .Card.Twist}} <span class="dim">· with a {{.Card.Twist}} room</span>{{end}}</p>
 {{if not .Data}}
 <h2>Pick your hero's class</h2>
 <p>Your agent's work sets your hero's personality; the class is yours. You can change it later on your hero's page (level and loot stay).</p>
@@ -49,6 +49,10 @@
   <label><input type="radio" name="stance" value="allin"> All-in</label>
   <button id="start" type="button" class="primary">Fight</button>
   <span class="dim" id="hint"></span>
+</div>
+<div id="choice" hidden>
+  <p id="choicetext"></p>
+  <div class="loot" id="options"></div>
 </div>
 <div id="controls" class="bar" hidden>
   <button id="fire" type="button" class="primary" disabled>Ability</button>

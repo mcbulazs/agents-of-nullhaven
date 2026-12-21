@@ -1,7 +1,9 @@
-// The fight page (docs/plans/phase-a.md step 6): one card's fight with the player's own hero,
-// in a very basic lane look (the sprites from the art test, art/). The engine decides
-// everything; this file only draws it and sends the result once.
-import { DT, CLASSES, POLICIES, createFight, step, canFire, alive, nextSurge } from "./engine.js";
+// The fight page (docs/plans/phase-a.md steps 6 and 8): one card's run with the player's own
+// hero, in a very basic lane look (the sprites from the art test, art/). The run (run.js) and
+// the engine decide everything; this file only draws them, asks the choices and sends the
+// result once. `fight` is the room being fought (null at a choice).
+import { DT, CLASSES, POLICIES, canFire, alive, nextSurge } from "./engine.js";
+import { createRun, runStep, choiceOptions, PICKS } from "./run.js";
 import { EPICS, describe, itemChoices } from "./items.js";
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +25,7 @@ const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onloa
 // relative to this file: its URL carries the version (fight.Version), so a release reloads all
 const meta = await (await fetch(new URL("./art/sheets.json", import.meta.url))).json();
 const imgs = {};
-const wanted = new Set(["blade", "spark", "bow", "warden", "mite", "far", "treeline"]);
+const wanted = new Set(["blade", "spark", "bow", "warden", "mite", "far", "treeline", "brute", "guardian", "campfire", "shrine"]);
 for (const pl of data.places) {
   wanted.add(pl.far);
   if (pl.sprite) wanted.add(pl.sprite);
@@ -43,7 +45,8 @@ function sheet(key) {
   });
   return { ...m, frames };
 }
-const SHEETS = { blade: sheet("blade"), spark: sheet("spark"), bow: sheet("bow"), warden: sheet("warden"), mite: sheet("mite") };
+const SHEETS = { blade: sheet("blade"), spark: sheet("spark"), bow: sheet("bow"), warden: sheet("warden"), mite: sheet("mite"),
+  brute: sheet("brute"), guardian: sheet("guardian") };
 for (const pl of data.places) if (pl.sprite && !SHEETS[pl.sprite]) SHEETS[pl.sprite] = sheet(pl.sprite);
 
 function sprite(sh, frame, x, y, o = {}) {
@@ -97,7 +100,10 @@ function backdrop() {
 }
 
 // ------------------------------------------------------------------ the fight
+let run = null;
 let fight = null;
+let fadeAt = 0; // a new room fades in
+let roomLabel = "";
 let auto = false;
 let pendingFire = false;
 let acc = 0;
@@ -117,6 +123,7 @@ let maxPotions = 2;
 
 // Where to fight: the top region, the one below (easier, weaker loot) or the gatekeeper.
 const LABEL = { top: (p) => p.region, below: (p) => `${p.region} (easier)`, gate: (p) => `Challenge ${p.gate}` };
+const TWIST = { swarm: "a pack on the way", boss: "a sentinel on the way", explore: "a fork on the way", waves: "an extra wave" };
 function choosePlace(p) {
   place = p;
   for (const b of $("places").querySelectorAll("button")) b.classList.toggle("primary", b.dataset.place === p.place);
@@ -125,9 +132,14 @@ function choosePlace(p) {
 function hintFor(p) {
   if (p.place === "gate") return `The gatekeeper of ${p.region}, a Boss at level ${p.level}: beat it and the next region opens. Losing only spends the card.`;
   const lvl = `Enemies at level ${p.level}${p.place === "below" ? ", loot to match" : ""}. `;
-  return lvl + (p.fight === "boss"
-    ? `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`
-    : "One real choice: when to use the Nova (once a fight). Packs are announced; the horde comes last.");
+  const twist = data.twist ? ` Twist: ${TWIST[data.twist]}.` : "";
+  const how = {
+    boss: `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`,
+    swarm: "One real choice: when to use the Nova (once a fight). Packs are announced; the horde comes last.",
+    explore: `Three forks: pick a door at each (rest, a shrine's blessing, an ambush, a shortcut), then the guardian. HP carries over; fire ${cls.ability} against the guardian as against a boss.`,
+    waves: "Four waves, HP carried over; the brutes wind up heavy blows. Between waves pick 1 of 3 buffs. The Nova comes back each wave.",
+  };
+  return lvl + how[p.fight] + twist;
 }
 for (const p of data.places) {
   const b = document.createElement("button");
@@ -143,8 +155,12 @@ choosePlace(place);
 
 $("start").onclick = () => {
   hero.stance = document.querySelector('input[name="stance"]:checked')?.value || "steady";
-  fight = createFight({ seed: data.seed, kind: place.fight, hero: { ...hero }, difficulty: place.difficulty });
-  maxPotions = fight.hero.potions;
+  const gate = place.place === "gate";
+  run = createRun({ seed: data.seed, kind: place.fight, twist: gate ? "" : data.twist, gate, hero: { ...hero, level: data.xp.level },
+    difficulty: place.difficulty, sprite: place.sprite, name: place.gate });
+  maxPotions = run.carry.potions;
+  handleEvents(run.events);
+  enter();
   $("places").hidden = true;
   $("setup").hidden = true;
   $("controls").hidden = false;
@@ -156,15 +172,15 @@ for (const id of ["fire", "resolve"]) {
   $(id).addEventListener("mouseup", () => $(id).blur());
 }
 document.addEventListener("keydown", (e) => {
-  if (!fight || fight.over || e.repeat) return;
-  if (e.code === "Space") {
+  if (!run || run.over || e.repeat) return;
+  if (e.code === "Space" && fight) {
     e.preventDefault();
     pendingFire = true;
   } else if (e.key === "r" || e.key === "R") resolveNow();
 });
 
 function resolveNow() {
-  if (!fight || fight.over) return;
+  if (!run || run.over) return;
   auto = true;
   $("resolve").disabled = true;
   banner = { text: "Resolving…", color: "#8b91a1", born: performance.now() };
@@ -185,6 +201,7 @@ function enemyPos(e, i) {
 
 function targetPos(id) {
   if (id === "boss") return { x: BOSS_X - 10, y: GROUND - 60 };
+  if (!fight?.swarm) return { x: 200, y: GROUND - 15 };
   const list = fight.swarm.enemies.filter((e) => !e.dead || e.id === id);
   const i = list.findIndex((e) => e.id === id);
   if (i < 0) return { x: 200, y: GROUND - 15 };
@@ -234,8 +251,21 @@ function handleEvents(events) {
         if (e.target === "boss") anim.bossDead = now;
         break;
       case "end":
+        if (!run.over) { // a room of the run is cleared; the next one comes
+          addFx("cleared", HERO_X, GROUND - 100, "#4caf7d", 9, 1200);
+          break;
+        }
+        if (endAt) break;
         banner = { text: e.win ? "Victory" : e.why === "time" ? "Out of time" : "Defeated", color: e.win ? "#4caf7d" : "#e05656", born: now };
         endAt = now;
+        break;
+      case "room":
+        roomLabel = e.label;
+        fadeAt = now;
+        if (e.label) banner = { text: e.label, color: "#c9ccd6", born: now };
+        break;
+      case "buff":
+        addFx(`${e.name}!`, HERO_X, GROUND - 105, "#c58cff", 9, 1500);
         break;
     }
   }
@@ -255,8 +285,8 @@ function drawHero(now) {
   sprite(SHEETS[hero.cls], frame, HERO_X + lean, GROUND, { alpha: h.hp <= 0 ? 0.5 : 1 });
 }
 
-const bossSheet = () => SHEETS[place.sprite] || SHEETS.warden;
-const bossName = () => place.gate || "Null Warden";
+const bossSheet = () => SHEETS[fight?.sprite] || SHEETS.warden;
+const bossName = () => fight?.name || "Null Warden";
 
 function drawBoss(now) {
   const b = fight.boss;
@@ -292,6 +322,11 @@ function drawSwarm(now) {
   const items = list.map((e, i) => ({ e, i, p: enemyPos(e, i) })).sort((a, b) => a.p.y - b.p.y);
   for (const { e, i, p } of items) {
     const hit = since(flash.get(e.id) || 0, now, 70) >= 0;
+    if (e.brute) { // a brute: winds up (shown), then slams
+      const bf = hit ? "hurt" : e.recover > 0 ? "slam" : e.winding ? "windup" : (Math.floor(now / 500) + i) % 2 ? "idle2" : "idle";
+      sprite(SHEETS.brute, bf, p.x + 8, p.y);
+      continue;
+    }
     const frame = hit ? "hurt" : e.recover > 0 ? "lunge" : (Math.floor(now / 400) + i) % 2 ? "idle2" : "idle";
     sprite(SHEETS.mite, frame, p.x, p.y);
   }
@@ -317,7 +352,7 @@ function bar(x, y, w, h, frac, color, back = "#2a2f3b") {
 }
 
 function overlay(now) {
-  const h = fight.hero;
+  const h = fight ? fight.hero : run.carry;
   const hx = HERO_X * SCALE, gy = GROUND * SCALE;
   bar(hx - 50, gy - 170, 100, 9, h.hp / h.maxHp, h.hp < 0.3 * h.maxHp ? "#e05656" : "#4caf7d");
   outlined(`${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}`, hx, gy - 176, "#e4e6ec", 12);
@@ -327,10 +362,26 @@ function overlay(now) {
     vg.arc(hx + 64 + i * 14, gy - 165, 5, 0, Math.PI * 2);
     vg.fill();
   }
-  const charge = fight.kind === "swarm" && fight.swarm.novaUsed ? 0 : h.charge;
-  bar(hx - 50, gy + 10, 100, 7, charge, canFire(fight) ? "#f0b429" : "#a07a20");
+  if (run.kind !== "boss" && run.kind !== "swarm" || run.twist) {
+    outlined(`${roomLabel || "On the way"}`, view.width / 2, 22, "#8b91a1", 12);
+  }
+  if (!fight) {
+    // a choice: the doors (or the shrine) wait on the right
+    outlined(run.choice?.type === "buff" ? "Pick a buff for the rest of the run" : "A fork: pick a door", view.width / 2, 70, "#e4e6ec", 16);
+  } else {
+    const charge = fight.kind === "swarm" && fight.swarm.novaUsed ? 0 : h.charge;
+    bar(hx - 50, gy + 10, 100, 7, charge, canFire(fight) ? "#f0b429" : "#a07a20");
+  }
+  for (const e of fight?.swarm?.enemies || []) {
+    if (!e.brute || e.dead || !e.winding) continue;
+    const list = fight.swarm.enemies.filter((x) => !x.dead);
+    const p = enemyPos(e, list.indexOf(e));
+    outlined("!", (p.x + 8) * SCALE, (p.y - 70) * SCALE, "#ff8c42", 26);
+  }
 
-  if (fight.kind === "boss") {
+  if (!fight) {
+    // nothing to fight here
+  } else if (fight.kind === "boss") {
     const b = fight.boss, bx = BOSS_X * SCALE;
     bar(bx - 150, 18, 300, 12, b.hp / b.maxHp, b.enraged ? "#e05656" : "#c0392b");
     outlined(`${bossName()} · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, bx, 48, "#e4e6ec", 12);
@@ -345,12 +396,17 @@ function overlay(now) {
     const left = sw.spawns.length - sw.next + alive(fight);
     const size = (k) => sw.spawns.filter((p) => p.surge === k).length;
     const s = nextSurge(fight);
-    const pack = fight.t < sw.surges[0];
+    // the announced groups still to come: packs, and the horde last (in a full Swarm)
+    const name = (k) => (k === sw.surges.length - 1 && sw.surges.length > 1 ? "horde" : "pack");
+    const future = sw.surges.map((t, k) => ({ t, k })).filter((f) => f.t > fight.t);
     vg.fillStyle = "rgba(14,16,22,0.7)";
     vg.fillRect(0, 0, 320, 64);
     outlined(`${left} enemies left`, 12, 22, "#c9ccd6", 13, "left");
-    outlined(s === null ? "the horde is here" : `still to come: ${pack ? `a pack of ${size(1)}, then ` : ""}a horde of ${size(2)}`, 12, 40, "#8b91a1", 12, "left");
-    if (s !== null && s < 8) outlined(`${pack ? "Pack" : "Horde"} in ${Math.ceil(s)}s`, 12, 58, "#f0b429", 13, "left");
+    if (sw.surges.length) {
+      outlined(future.length ? `still to come: ${future.map((f) => `a ${name(f.k)} of ${size(f.k + 1)}`).join(", then ")}` : `the ${name(sw.surges.length - 1)} is here`,
+        12, 40, "#8b91a1", 12, "left");
+    }
+    if (s !== null && s < 8 && future.length) outlined(`${name(future[0].k) === "horde" ? "Horde" : "Pack"} in ${Math.ceil(s)}s`, 12, 58, "#f0b429", 13, "left");
   }
 
   fx = fx.filter((f) => now - f.born < f.life);
@@ -360,6 +416,10 @@ function overlay(now) {
     outlined(f.text, f.x * SCALE, (f.y - k * 20) * SCALE, f.color, f.size * SCALE);
   }
   vg.globalAlpha = 1;
+  if (fadeAt && now - fadeAt < 500) { // the next room fades in
+    vg.fillStyle = `rgba(10,8,16,${1 - (now - fadeAt) / 500})`;
+    vg.fillRect(0, 0, view.width, view.height);
+  }
   if (banner && now - banner.born < 1600) {
     const k = (now - banner.born) / 1600;
     vg.globalAlpha = 1 - k * k;
@@ -370,48 +430,127 @@ function overlay(now) {
 
 function hud() {
   const b = $("fire");
+  $("status").textContent = `${run.t.toFixed(0)}s`;
+  if (!fight) {
+    b.textContent = "…";
+    b.disabled = true;
+    return;
+  }
   const h = fight.hero;
   const ready = canFire(fight) && !auto;
   if (fight.kind === "boss") b.textContent = ready ? `${cls.ability} (Space)` : `${cls.ability} ${Math.floor(h.charge * 100)}%`;
   else b.textContent = fight.swarm.novaUsed ? "Nova used" : ready ? "Nova (Space)" : `Nova ${Math.floor(h.charge * 100)}%`;
   b.disabled = !ready;
-  $("status").textContent = `${fight.t.toFixed(0)}s`;
+}
+
+// After each step: a new room is drawn, a choice shows its doors or buffs.
+function enter() {
+  if (run.room !== fight) fight = run.room;
+  const c = run.choice;
+  $("choice").hidden = !c || auto || run.over;
+  if (!c || auto) return;
+  if ($("options").dataset.at === String(run.i)) return; // already showing
+  $("options").dataset.at = String(run.i);
+  $("choicetext").textContent = c.type === "buff" ? "Pick one buff (it lasts for the rest of the run):" : "A fork in the way. Pick a door:";
+  $("options").replaceChildren(...choiceOptions(run).map((o, k) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    const name = document.createElement("b");
+    name.textContent = o.name;
+    const what = document.createElement("span");
+    what.textContent = o.about;
+    b.append(name, what);
+    b.onclick = () => pick(k);
+    return b;
+  }));
+}
+
+function pick(k) {
+  if (!run.choice) return;
+  runStep(run, { pick: k });
+  handleEvents(run.events);
+  enter();
+}
+
+// the scene while a choice waits: two doors with what is behind them, or a shrine
+function drawChoice(now) {
+  const c = run.choice;
+  if (!c) return;
+  if (c.type === "buff") {
+    g.drawImage(imgs.shrine, 300 - imgs.shrine.width / 2, GROUND - imgs.shrine.height + 4);
+    return;
+  }
+  c.doors.forEach((d, k) => {
+    const x = 290 + k * 90;
+    g.fillStyle = "#1a1622";
+    g.fillRect(x - 22, GROUND - 74, 44, 74);
+    g.beginPath();
+    g.arc(x, GROUND - 74, 22, Math.PI, 0);
+    g.fill();
+    g.strokeStyle = "#6b5a46";
+    g.lineWidth = 3;
+    g.strokeRect(x - 22, GROUND - 74, 44, 74);
+    if (d.kind === "rest") g.drawImage(imgs.campfire, x - imgs.campfire.width / 2, GROUND - imgs.campfire.height);
+    if (d.kind === "shrine") g.drawImage(imgs.shrine, x - 18, GROUND - 40, 36, 36);
+    if (d.kind === "ambush") for (let i = 0; i < 3; i++) sprite(SHEETS.mite, (Math.floor(now / 400) + i) % 2 ? "idle2" : "idle", x - 12 + i * 12, GROUND - (i % 2) * 4, { alpha: 0.85 });
+    if (d.kind === "shortcut") {
+      g.fillStyle = "#f0d264";
+      g.fillRect(x - 12, GROUND - 40, 18, 6);
+      g.beginPath();
+      g.moveTo(x + 6, GROUND - 46);
+      g.lineTo(x + 16, GROUND - 37);
+      g.lineTo(x + 6, GROUND - 28);
+      g.fill();
+    }
+  });
 }
 
 function render(now) {
   backdrop();
-  if (fight) {
-    if (fight.kind === "boss") drawBoss(now);
-    else drawSwarm(now);
-    drawHero(now);
+  if (run) {
+    if (fight?.kind === "boss") drawBoss(now);
+    else if (fight) drawSwarm(now);
+    else drawChoice(now);
+    if (fight) drawHero(now);
+    else sprite(SHEETS[hero.cls], Math.floor(now / 500) % 2 ? "idle2" : "idle", HERO_X, GROUND);
   } else {
     // before the fight: the hero waits, the enemy shows at the null's edge
     sprite(SHEETS[hero.cls], Math.floor(now / 500) % 2 ? "idle2" : "idle", HERO_X, GROUND);
-    if (place.fight === "boss") sprite(bossSheet(), "idle", BOSS_X, GROUND, { alpha: place.place === "gate" ? 0.85 : 0.5 });
-    else for (let i = 0; i < 3; i++) sprite(SHEETS.mite, "idle", 400 + i * 18, GROUND - (i % 2) * 6, { alpha: 0.5 });
+    if (place.fight === "boss") sprite(SHEETS[place.sprite] || SHEETS.warden, "idle", BOSS_X, GROUND, { alpha: place.place === "gate" ? 0.85 : 0.5 });
+    else if (place.fight === "explore") sprite(SHEETS.guardian, "idle", BOSS_X + 20, GROUND, { alpha: 0.45 });
+    else {
+      for (let i = 0; i < 3; i++) sprite(SHEETS.mite, "idle", 400 + i * 18, GROUND - (i % 2) * 6, { alpha: 0.5 });
+      if (place.fight === "waves") sprite(SHEETS.brute, "idle", 440, GROUND, { alpha: 0.45 });
+    }
   }
   vg.clearRect(0, 0, view.width, view.height);
   vg.drawImage(art, 0, 0, W * SCALE, H * SCALE);
-  if (fight) overlay(now);
+  if (run) overlay(now);
   else outlined(`${data.hero.name}'s ${cls.name} · level ${data.xp.level}`, HERO_X * SCALE, 40, "#e4e6ec", 14);
 }
 
 function frame(ts) {
   const dt = Math.min(0.1, (ts - lastTs) / 1000 || 0);
   lastTs = ts;
-  if (fight && !fight.over) {
-    acc += dt * (auto ? RESOLVE_SPEED : 1);
-    while (acc >= DT && !fight.over) {
-      acc -= DT;
-      const fire = auto ? POLICIES.resolve(fight) : pendingFire;
-      pendingFire = false;
-      step(fight, fire);
-      handleEvents(fight.events);
+  if (run && !run.over) {
+    if (run.choice) {
+      acc = 0;
+      if (auto) pick(PICKS.resolve(run)); // Resolve takes the hero's own default
+    } else {
+      acc += dt * (auto ? RESOLVE_SPEED : 1);
+      while (acc >= DT && !run.over && !run.choice) {
+        acc -= DT;
+        const fire = auto ? POLICIES.resolve(fight) : pendingFire;
+        pendingFire = false;
+        runStep(run, { fire });
+        handleEvents(run.events);
+        enter();
+      }
     }
   }
   render(ts);
-  if (fight) hud();
-  if (fight && fight.over && endAt && ts - endAt > 1200 && !sent) {
+  if (run) hud();
+  if (run && run.over && endAt && ts - endAt > 1200 && !sent) {
     sent = true;
     afterFight();
   }
@@ -443,8 +582,9 @@ function failed(err) {
 }
 
 function afterFight() {
-  const win = fight.win;
+  const win = run.win;
   $("controls").hidden = true;
+  $("choice").hidden = true;
   $("after").hidden = false;
   if (!win) {
     $("aftertext").textContent = `Defeated. The card is spent: half XP (+${data.rules.loss}), no loot. Nothing else is lost.`;
@@ -452,7 +592,7 @@ function afterFight() {
     return;
   }
   // loot rolls at the enemies' level: better in the top region and from a gatekeeper
-  $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP` +
+  $("aftertext").textContent = `Victory in ${run.t.toFixed(0)}s: +${data.rules.win} XP` +
     (place.place === "gate" ? `, and ${place.gate} is beaten.` : ".") + " Pick one item to keep:";
   const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level);
   const loot = $("loot");
