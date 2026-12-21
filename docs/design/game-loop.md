@@ -934,3 +934,9 @@ nudge in Claude Code (an async hook's message would reach the agent, not the pla
 about 70–74% at levels 5–14, one region below 85–93%, region 2 opens around level 4.6 and
 region 3 around 9.3 (day 1 and about day 3–4 at 8–10 cards a day). Good play: 84–95%. Learned:
 overlapping bands (1–5, 5–10) left no easy option right after a gate; the bands now don't overlap.
+
+**Final review (Opus):** one real bug, fixed: a fight page opened before a gatekeeper fell (in
+another tab) could win "the gate" again and open the region after next, skipping a gatekeeper.
+Results now name the region they were fought in, and a gatekeeper result for another region is
+refused (reload). Also: passives are picked in order, and the region index is guarded. A full
+200-career run of the check passes.

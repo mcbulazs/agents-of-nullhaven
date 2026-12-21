@@ -232,7 +232,10 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":`+strong+`}`); rec.Code != 400 {
 		t.Errorf("level-4 loot from a level-1 fight: %d", rec.Code)
 	}
-	rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"gate","item":`+strong+`}`)
+	if rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"gate"}`); rec.Code != 409 {
+		t.Errorf("gate without its region: %d", rec.Code)
+	}
+	rec := anna.json("/hero/fight/"+c1+"/result", `{"win":true,"place":"gate","index":0,"item":`+strong+`}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"opened":"The Deprecated Road"`) {
 		t.Fatalf("gate: %d %s", rec.Code, rec.Body)
 	}
@@ -245,6 +248,13 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	if len(d.Places) != 3 || d.Places[0].Region != "The Deprecated Road" || d.Places[0].Level != 5 ||
 		d.Places[1].Place != "below" || d.Places[1].Level != 1 || d.Places[2].Gate != "The Deprecated Knight" {
 		t.Fatalf("places %+v", d.Places)
+	}
+	// A stale page's win against the first gatekeeper doesn't skip the second.
+	if rec := anna.json("/hero/fight/"+c2+"/result", `{"win":true,"place":"gate","index":0}`); rec.Code != 409 {
+		t.Errorf("stale gate: %d %s", rec.Code, rec.Body)
+	}
+	if h, _ := e.st.HeroState(t.Context(), p.ID); h.Region != 1 {
+		t.Errorf("region skipped to %d", h.Region)
 	}
 	page := anna.do("GET", "/hero", "").Body.String()
 	if !strings.Contains(page, "The Deprecated Knight") || !strings.Contains(page, `class="top"><b>The Deprecated Road`) {
@@ -267,6 +277,13 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	}
 	if rec := anna.do("POST", "/hero/passive", "passive=thick"); rec.Code != 400 {
 		t.Errorf("a level-10 passive at 5: %d", rec.Code)
+	}
+	// Level 10, but the level-5 pick comes first.
+	if err := e.st.RecordFight(t.Context(), p.ID, store.CardKey{Session: "x", Turn: "z"}, store.FightResult{Win: true, XP: 2000}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := anna.do("POST", "/hero/passive", "passive=thick"); rec.Code != 400 {
+		t.Errorf("level-10 pick before level 5's: %d", rec.Code)
 	}
 	if rec := anna.do("POST", "/hero/passive", "passive=iron"); rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=passive" {
 		t.Fatalf("pick: %d %s", rec.Code, rec.Header().Get("Location"))

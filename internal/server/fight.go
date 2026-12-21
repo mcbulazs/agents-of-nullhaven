@@ -65,6 +65,7 @@ type fightHero struct {
 // below it (easier, weaker loot), or the top region's gatekeeper (opens the next region).
 type fightPlace struct {
 	Place      string  `json:"place"` // "top", "below" or "gate"
+	Index      int     `json:"index"` // the region's place on the ladder, sent back with the result
 	Region     string  `json:"region"`
 	Far        string  `json:"far"`   // the backdrop
 	Fight      string  `json:"fight"` // "boss" or "swarm"
@@ -80,7 +81,7 @@ func placesFor(h store.HeroState, kind string, level int) []fightPlace {
 	top := min(h.Region, len(regions)-1)
 	at := func(place string, i int) fightPlace {
 		el := fight.EnemyLevel(i, level)
-		return fightPlace{Place: place, Region: regions[i].Name, Far: regions[i].Far, Fight: kind,
+		return fightPlace{Place: place, Index: i, Region: regions[i].Name, Far: regions[i].Far, Fight: kind,
 			Difficulty: fight.Difficulty(h.Class, el), Level: el}
 	}
 	out := []fightPlace{at("top", top)}
@@ -89,7 +90,7 @@ func placesFor(h store.HeroState, kind string, level int) []fightPlace {
 	}
 	if d, gl, ok := fight.GateDifficulty(h.Class, top); ok {
 		g := regions[top].Gate
-		out = append(out, fightPlace{Place: "gate", Region: regions[top].Name, Far: regions[top].Far, Fight: "boss",
+		out = append(out, fightPlace{Place: "gate", Index: top, Region: regions[top].Name, Far: regions[top].Far, Fight: "boss",
 			Difficulty: d, Level: gl, Gate: g.Name, Sprite: g.Sprite})
 	}
 	return out
@@ -249,6 +250,7 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		Win   bool            `json:"win"`
 		Item  json.RawMessage `json:"item"`
 		Place string          `json:"place"` // "top" (the default), "below" or "gate"
+		Index *int            `json:"index"` // the region fought in; required for a gatekeeper
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<10)
 	dec := json.NewDecoder(r.Body)
@@ -291,9 +293,15 @@ func (s *Server) postFightResult(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, "no such place to fight")
 		return
 	}
+	// A page opened before a gatekeeper fell (another tab) names an older region: its result
+	// must not count against the next gatekeeper, which would skip a region.
+	if (in.Index != nil && *in.Index != place.Index) || (place.Place == "gate" && in.Index == nil) {
+		httpError(w, http.StatusConflict, "the regions changed since this page opened: reload it")
+		return
+	}
 	opens, opened := 0, ""
-	if place.Place == "gate" && in.Win {
-		opens = h.Region + 1
+	if place.Place == "gate" && in.Win && place.Index+1 < len(fight.Regions()) {
+		opens = place.Index + 1
 		opened = fight.Regions()[opens].Name
 	}
 	slot, item := "", ""
@@ -345,7 +353,8 @@ func (s *Server) postPassive(w http.ResponseWriter, r *http.Request) {
 	}
 	ps, nth, ok := fight.FindPassive(h.Class, r.PostFormValue("passive"))
 	level, _, _ := fight.Level(h.XP)
-	if !ok || level < fight.PassiveLevels()[nth] {
+	_, before := h.Passives[nth-1]
+	if !ok || level < fight.PassiveLevels()[nth] || (nth > 0 && !before) {
 		http.Error(w, "not a passive this hero can pick", http.StatusBadRequest)
 		return
 	}
