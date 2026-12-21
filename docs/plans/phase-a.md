@@ -272,3 +272,61 @@ Tasks (commit each, tests green in `docker compose run --rm test`):
   checked unchanged (tests assert no level, XP or item text there).
 - **A6.6** Docs (game-loop.md 12, colleague-test.md what to tell players, README), memory, then
   the final review on the most capable model, push, deploy note.
+
+## Step 7 · A reason to come back
+Why (user, 2026-12-21, after step 6 went live): "the game is still pretty flat so I don't think
+anyone is gonna come back". Every card is the same standalone fight with no goal, and levels
+only grow numbers; a "nobody returned" result now couldn't tell a weak agent link from a thin
+game. So before the day-5/day-10 count starts, the cheapest pieces of game-loop.md 5.0: a goal
+(regions behind gatekeepers), a real choice per card (top region or one below), and something
+new at levels 5 and 10. User's picks: **3 regions, each card in the top unlocked one or the one
+below**; **class passives, 1 of 3 at levels 5 and 10**; **no nudge** in Claude Code (an async
+hook's message would reach the agent, not the player; a sync Stop hook could show it, but the
+user said no).
+
+Done when: the hero page shows the region ladder and the next gatekeeper; a card's fight page
+offers the top region or the one below, and the gatekeeper; beating a gatekeeper opens the next
+region; at levels 5 and 10 the hero page asks for 1 of 3 passives, which change the fight;
+the career check holds the targets below.
+
+Design (choices made from game-loop.md 5.0; change freely):
+- **Regions** (names and numbers in `rules.json`, shared by Go and the career check), each a
+  band of enemy levels: **1 The Green Margin** (levels 1–5), **2 The Deprecated Road** (5–10),
+  **3 Null's Edge** (10 and up, no cap until more regions exist). Enemy level = the hero's
+  level held inside the region's band, so the top region keeps pace (the step 6 curve, ~65–75%
+  on Resolve) until the hero outgrows it; one region below is the easy option (~90%), with
+  weaker loot. Loot rolls at the enemy level, so the top region drops better items.
+- **Gatekeepers:** a Boss fight at the region's top level plus a margin (one per region:
+  Warden of the Margin, the Deprecated Knight; Null's Edge has none yet). Any card can be spent
+  on it, whatever its kind (5.0: never gated on a kind); a loss spends the card as usual (half
+  XP), try again with another. A win opens the next region and gives loot. The page shows the
+  level it's meant for; it's never locked.
+- **Passives:** at levels 5 and 10, pick 1 of 3 per class (6 per class, 18 in all; engine
+  rules, no new buttons, e.g. Blade: Cleave also hits the next enemy; Bow: the first shot
+  crits; Spark: Flare charges faster). Kept per hero; a class change keeps the picks of the
+  new class empty until chosen (picks are per class). Not picking doesn't block fighting.
+- **Server checks** (client still trusted): the region is unlocked, the gatekeeper is the
+  current one, the item fits the enemy level of the region fought, a passive is one of the
+  three for that class and level and not already picked.
+- **Look:** each region tints the backdrop; each gatekeeper is the Warden sprite recoloured.
+- **Rule 7:** regions opened and passives grow with cards, so with work: owner's /hero only;
+  public pages and the home list stay unchanged (tested).
+- **Deleting:** Leave deletes regions and passives; Delete my reports keeps them (like XP).
+
+Tasks (commit each, tests green):
+- **A7.1** Rules: regions, gatekeepers and passives in `rules.json` and the engine (passives in
+  `heroStats` and the fight); Go mirror (regions, enemy level, gatekeeper level, passive
+  lists); item check at the enemy level. The career check plays the ladder (top region, the
+  gatekeeper once at its level, random passives) and checks: top region 60–80% on Resolve,
+  one below at least 85%, region 2 open around level 5 and region 3 around level 10,
+  corners within 12 points per class. Tests.
+- **A7.2** Store: migration 008 (players.region, `hero_passives`); recording a gatekeeper win
+  opens the next region in the same transaction; pick a passive once; deleted on Leave. Tests.
+- **A7.3** Server: fight data gains the region choices and the gatekeeper; the result body
+  gains `region` and `gate`, checked; `POST /hero/passive`; hero page: region ladder, next
+  gatekeeper, passive pick, passives shown. Tests (including public pages unchanged).
+- **A7.4** Fight page: choose the region or the gatekeeper before Start, tinted backdrop and
+  gatekeeper sprite, passives in the hero, "Region opened" on the end screen. Smoke test plays
+  a top-region card, a lower-region card and a gatekeeper.
+- **A7.5** Docs (game-loop.md 12, colleague-test.md), memory, final review on the most capable
+  model, then ask before pushing.
