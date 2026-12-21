@@ -13,6 +13,7 @@ import (
 
 	"github.com/mcbulazs/tokenworks/internal/auth"
 	"github.com/mcbulazs/tokenworks/internal/encounter"
+	"github.com/mcbulazs/tokenworks/internal/fight"
 	"github.com/mcbulazs/tokenworks/internal/store"
 	"github.com/mcbulazs/tokenworks/internal/turns"
 )
@@ -37,6 +38,11 @@ type pageCard struct {
 	Reason      string
 	Helpers     int
 	End         time.Time
+	// The fight (step 6): ID names the card in /hero/fight/{id}; Fight is what it plays as.
+	ID, Fight   string
+	Key         store.CardKey
+	Fought, Won bool
+	enc         encounter.Kind
 }
 
 type playerPage struct {
@@ -93,7 +99,8 @@ func (s *Server) heroOf(name string, reports []store.Report) (pos encounter.Posi
 		if reason != "" {
 			reason = strings.ToUpper(reason[:1]) + reason[1:]
 		}
-		pc := pageCard{Kind: c.Kind.String(), Reason: reason, Helpers: c.Helpers, End: t.End}
+		pc := pageCard{Kind: c.Kind.String(), Reason: reason, Helpers: c.Helpers, End: t.End,
+			ID: cardID(t.Session, t.ID), Fight: fight.Kind(c.Kind), Key: store.CardKey{Session: t.Session, Turn: t.ID}, enc: c.Kind}
 		if c.Twist != encounter.None {
 			pc.Twist = c.Twist.String()
 		}

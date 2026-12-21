@@ -43,13 +43,18 @@ func (s *Server) getHome(w http.ResponseWriter, r *http.Request) {
 
 // html renders a page with the headers every game page gets.
 func (s *Server) html(w http.ResponseWriter, t *template.Template, data any) {
+	s.htmlCSP(w, t, data, cspHeader)
+}
+
+// htmlCSP is html with another Content-Security-Policy (the fight page runs scripts).
+func (s *Server) htmlCSP(w http.ResponseWriter, t *template.Template, data any, csp string) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Content-Security-Policy", cspHeader)
+	h.Set("Content-Security-Policy", csp)
 	if err := t.Execute(w, data); err != nil {
 		s.internal(w, err)
 	}

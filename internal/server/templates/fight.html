@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>{{.Card.Kind}} · {{.Name}}'s hero · Agents of Nullhaven</title>
+<style>{{template "css"}}
+  #stage { width: 100%; max-width: 960px; aspect-ratio: 2 / 1; display: block; background: #0d0e13; border-radius: 8px; image-rendering: pixelated; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .loot { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .loot button { text-align: left; width: 100%; border-color: #2a2d38; background: #1c1e26; color: #dcdfe6; }
+  .loot button b { display: block; }
+  .r-rare { color: #6fa8ff; } .r-epic { color: #c99bff; } .r-common { color: #c9ccd6; }
+  [hidden] { display: none !important; }
+  main.wide { max-width: 1000px; }
+</style>
+</head>
+<body>
+<main class="wide">
+<p><a href="/hero">← {{.Name}}'s hero</a></p>
+<h1><span class="k-{{.Card.Kind}}" style="color: var(--k)">{{.Card.Kind}}</span></h1>
+<p>{{.Card.Reason}}{{if ne .Card.Kind "Boss"}}{{if ne .Card.Kind "Swarm"}} <span class="dim">· plays as a {{if eq .Card.Fight "boss"}}Boss{{else}}Swarm{{end}} fight until {{.Card.Kind}} fights exist</span>{{end}}{{end}}</p>
+{{if not .Data}}
+<h2>Pick your hero's class</h2>
+<p>Your agent's work sets your hero's personality; the class is yours. You can change it later on your hero's page (level and loot stay).</p>
+<form method="post" action="/hero/class">
+<input type="hidden" name="card" value="{{.Card.ID}}">
+<div class="loot">
+{{range .Classes}}<button type="submit" name="class" value="{{.Key}}" class="plain"><b>{{.Name}}</b>{{.About}}</button>
+{{end}}</div>
+</form>
+{{else}}
+<script type="application/json" id="fight-data">{{.Data}}</script>
+<canvas id="stage" width="960" height="480"></canvas>
+<div id="setup" class="bar">
+  <span>Stance:</span>
+  <label><input type="radio" name="stance" value="careful"> Careful</label>
+  <label><input type="radio" name="stance" value="steady" checked> Steady</label>
+  <label><input type="radio" name="stance" value="allin"> All-in</label>
+  <button id="start" type="button" class="primary">Fight</button>
+  <span class="dim" id="hint"></span>
+</div>
+<div id="controls" class="bar" hidden>
+  <button id="fire" type="button" class="primary" disabled>Ability</button>
+  <button id="resolve" type="button" class="plain">Resolve</button>
+  <span class="dim" id="status"></span>
+</div>
+<div id="after" hidden>
+  <p id="aftertext"></p>
+  <div class="loot" id="loot"></div>
+  <p id="saved" class="dim"></p>
+  <p><a id="back" href="/hero" hidden><button type="button" class="primary">Back to your hero</button></a></p>
+</div>
+<script type="module" src="/fight/fight.js"></script>
+{{end}}
+</main>
+</body>
+</html>
