@@ -106,8 +106,8 @@ that page is a 404.</p>
 
 
 <h2>My data</h2>
-<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP and
-items, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
+<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP,
+items, regions opened and passives, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
 them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a></p>
 <details>
 <summary>{{len .Reports}} reports</summary>
@@ -122,7 +122,7 @@ them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/de
 <form method="post" action="/hero/leave">
 <p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
 <button>Leave and delete everything</button></p>
-<p class="dim">Deletes your hero (class, XP, items, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+<p class="dim">Deletes your hero (class, XP, items, regions, passives, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
 </form>
 </div>
 

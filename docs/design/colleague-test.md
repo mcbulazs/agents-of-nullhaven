@@ -9,7 +9,9 @@ What they get: a GitHub sign-in, a hero page with their hero's personality, a ca
 finished agent turn with its one-line reason, "My computers" (add one with a one-time install
 code, remove one), "My data" and delete buttons, a public or private checkbox for the hero, and
 (since step 6) a **Fight** button on every card: pick a class, fight the card once, win XP,
-levels and loot that stay with the hero. No guild yet, and Explore and Waves cards play as Boss
+levels and loot that stay with the hero; since step 7, three regions behind gatekeepers (fight
+each card in the top region or the easier one below, or spend it on the gatekeeper) and a
+passive to pick at levels 5 and 10. No guild yet, and Explore and Waves cards play as Boss
 and Swarm fights for now: this is a test of the core idea, not the game.
 
 ## Before telling colleagues (the operator)
@@ -73,7 +75,8 @@ links are already gone. Step 3 fixes it.
 > your last 3 turns so your hero starts with cards, default no.
 >
 > I keep your GitHub id and user name, nothing else from GitHub. Look at your hero whenever you
-> like, and press Fight on a card to play it (each card once; your hero keeps its XP and loot). I'll ask you three quick
+> like, and press Fight on a card to play it (each card once; your hero keeps its XP and loot).
+> Beat a region's gatekeeper to open the next one. I'll ask you three quick
 > questions in a few days. Removing it: the "Leave" button on your hero page deletes everything,
 > then delete the three `tw-hook` lines from Claude Code's `settings.json`.
 
@@ -177,7 +180,7 @@ build from GitHub Actions. No Umami script: the pages stay free of analytics.
 Per player: the name, the **GitHub numeric id and user name** (nothing else from GitHub: no
 email, no repos; the OAuth token is used once at sign-in and dropped), whether the hero is
 public, the computers' token hashes, the work reports (counts only, 30 days), and the hero's
-game side: class, XP, items, and which cards were won or lost (no times; a card's result goes
+game side: class, XP, items, regions opened, passives, and which cards were won or lost (no times; a card's result goes
 when its report does). Logins are a
 cookie, 30 days, sliding. "Leave and delete everything" deletes all of it, the GitHub id and
 user name included.

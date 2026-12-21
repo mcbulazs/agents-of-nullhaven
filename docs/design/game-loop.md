@@ -904,3 +904,33 @@ cards, cross-site posts, junk bodies, the served files, nothing on public pages)
 Playwright smoke test (`tools/fightdemo` + `tools/shot/fight.mjs`) that plays a Boss and a
 Swarm card to the loot pick on desktop and mobile with no page errors.
 
+
+### Step 7 · A reason to come back (2026-12-21)
+
+**Why:** the user, after step 6 went live: "the game is still pretty flat so I don't think
+anyone is gonna come back". Every card was the same fight with no goal. User's picks: three
+regions, each card in the top region or the one below; class passives at levels 5 and 10; no
+nudge in Claude Code (an async hook's message would reach the agent, not the player).
+
+**Built** (A7.1 to A7.4):
+- **Regions** (`rules.json`): The Green Margin (levels 1–4), The Deprecated Road (5–9), Null's
+  Edge (10+). Enemies match the hero's level held inside the band, so the top region keeps pace
+  and a region the hero has outgrown is the easy option. Loot rolls at the enemies' level.
+- **Gatekeepers:** Warden of the Margin (a stone golem) and The Deprecated Knight, a Boss at the
+  band's top level ×1.35 and ×1.15. Any card can challenge one, whatever its kind; a loss only
+  spends the card; a win opens the next region. Shown on the hero page as the next goal.
+- **Passives:** 1 of 3 per class at levels 5 and 10 (18 in all), engine rules only (stats,
+  a third potion, stronger potions, fury, a first-shot crit, dodge, a starting charge). Kept per
+  class, so switching class leaves the other class's picks waiting.
+- **Fight page:** choose the place before Start; each region has its own backdrop, each
+  gatekeeper its own sprite; the Bow has its own art now.
+- **Art:** 9 FLUX images (5 kept: Bow, golem, knight, two backdrops; one prompt hit Cloudflare's
+  false NSFW filter and was reworded), baked to pixels by `proto/battle/tools/bake_lane.py`.
+  The backdrops are single wide strips: the fight page doesn't scroll, so nothing needs tiling.
+- **Rule 7:** regions and passives grow with cards, so they show on the owner's page only.
+
+**Tuned** with the career check (which now plays the ladder): difficulty growth 0.26 a level
+(from 0.23: passives and better loot made heroes stronger). On Resolve the top region wins
+about 70–74% at levels 5–14, one region below 85–93%, region 2 opens around level 4.6 and
+region 3 around 9.3 (day 1 and about day 3–4 at 8–10 cards a day). Good play: 84–95%. Learned:
+overlapping bands (1–5, 5–10) left no easy option right after a gate; the bands now don't overlap.
