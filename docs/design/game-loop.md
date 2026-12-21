@@ -995,3 +995,11 @@ place and level band) or `tokenworks fightlog -json -last 200` (the entries, to 
 balancing session). "My data" says so. The user waved off the productivity-tracker concern for
 game data like this ("drop this productivity tracker bullshit"); rule 2 still covers work stats.
 
+**Level-ups felt (2026-12-21, the user asked "does XP do anything?"):** enemies no longer match
+the hero's level exactly. Over each level their strength swings 4 levels: 2 below the hero's
+level right after a level-up, 2 above just before the next (`difficulty.trail` in rules.json,
+`fight.TrailLevel`), held inside the region's band. The average is unchanged, so the step 7
+and step 8 targets hold; on Resolve at levels 5–14 fights in the first third of a level win
+78%, in the last third 61%. Gatekeepers and loot levels are unchanged. The fight page's hint
+says when enemies are still weak or have caught up.
+

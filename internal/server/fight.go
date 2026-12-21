@@ -84,7 +84,7 @@ func placesFor(h store.HeroState, kind string, level int) []fightPlace {
 	at := func(place string, i int) fightPlace {
 		el := fight.EnemyLevel(i, level)
 		return fightPlace{Place: place, Index: i, Region: regions[i].Name, Far: regions[i].Far, Fight: kind,
-			Difficulty: fight.Difficulty(h.Class, el), Level: el}
+			Difficulty: fight.RegionDifficulty(h.Class, i, h.XP), Level: el}
 	}
 	out := []fightPlace{at("top", top)}
 	if top > 0 {

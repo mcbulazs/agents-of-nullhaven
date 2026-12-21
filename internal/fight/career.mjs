@@ -25,7 +25,12 @@ if (process.env.KTUNE) for (const t of process.env.KTUNE.split(",")) {
 const N = Number(process.env.N || 200);
 const CARDS = Number(process.env.CARDS || 80);
 
+if (process.env.TRAIL) rules.difficulty.trail = Number(process.env.TRAIL);
+
 export function levelOf(xp) {
+  return levelInfo(xp).level;
+}
+function levelInfo(xp) {
   let level = 1;
   let need = rules.levels.first;
   while (xp >= need) {
@@ -33,11 +38,17 @@ export function levelOf(xp) {
     level++;
     need = rules.levels.first + rules.levels.step * (level - 1);
   }
-  return level;
+  return { level, into: xp, need };
 }
 const difficulty = (cls, level) => rules.difficulty.start * (1 + rules.difficulty.per * rules.difficulty.cls[cls] * (level - 1));
-// step 7: the enemy level of a region for a hero of this level, and a gatekeeper's difficulty
+// step 7: the enemy level of a region for a hero of this level (loot), and a gatekeeper's difficulty
 export const enemyLevel = (region, level) => Math.max(region.lo, region.hi ? Math.min(level, region.hi) : level);
+// the enemies' strength level: trailing the hero after a level-up (fight.TrailLevel), held in the band
+const trailLevel = (xp) => {
+  const { level, into, need } = levelInfo(xp);
+  return level - (rules.difficulty.trail || 0) * (0.5 - into / need);
+};
+const regionLevel = (region, xp) => Math.max(region.lo, region.hi ? Math.min(trailLevel(xp), region.hi) : trailLevel(xp));
 const gateDifficulty = (cls, region) => difficulty(cls, region.hi) * region.gate.mul;
 
 const BANDS = [[1, 2], [3, 4], [5, 8], [9, 14], [15, 99]];
@@ -76,7 +87,7 @@ function career(cls, corner, seed0, policy) {
       }
     } else {
       const el = enemyLevel(top, hero.level);
-      res = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, el) });
+      res = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, regionLevel(top, xp)) });
       lootLevel = el;
       const b = out[band(hero.level)];
       b.n++;
@@ -89,6 +100,13 @@ function career(cls, corner, seed0, policy) {
         kinds[k].win += res.win;
       }
       if (hero.level >= 5 && hero.level <= 14) {
+        const { into, need } = levelInfo(xp);
+        const phase = into < need / 3 ? "fresh" : into >= (2 * need) / 3 ? "late" : null;
+        if (phase) {
+          kinds[phase] ??= { win: 0, n: 0, t: 0 };
+          kinds[phase].n++;
+          kinds[phase].win += res.win;
+        }
         for (const k of [kind, twist ? "twisted" : "plain"]) {
           kinds[k].n++;
           kinds[k].win += res.win;
@@ -97,7 +115,7 @@ function career(cls, corner, seed0, policy) {
       }
       if (open > 0) {
         const below = rules.regions[open - 1];
-        const lr = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, enemyLevel(below, hero.level)) });
+        const lr = play({ seed, kind, twist, hero: { ...hero }, difficulty: difficulty(cls, regionLevel(below, xp)) });
         low.n++;
         low.win += lr.win;
       }

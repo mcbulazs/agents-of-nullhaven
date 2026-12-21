@@ -40,9 +40,9 @@ export const RUN = {
   // personality suits a kind (quick heroes do well in Explore and Waves); rule 7 keeps the
   // corners close
   kinds: {
-    boss: { at1: 0.983, per: -0.0106, cls: { blade: 1.044, bow: 0.962, spark: 1.025 }, quick: 0.03, direct: 0 },
-    swarm: { at1: 0.9, per: 0.072, cls: { blade: 1.017, bow: 0.976, spark: 0.97 }, quick: 0, direct: 0 },
-    explore: { at1: 1.395, per: -0.0158, cls: { blade: 1.054, bow: 0.955, spark: 0.984 }, quick: 0.068, direct: 0 },
+    boss: { at1: 0.983, per: -0.0106, cls: { blade: 1.044, bow: 0.962, spark: 1.035 }, quick: 0.03, direct: 0 },
+    swarm: { at1: 0.9, per: 0.072, cls: { blade: 1.017, bow: 0.976, spark: 0.95 }, quick: 0, direct: 0 },
+    explore: { at1: 1.395, per: -0.0158, cls: { blade: 1.054, bow: 0.955, spark: 0.995 }, quick: 0.068, direct: 0 },
     waves: { at1: 0.75, per: 0.036, cls: { blade: 1.1, bow: 0.845, spark: 1.085 }, quick: 0.075, direct: -0.047 },
   },
   explore: {

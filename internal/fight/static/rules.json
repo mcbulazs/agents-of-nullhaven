@@ -10,7 +10,7 @@
   },
   "difficulty": {
     "start": 0.85,
-    "per": 0.26,
+    "per": 0.26, "trail": 4,
     "cls": {
       "blade": 1.12,
       "bow": 0.97,

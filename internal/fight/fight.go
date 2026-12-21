@@ -62,6 +62,7 @@ type Rules struct {
 	Difficulty struct {
 		Start float64            `json:"start"`
 		Per   float64            `json:"per"`
+		Trail float64            `json:"trail"` // levels the enemies fall behind at a level-up (TrailLevel)
 		Cls   map[string]float64 `json:"cls"`
 	} `json:"difficulty"`
 	Regions       []Region               `json:"regions"`
@@ -140,12 +141,34 @@ func Level(xp int) (level, into, need int) {
 }
 
 // Difficulty is the engine's enemy strength for a hero of this class and level.
-func Difficulty(class string, level int) float64 {
+func Difficulty(class string, level int) float64 { return difficulty(class, float64(level)) }
+
+func difficulty(class string, level float64) float64 {
 	c, ok := rules.Difficulty.Cls[class]
 	if !ok {
 		c = 1
 	}
-	return rules.Difficulty.Start * (1 + rules.Difficulty.Per*c*float64(level-1))
+	return rules.Difficulty.Start * (1 + rules.Difficulty.Per*c*(level-1))
+}
+
+// TrailLevel is the level the enemies fight at for a hero with this much XP: they swing
+// difficulty.trail levels over each level, from trail/2 below the hero's level right after a
+// level-up to trail/2 above it just before the next, so a level-up is felt (a run of easier
+// fights) and the average stays at the hero's level.
+func TrailLevel(xp int) float64 {
+	level, into, need := Level(xp)
+	return float64(level) - rules.Difficulty.Trail*(0.5-float64(into)/float64(need))
+}
+
+// RegionDifficulty is the enemies' strength in a region for a hero of this class and XP: the
+// trailing level held inside the region's band.
+func RegionDifficulty(class string, region, xp int) float64 {
+	r := rules.Regions[region]
+	lv := TrailLevel(xp)
+	if r.Hi > 0 {
+		lv = min(lv, float64(r.Hi))
+	}
+	return difficulty(class, max(lv, float64(r.Lo)))
 }
 
 // Kind is the fight a card plays as, run.js's kind: "explore", "waves", "swarm" or "boss"

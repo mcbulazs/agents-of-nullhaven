@@ -135,7 +135,9 @@ function choosePlace(p) {
 }
 function hintFor(p) {
   if (p.place === "gate") return `The gatekeeper of ${p.region}, a Boss at level ${p.level}: beat it and the next region opens. Losing only spends the card.`;
-  const lvl = `Enemies at level ${p.level}${p.place === "below" ? ", loot to match" : ""}. `;
+  const fresh = data.xp.into < data.xp.need / 3;
+  const lvl = `Enemies at level ${p.level}${p.place === "below" ? ", loot to match" : ""}` +
+    (fresh ? " (still weak: you just levelled up). " : data.xp.into >= (2 * data.xp.need) / 3 ? " (they've caught up: level up soon). " : ". ");
   const twist = data.twist ? ` Twist: ${TWIST[data.twist]}.` : "";
   const how = {
     boss: `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`,

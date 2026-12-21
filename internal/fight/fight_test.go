@@ -165,3 +165,17 @@ func TestPassivesMatchJS(t *testing.T) {
 		t.Error("bow found a blade passive")
 	}
 }
+
+func TestTrailLevel(t *testing.T) {
+	first := rules.Levels.First
+	// right after a level-up the enemies fall behind, then catch up over the level
+	if got := TrailLevel(first); got != 2-rules.Difficulty.Trail/2 {
+		t.Errorf("just levelled to 2: %v", got)
+	}
+	if TrailLevel(first-1) <= TrailLevel(first) {
+		t.Error("a level-up should drop the enemies' level")
+	}
+	if d := RegionDifficulty("bow", 0, 0); d != Difficulty("bow", 1) {
+		t.Errorf("a new hero meets level 1 enemies: %v", d)
+	}
+}
