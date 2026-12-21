@@ -25,6 +25,12 @@ var heroFuncs = template.FuncMap{
 	"when": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
 	"dotX": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
 	"dotY": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
+	"pct": func(a, b int) int {
+		if b <= 0 {
+			return 0
+		}
+		return min(100, a*100/b)
+	},
 }
 
 var playerTmpl = template.Must(template.New("player.html").Funcs(heroFuncs).
@@ -62,7 +68,16 @@ type playerPage struct {
 	Operator   string
 	ProtoURL   string
 	Retention  int // days
+	// The game side (step 6): only on the owner's page, never on the public one (rule 7).
+	Class             string // "" before the first fight
+	ClassName         string
+	Classes           []classChoice
+	Level, Into, Need int
+	Items             []heroItem
+	Waiting           int // cards not fought yet
 }
+
+type heroItem struct{ Slot, Name, Rarity, Says string }
 
 // maxCards is how many cards the page lists.
 const maxCards = 60
@@ -137,6 +152,10 @@ func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
 			pg.Notice = "Removed a computer: it can't send reports any more. Its past cards stay with your hero."
 		case "public":
 			pg.Notice = "Saved."
+		case "fought":
+			pg.Notice = "That card has been fought already: every card is fought once."
+		case "class":
+			pg.Notice = "Class changed. Your level and items stay; your weapon follows the new class."
 		}
 	})
 }
@@ -158,6 +177,10 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
 	page.Position, page.Cards = s.heroOf(p.Name, reports)
 	page.Corner, page.Tendencies = describe(page.Position, len(reports))
+	if err := s.gameSide(ctx, p, &page); err != nil {
+		s.internal(w, err)
+		return
+	}
 	if n := len(page.Cards); n > maxCards {
 		page.More, page.Cards = n-maxCards, page.Cards[:maxCards]
 	}

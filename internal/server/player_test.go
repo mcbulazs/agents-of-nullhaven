@@ -174,7 +174,7 @@ func TestSignUpAndHero(t *testing.T) {
 
 	rec := anna.do("GET", "/hero", "")
 	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "Training") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
+	if rec.Code != 200 || !strings.Contains(body, "No cards yet") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
 		t.Fatalf("empty hero page: %d\n%s", rec.Code, body)
 	}
 	if strings.Contains(body, "/p/") || strings.Contains(body, "pl_") {
@@ -191,7 +191,7 @@ func TestSignUpAndHero(t *testing.T) {
 	}
 
 	body = anna.do("GET", "/hero", "").Body.String()
-	for _, want := range []string{"anna's hero", "class=\"card k-", "Op Erator", "/proto/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
+	for _, want := range []string{"anna's hero", "class=\"card k-", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("anna's page lacks %q", want)
 		}

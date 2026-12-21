@@ -184,3 +184,30 @@ func (b *browser) json(path, body string) *httptest.ResponseRecorder {
 	}
 	return b.take(b.e.serve(req))
 }
+
+// The game side stays on the owner's page: a public hero shows no level, XP, items or fights.
+func TestFightsStayPrivate(t *testing.T) {
+	e, anna := fightSetup(t)
+	c1 := cardID("a50df38e-1111", "p-1")
+	anna.do("POST", "/hero/class", "class=bow")
+	anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":{"slot":"weapon","name":"Keen Longbow","rarity":"common","stats":{"power":0.05}}}`)
+	anna.do("POST", "/hero/public", "public=on")
+
+	own := anna.do("GET", "/hero", "").Body.String()
+	for _, want := range []string{"Bow</b> · level 1", "100 / 150", "Keen Longbow", "1 to fight", `class="result won"`} {
+		if !strings.Contains(own, want) {
+			t.Errorf("own page lacks %q", want)
+		}
+	}
+	for _, path := range []string{"/h/anna", "/"} {
+		body := e.do("GET", path, "").Body.String()
+		if !strings.Contains(body, "anna") {
+			t.Fatalf("%s doesn't list anna", path)
+		}
+		for _, leak := range []string{"level", "XP", "Longbow", ">won<", "to fight", "/hero/fight/"} {
+			if strings.Contains(body, leak) {
+				t.Errorf("%s shows %q", path, leak)
+			}
+		}
+	}
+}

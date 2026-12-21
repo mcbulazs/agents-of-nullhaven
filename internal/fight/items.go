@@ -3,6 +3,7 @@ package fight
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
@@ -76,4 +77,38 @@ func Reweapon(raw string, class string) string {
 	}
 	b, _ := json.Marshal(it)
 	return string(b)
+}
+
+// Says describes an item the way static/items.js does.
+func (it Item) Says() string {
+	var parts []string
+	for _, k := range []string{"power", "guard", "speed", "focus", "hp"} {
+		v, ok := it.Stats[k]
+		if !ok {
+			continue
+		}
+		pct := func(x float64) int { return int(math.Round(x * 100)) }
+		switch k {
+		case "power":
+			parts = append(parts, fmt.Sprintf("+%d%% damage", pct(v)))
+		case "guard":
+			parts = append(parts, fmt.Sprintf("−%d%% damage taken", pct(v)))
+		case "speed":
+			parts = append(parts, fmt.Sprintf("+%d%% attack speed", pct(v)))
+		case "focus":
+			parts = append(parts, fmt.Sprintf("+%d%% charge, +%d%% crit", pct(v), pct(v/3)))
+		case "hp":
+			parts = append(parts, fmt.Sprintf("+%d%% HP", pct(v)))
+		}
+	}
+	if s, ok := effectSays[it.Effect]; ok {
+		parts = append(parts, s)
+	}
+	return strings.Join(parts, ", ")
+}
+
+var effectSays = map[string]string{
+	"opener":     "first hit of a fight deals double damage",
+	"secondwind": "once a fight, heals 15% when HP drops below 25%",
+	"steady":     "below 30% HP the hero turns patient: takes 20% less damage, drinks sooner",
 }

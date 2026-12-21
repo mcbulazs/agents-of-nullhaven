@@ -1,1 +1,446 @@
-// Placeholder until A6.4: the fight page's script.
+// The fight page (docs/plans/phase-a.md step 6): one card's fight with the player's own hero,
+// in a very basic lane look (the sprites from the art test, art/). The engine decides
+// everything; this file only draws it and sends the result once.
+import { DT, CLASSES, POLICIES, createFight, step, canFire, alive, nextSurge } from "./engine.js";
+import { EPICS, describe, itemChoices } from "./items.js";
+
+const $ = (id) => document.getElementById(id);
+const data = JSON.parse($("fight-data").textContent);
+
+// ------------------------------------------------------------------ the stage
+// Drawn at 480×270 art pixels, blown up 2× without smoothing; text goes on the big canvas.
+const W = 480, H = 270, GROUND = 236, HERO_X = 104, BOSS_X = 372, SCALE = 2;
+const view = $("stage");
+const vg = view.getContext("2d");
+const art = document.createElement("canvas");
+art.width = W;
+art.height = H;
+const g = art.getContext("2d");
+vg.imageSmoothingEnabled = false;
+g.imageSmoothingEnabled = false;
+
+const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+const meta = await (await fetch("/fight/art/sheets.json")).json();
+const imgs = {};
+for (const k of ["blade", "spark", "warden", "mite", "far", "treeline"]) imgs[k] = await load(`/fight/art/${k}.png`);
+
+const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+function sheet(key, tint) {
+  const m = meta[key], names = meta._frames[key] || meta._frames.hero;
+  const frames = {};
+  names.forEach((n, i) => {
+    const c = canvasOf(m.w, m.h);
+    const cg = c.getContext("2d");
+    cg.drawImage(imgs[key], i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
+    if (tint) { // the Bow's stand-in until it has art: the spark, recoloured
+      cg.globalCompositeOperation = "source-atop";
+      cg.fillStyle = tint;
+      cg.fillRect(0, 0, m.w, m.h);
+    }
+    frames[n] = c;
+  });
+  return { ...m, frames };
+}
+const SHEETS = {
+  blade: sheet("blade"), spark: sheet("spark"), bow: sheet("spark", "rgba(90, 160, 90, 0.45)"),
+  warden: sheet("warden"), mite: sheet("mite"),
+};
+
+function sprite(sh, frame, x, y, o = {}) {
+  const c = sh.frames[frame] || sh.frames.idle;
+  g.save();
+  g.globalAlpha = o.alpha ?? 1;
+  if (o.flip) {
+    g.translate(Math.round(x), 0);
+    g.scale(-1, 1);
+    g.drawImage(c, Math.round(-sh.ax), Math.round(y - sh.ay));
+  } else g.drawImage(c, Math.round(x - sh.ax), Math.round(y - sh.ay));
+  g.restore();
+}
+
+// the ground strip from the art test: grass, a dirt path (the lane), darker grass in front
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const ground = canvasOf(160, H - 196);
+{
+  const gg = ground.getContext("2d"), r = rng(7), px = (c, x, y, w = 1, h = 1) => { gg.fillStyle = c; gg.fillRect(x, y, w, h); };
+  px("#4f8a2e", 0, 0, 160, 18); px("#3f7426", 0, 10, 160, 8);
+  for (let x = 0; x < 160; x++) { const h = 2 + Math.floor(r() * 5); px(r() < 0.5 ? "#6aa33a" : "#8bc34a", x, 6 - h, 1, h); }
+  px("#8a5a32", 0, 18, 160, 30); px("#6e4526", 0, 18, 160, 2); px("#a87040", 0, 30, 160, 1);
+  for (let i = 0; i < 40; i++) { const x = Math.floor(r() * 158), y = 21 + Math.floor(r() * 24); px("#5c4a52", x, y, 2, 1); px("#7d6a6e", x, y - 1, 1, 1); }
+  for (let i = 0; i < 90; i++) px(r() < 0.5 ? "#a87040" : "#76492a", Math.floor(r() * 160), 20 + Math.floor(r() * 27));
+  px("#2f5a1e", 0, 48, 160, H - 196 - 48);
+  for (let x = 0; x < 160; x++) { const h = 2 + Math.floor(r() * 6); px(r() < 0.5 ? "#3f7426" : "#4f8a2e", x, 48 - h + 2, 1, h); }
+  for (let i = 0; i < 12; i++) { const x = Math.floor(r() * 156), y = 52 + Math.floor(r() * 16); px("#e8d36a", x, y); px("#f0f0e0", x + 2, y + 1); }
+}
+
+function backdrop() {
+  for (let x = 0; x < W; x += imgs.far.width) g.drawImage(imgs.far, x, -4);
+  for (let x = 0; x < W; x += imgs.treeline.width) g.drawImage(imgs.treeline, x, 199 - imgs.treeline.height);
+  for (let x = 0; x < W; x += ground.width) g.drawImage(ground, x, 196);
+  // the null: the right edge dithers into nothing
+  const nul = g.createLinearGradient(W - 90, 0, W, 0);
+  nul.addColorStop(0, "rgba(10,8,16,0)");
+  nul.addColorStop(1, "rgba(10,8,16,0.92)");
+  g.fillStyle = nul;
+  g.fillRect(W - 90, 0, 90, H);
+}
+
+// ------------------------------------------------------------------ the fight
+let fight = null;
+let auto = false;
+let pendingFire = false;
+let acc = 0;
+let lastTs = 0;
+let endAt = 0;
+let sent = false;
+let fx = []; // floating texts, in art pixels: {text, x, y, color, size, born, life}
+let banner = null;
+const flash = new Map();
+const anim = { attack: 0, ability: 0, hurt: 0, slam: 0, bossDead: 0 };
+const RESOLVE_SPEED = 12;
+
+const hero = { ...data.hero, stance: "steady", items: data.hero.items };
+const cls = CLASSES[hero.cls];
+
+$("hint").textContent = data.fight === "boss"
+  ? `One real choice: when to fire ${cls.ability}. Into the wind-up it interrupts the slam; into the exposed boss it hits hard; into the shield it's wasted.`
+  : "One real choice: when to use the Nova (once a fight). Packs are announced; the horde comes last.";
+
+$("start").onclick = () => {
+  hero.stance = document.querySelector('input[name="stance"]:checked')?.value || "steady";
+  fight = createFight({ seed: data.seed, kind: data.fight, hero: { ...hero }, difficulty: data.difficulty });
+  $("setup").hidden = true;
+  $("controls").hidden = false;
+};
+$("fire").onclick = () => (pendingFire = true);
+$("resolve").onclick = resolveNow;
+for (const id of ["fire", "resolve"]) {
+  $(id).tabIndex = -1;
+  $(id).addEventListener("mouseup", () => $(id).blur());
+}
+document.addEventListener("keydown", (e) => {
+  if (!fight || fight.over || e.repeat) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    pendingFire = true;
+  } else if (e.key === "r" || e.key === "R") resolveNow();
+});
+
+function resolveNow() {
+  if (!fight || fight.over) return;
+  auto = true;
+  $("resolve").disabled = true;
+  banner = { text: "Resolving…", color: "#8b91a1", born: performance.now() };
+}
+
+function addFx(text, x, y, color, size = 8, life = 900) {
+  fx.push({ text, x: x + (Math.random() - 0.5) * 10, y, color, size, born: performance.now(), life });
+}
+
+function enemyPos(e, i) {
+  const col = Math.floor(i / 4), row = i % 4;
+  let x = 168 + col * 24 + (row % 2) * 10 + row * 4;
+  const y = GROUND - row * 7;
+  const age = fight.t - e.born;
+  if (age < 1) x += (1 - age) * 250; // out of the null
+  return { x, y };
+}
+
+function targetPos(id) {
+  if (id === "boss") return { x: BOSS_X - 10, y: GROUND - 60 };
+  const list = fight.swarm.enemies.filter((e) => !e.dead || e.id === id);
+  const i = list.findIndex((e) => e.id === id);
+  if (i < 0) return { x: 200, y: GROUND - 15 };
+  const p = enemyPos(list[i], i);
+  return { x: p.x, y: p.y - 12 };
+}
+
+function handleEvents(events) {
+  const now = performance.now();
+  for (const e of events) {
+    switch (e.type) {
+      case "hit": {
+        const p = targetPos(e.target);
+        const color = e.ability || e.skill ? "#f0b429" : e.crit ? "#ffd27a" : "#e4e6ec";
+        addFx(String(e.amount) + (e.crit ? "!" : ""), p.x, p.y - 14, color, e.ability ? 12 : 8);
+        flash.set(e.target, now);
+        if (e.ability || e.skill) anim.ability = now;
+        else anim.attack = now;
+        break;
+      }
+      case "hurt":
+        addFx("−" + e.amount, HERO_X, GROUND - 80, "#e05656", e.from === "slam" ? 13 : 8);
+        anim.hurt = now;
+        if (e.from === "slam") anim.slam = now;
+        break;
+      case "dodge":
+        addFx("dodge", HERO_X, GROUND - 80, "#8b91a1", 7);
+        break;
+      case "heal":
+        addFx(`+${e.amount} ${e.why}`, HERO_X, GROUND - 90, "#4caf7d", 8, 1300);
+        break;
+      case "ability":
+        if (e.tag) banner = { text: e.tag, color: e.tag === "Blocked" ? "#4fc3d9" : "#f0b429", born: now };
+        break;
+      case "skill":
+        addFx(cls.ability, HERO_X + 30, GROUND - 95, "#f0b429", 7);
+        break;
+      case "say":
+        banner = { text: e.text, color: e.who === "boss" ? "#e05656" : "#f0b429", born: now };
+        break;
+      case "phase":
+        if (e.phase === "windup") addFx("winding up…", BOSS_X, GROUND - 125, "#ff8c42", 8, 1200);
+        if (e.phase === "shield") addFx("shield", BOSS_X, GROUND - 125, "#4fc3d9", 8, 1200);
+        if (e.phase === "exposed") addFx("open!", BOSS_X, GROUND - 125, "#f0d264", 8, 1200);
+        break;
+      case "kill":
+        if (e.target === "boss") anim.bossDead = now;
+        break;
+      case "end":
+        banner = { text: e.win ? "Victory" : e.why === "time" ? "Out of time" : "Defeated", color: e.win ? "#4caf7d" : "#e05656", born: now };
+        endAt = now;
+        break;
+    }
+  }
+}
+
+const since = (t0, now, dur) => (t0 && now - t0 < dur ? (now - t0) / dur : -1);
+
+function drawHero(now) {
+  const h = fight.hero;
+  let frame = Math.floor(now / 500) % 2 ? "idle2" : "idle";
+  const at = since(anim.attack, now, 260), ab = since(anim.ability, now, 420), hu = since(anim.hurt, now, 240);
+  if (h.hp <= 0) frame = "hurt";
+  else if (ab >= 0) frame = ab < 0.35 ? "windup" : ab < 0.7 ? "strike" : "follow";
+  else if (at >= 0) frame = at < 0.5 ? "strike" : "follow";
+  else if (hu >= 0) frame = hu < 0.4 ? "hurt" : "recoil";
+  const lean = at >= 0 ? Math.sin(at * Math.PI) * 6 : 0;
+  sprite(SHEETS[hero.cls], frame, HERO_X + lean, GROUND, { alpha: h.hp <= 0 ? 0.5 : 1 });
+}
+
+function drawBoss(now) {
+  const b = fight.boss;
+  const dead = b.hp <= 0;
+  const k = dead ? Math.min(1, (now - (anim.bossDead || now)) / 1200) : 0;
+  let frame = Math.floor(now / 600) % 2 ? "idle2" : "idle";
+  if (b.phase === "windup") frame = "windup";
+  else if (b.phase === "exposed") frame = "exposed";
+  if (since(anim.slam, now, 500) >= 0) frame = "slam";
+  if (since(flash.get("boss") || 0, now, 70) >= 0) frame = "hurt"; // the sheet's flash frame
+  if (b.phase === "exposed" && !dead) { // a yellow crack glow
+    g.fillStyle = "rgba(240, 210, 100, 0.18)";
+    g.beginPath();
+    g.ellipse(BOSS_X, GROUND - 55, 60, 62, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  sprite(SHEETS.warden, frame, BOSS_X, GROUND, { alpha: 1 - k });
+  if (b.phase === "shield" && !dead) { // a cyan hex shield
+    g.strokeStyle = "rgba(79, 195, 217, 0.8)";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const a = (Math.PI / 3) * i + Math.PI / 6;
+      const x = BOSS_X + Math.cos(a) * 62, y = GROUND - 56 + Math.sin(a) * 62;
+      if (i) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+}
+
+function drawSwarm(now) {
+  const list = fight.swarm.enemies.filter((e) => !e.dead);
+  const items = list.map((e, i) => ({ e, i, p: enemyPos(e, i) })).sort((a, b) => a.p.y - b.p.y);
+  for (const { e, i, p } of items) {
+    const hit = since(flash.get(e.id) || 0, now, 70) >= 0;
+    const frame = hit ? "hurt" : e.recover > 0 ? "lunge" : (Math.floor(now / 400) + i) % 2 ? "idle2" : "idle";
+    sprite(SHEETS.mite, frame, p.x, p.y);
+  }
+}
+
+// ------------------------------------------------------------------ text and bars (big canvas)
+function outlined(text, x, y, color, size = 14, align = "center") {
+  vg.font = `bold ${size}px system-ui, sans-serif`;
+  vg.textAlign = align;
+  vg.lineWidth = 4;
+  vg.lineJoin = "round";
+  vg.strokeStyle = "#0e1016";
+  vg.strokeText(text, x, y);
+  vg.fillStyle = color;
+  vg.fillText(text, x, y);
+}
+
+function bar(x, y, w, h, frac, color, back = "#2a2f3b") {
+  vg.fillStyle = back;
+  vg.fillRect(x, y, w, h);
+  vg.fillStyle = color;
+  vg.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+}
+
+function overlay(now) {
+  const h = fight.hero;
+  const hx = HERO_X * SCALE, gy = GROUND * SCALE;
+  bar(hx - 50, gy - 170, 100, 9, h.hp / h.maxHp, h.hp < 0.3 * h.maxHp ? "#e05656" : "#4caf7d");
+  outlined(`${Math.max(0, Math.ceil(h.hp))} / ${h.maxHp}`, hx, gy - 176, "#e4e6ec", 12);
+  for (let i = 0; i < 2; i++) {
+    vg.fillStyle = i < h.potions ? "#4caf7d" : "#2a2f3b";
+    vg.beginPath();
+    vg.arc(hx + 64 + i * 14, gy - 165, 5, 0, Math.PI * 2);
+    vg.fill();
+  }
+  const charge = fight.kind === "swarm" && fight.swarm.novaUsed ? 0 : h.charge;
+  bar(hx - 50, gy + 10, 100, 7, charge, canFire(fight) ? "#f0b429" : "#a07a20");
+
+  if (fight.kind === "boss") {
+    const b = fight.boss, bx = BOSS_X * SCALE;
+    bar(bx - 150, 18, 300, 12, b.hp / b.maxHp, b.enraged ? "#e05656" : "#c0392b");
+    outlined(`Null Warden · ${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}${b.enraged ? " · ENRAGED" : ""}`, bx, 48, "#e4e6ec", 12);
+    if (b.phase === "windup" && b.hp > 0) {
+      const k = 1 - b.timer / b.phaseLen;
+      outlined("!", bx, gy - 270, "#ff8c42", 40);
+      bar(bx - 60, gy - 258, 120, 6, k, "#ff8c42");
+      outlined(`fire now to interrupt?`, bx, gy - 300, "#ffb27a", 13);
+    }
+  } else {
+    const sw = fight.swarm;
+    const left = sw.spawns.length - sw.next + alive(fight);
+    const size = (k) => sw.spawns.filter((p) => p.surge === k).length;
+    const s = nextSurge(fight);
+    const pack = fight.t < sw.surges[0];
+    vg.fillStyle = "rgba(14,16,22,0.7)";
+    vg.fillRect(0, 0, 320, 64);
+    outlined(`${left} enemies left`, 12, 22, "#c9ccd6", 13, "left");
+    outlined(s === null ? "the horde is here" : `still to come: ${pack ? `a pack of ${size(1)}, then ` : ""}a horde of ${size(2)}`, 12, 40, "#8b91a1", 12, "left");
+    if (s !== null && s < 8) outlined(`${pack ? "Pack" : "Horde"} in ${Math.ceil(s)}s`, 12, 58, "#f0b429", 13, "left");
+  }
+
+  fx = fx.filter((f) => now - f.born < f.life);
+  for (const f of fx) {
+    const k = (now - f.born) / f.life;
+    vg.globalAlpha = 1 - k * k;
+    outlined(f.text, f.x * SCALE, (f.y - k * 20) * SCALE, f.color, f.size * SCALE);
+  }
+  vg.globalAlpha = 1;
+  if (banner && now - banner.born < 1600) {
+    const k = (now - banner.born) / 1600;
+    vg.globalAlpha = 1 - k * k;
+    outlined(banner.text, view.width / 2, 110, banner.color, 30);
+    vg.globalAlpha = 1;
+  }
+}
+
+function hud() {
+  const b = $("fire");
+  const h = fight.hero;
+  const ready = canFire(fight) && !auto;
+  if (fight.kind === "boss") b.textContent = ready ? `${cls.ability} (Space)` : `${cls.ability} ${Math.floor(h.charge * 100)}%`;
+  else b.textContent = fight.swarm.novaUsed ? "Nova used" : ready ? "Nova (Space)" : `Nova ${Math.floor(h.charge * 100)}%`;
+  b.disabled = !ready;
+  $("status").textContent = `${fight.t.toFixed(0)}s`;
+}
+
+function render(now) {
+  backdrop();
+  if (fight) {
+    if (fight.kind === "boss") drawBoss(now);
+    else drawSwarm(now);
+    drawHero(now);
+  } else {
+    // before the fight: the hero waits, the enemy shows at the null's edge
+    sprite(SHEETS[hero.cls], Math.floor(now / 500) % 2 ? "idle2" : "idle", HERO_X, GROUND);
+    if (data.fight === "boss") sprite(SHEETS.warden, "idle", BOSS_X, GROUND, { alpha: 0.5 });
+    else for (let i = 0; i < 3; i++) sprite(SHEETS.mite, "idle", 400 + i * 18, GROUND - (i % 2) * 6, { alpha: 0.5 });
+  }
+  vg.clearRect(0, 0, view.width, view.height);
+  vg.drawImage(art, 0, 0, W * SCALE, H * SCALE);
+  if (fight) overlay(now);
+  else outlined(`${data.hero.name}'s ${cls.name} · level ${data.xp.level}`, HERO_X * SCALE, 40, "#e4e6ec", 14);
+}
+
+function frame(ts) {
+  const dt = Math.min(0.1, (ts - lastTs) / 1000 || 0);
+  lastTs = ts;
+  if (fight && !fight.over) {
+    acc += dt * (auto ? RESOLVE_SPEED : 1);
+    while (acc >= DT && !fight.over) {
+      acc -= DT;
+      const fire = auto ? POLICIES.resolve(fight) : pendingFire;
+      pendingFire = false;
+      step(fight, fire);
+      handleEvents(fight.events);
+    }
+  }
+  render(ts);
+  if (fight) hud();
+  if (fight && fight.over && endAt && ts - endAt > 1200 && !sent) {
+    sent = true;
+    afterFight();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ------------------------------------------------------------------ after the fight
+async function send(win, item) {
+  const res = await fetch(`/hero/fight/${data.card}/result`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ win, item: item || null }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
+  return res.json();
+}
+
+function saved(r) {
+  $("saved").textContent = r.levelUp ? `Level up: your hero is level ${r.level}!` : `+${r.xp} XP · level ${r.level} (${r.into} / ${r.need} to the next)`;
+  $("back").hidden = false;
+}
+
+function failed(err) {
+  $("saved").textContent = `Couldn't save the result (${err.message}). Reload the page to fight this card again.`;
+  $("back").hidden = false;
+}
+
+function afterFight() {
+  const win = fight.win;
+  $("controls").hidden = true;
+  $("after").hidden = false;
+  if (!win) {
+    $("aftertext").textContent = `Defeated. The card is spent: half XP (+${data.rules.loss}), no loot. Nothing else is lost.`;
+    send(false).then(saved, failed);
+    return;
+  }
+  // the level after this win rolls the loot
+  const level = data.xp.into + data.rules.win >= data.xp.need ? data.xp.level + 1 : data.xp.level;
+  $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP. Pick one item to keep:`;
+  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, level);
+  const loot = $("loot");
+  for (const it of choices) {
+    const b = document.createElement("button");
+    b.type = "button";
+    const old = (hero.items || []).find((o) => o.slot === it.slot);
+    const tag = document.createElement("span");
+    tag.className = `r-${it.rarity}`;
+    tag.textContent = `${it.rarity}${it.effect ? " · " + EPICS[it.effect].kind : ""} · ${it.slot}`;
+    const name = document.createElement("b");
+    name.textContent = it.name;
+    const what = document.createElement("span");
+    what.textContent = describe(it).join(", ") + (old ? ` (replaces ${old.name})` : "");
+    b.append(tag, name, what);
+    b.onclick = () => {
+      for (const x of loot.querySelectorAll("button")) x.disabled = true;
+      b.classList.add("primary");
+      send(true, it).then(saved, failed);
+    };
+    loot.appendChild(b);
+  }
+}

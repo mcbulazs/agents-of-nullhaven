@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -272,4 +273,41 @@ func (s *Server) serveFightFiles() http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		files.ServeHTTP(w, r)
 	}
+}
+
+// gameSide adds the hero's class, level, items and fight results to the owner's page.
+func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage) error {
+	h, err := s.store.HeroState(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	fought, err := s.store.FoughtCards(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	page.Class, page.Classes = h.Class, classChoices
+	for _, c := range classChoices {
+		if c.Key == h.Class {
+			page.ClassName = c.Name
+		}
+	}
+	page.Level, page.Into, page.Need = fight.Level(h.XP)
+	for _, slot := range fight.Slots {
+		raw, ok := h.Items[slot]
+		if !ok {
+			continue
+		}
+		var it fight.Item
+		if json.Unmarshal([]byte(raw), &it) == nil {
+			page.Items = append(page.Items, heroItem{Slot: slot, Name: it.Name, Rarity: it.Rarity, Says: it.Says()})
+		}
+	}
+	for i := range page.Cards {
+		c := &page.Cards[i]
+		c.Won, c.Fought = fought[c.Key]
+		if !c.Fought {
+			page.Waiting++
+		}
+	}
+	return nil
 }

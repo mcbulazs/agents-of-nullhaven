@@ -27,6 +27,33 @@ It changes what you play, never how well you do.</p>
 </div>
 </div>
 
+<h2>Your hero</h2>
+{{if .Class}}
+<p><b>{{.ClassName}}</b> · level {{.Level}} <span class="dim">· {{.Into}} / {{.Need}} XP to the next</span></p>
+<div class="xp"><div style="width: {{pct .Into .Need}}%"></div></div>
+{{if .Items}}<ul class="items">{{range .Items}}<li><span class="r-{{.Rarity}}">{{.Name}}</span> <span class="dim">· {{.Slot}} · {{.Says}}</span></li>{{end}}</ul>
+{{else}}<p class="dim">No items yet: win a fight and pick one.</p>{{end}}
+<form method="post" action="/hero/class"><span class="dim">Change class:</span>
+{{range .Classes}}<button class="plain" name="class" value="{{.Key}}"{{if eq .Key $.Class}} disabled{{end}}>{{.Name}}</button> {{end}}</form>
+{{else}}
+<p>Every card is a fight for your hero. Press <b>Fight</b> on a card to pick your class and play it.</p>
+{{end}}
+
+<h2>Cards{{if .Waiting}} <span class="dim">· {{.Waiting}} to fight</span>{{end}}</h2>
+{{if .Cards}}
+<ul class="cards">
+{{range .Cards}}<li class="card k-{{.Kind}}"><b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}} room</span>{{end}}
+  <span class="dim">· {{when .End}}</span>
+  {{if .Fought}}<span class="result {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>{{else}}<a class="fight" href="/hero/fight/{{.ID}}"><button type="button" class="primary">Fight</button></a>{{end}}
+  <br><span class="reason">{{.Reason}}</span></li>
+{{end}}
+</ul>
+{{if .More}}<p class="dim">and {{.More}} older cards</p>{{end}}
+{{else}}
+<ul class="cards"><li class="card k-Waves"><b>No cards yet</b><br>Add a computer below, then send your agent a
+prompt: when it finishes, your hero gets a card to fight.</li></ul>
+{{end}}
+
 <h2>My computers</h2>
 {{if .Install}}
 <div class="box" id="install">
@@ -64,20 +91,7 @@ moves once a week (on Mondays, from your turns before then), so it can't show wh
 two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
 that page is a 404.</p>
 
-<h2>Cards</h2>
-{{if .Cards}}
-<ul class="cards">
-{{range .Cards}}<li class="card k-{{.Kind}}"><b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}} room</span>{{end}}
-  <span class="dim">· {{when .End}}</span><br><span class="reason">{{.Reason}}</span></li>
-{{end}}
-</ul>
-{{if .More}}<p class="dim">and {{.More}} older cards</p>{{end}}
-{{else}}
-<ul class="cards"><li class="card k-Waves"><b>Training</b><br>A practice fight while your hero waits for its
-first real card. Send Claude Code a prompt: when it finishes, your hero gets a card.</li></ul>
-{{end}}
-{{if .ProtoURL}}<p>Play a fight: <a href="{{.ProtoURL}}">the battle prototype</a> (a Boss or a Swarm; a
-throwaway test of how fights feel).</p>{{end}}
+
 
 <h2>My data</h2>
 <p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), and the reports below,
