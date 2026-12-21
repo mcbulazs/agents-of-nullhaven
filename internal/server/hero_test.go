@@ -21,7 +21,7 @@ func TestAddComputer(t *testing.T) {
 	gh := e.github()
 	anna := e.signedUp(gh, "anna", 11, "anna-gh")
 
-	body := anna.do("GET", "/hero", "").Body.String()
+	body := anna.do("GET", "/hero/account", "").Body.String()
 	if !strings.Contains(body, "add the computer you code on") || strings.Contains(body, "aoc_") {
 		t.Errorf("empty page:\n%s", body)
 	}
@@ -43,7 +43,7 @@ func TestAddComputer(t *testing.T) {
 		}
 	}
 	// A reload shows no code: it is kept only as a hash.
-	if strings.Contains(anna.do("GET", "/hero", "").Body.String(), "aoc_") {
+	if strings.Contains(anna.do("GET", "/hero/account", "").Body.String(), "aoc_") {
 		t.Error("code shown again")
 	}
 	ctx := context.Background()
@@ -52,7 +52,7 @@ func TestAddComputer(t *testing.T) {
 	if err != nil || j.Player.Name != "anna" || j.Machine != "anna-1" {
 		t.Fatalf("join: %+v %v", j, err)
 	}
-	if body := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "anna-1") || !strings.Contains(body, "/hero/machines/") {
+	if body := anna.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "anna-1") || !strings.Contains(body, "/hero/machines/") {
 		t.Error("new computer not listed with Remove")
 	}
 	// A second code expires after an hour.
@@ -92,10 +92,10 @@ func TestRemoveComputer(t *testing.T) {
 		t.Errorf("bad id: %d", rec.Code)
 	}
 	rec := anna.do("POST", idPath(am[0].ID), "")
-	if rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=removed" {
+	if rec.Code != 303 || rec.Header().Get("Location") != "/hero/account?done=removed" {
 		t.Fatalf("remove: %d %v", rec.Code, rec.Header())
 	}
-	body := anna.do("GET", "/hero?done=removed", "").Body.String()
+	body := anna.do("GET", "/hero/account?done=removed", "").Body.String()
 	if strings.Contains(body, "anna-1") || !strings.Contains(body, "past cards stay") {
 		t.Errorf("after remove:\n%s", body)
 	}
@@ -135,11 +135,11 @@ func TestPublicHero(t *testing.T) {
 
 	// Toggle on (zed and anna), look at the public page.
 	for _, b := range []*browser{zed, anna} {
-		if rec := b.do("POST", "/hero/public", "public=on"); rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=public" {
+		if rec := b.do("POST", "/hero/public", "public=on"); rec.Code != 303 || rec.Header().Get("Location") != "/hero/account?done=public" {
 			t.Fatalf("public on: %d %v", rec.Code, rec.Header())
 		}
 	}
-	if body := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "checked") || !strings.Contains(body, "/h/anna") {
+	if body := anna.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "checked") || !strings.Contains(body, "/h/anna") {
 		t.Error("checkbox not checked")
 	}
 	rec := e.do("GET", "/h/anna", "")
@@ -147,7 +147,8 @@ func TestPublicHero(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(body, "<h1>anna</h1>") || !strings.Contains(body, "<svg") || !strings.Contains(body, "<ul>") {
 		t.Fatalf("public page: %d\n%s", rec.Code, body)
 	}
-	// Nothing of the work, the machines or the account.
+	// Nothing of the work, the machines or the account (in the page, not its stylesheet).
+	_, body, _ = strings.Cut(body, "</head>")
 	for _, bad := range []string{"anna-1", "anna-gh-login", "p-1", "2026", "UTC", `class="card`, "report", "Training", "computer", "Remove", "11", "tokens", "a50df38e", "Reason"} {
 		if strings.Contains(body, bad) {
 			t.Errorf("public page contains %q", bad)

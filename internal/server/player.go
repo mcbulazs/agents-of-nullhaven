@@ -22,10 +22,12 @@ import (
 // It shows only this player's own hero and data, never anyone else's (game-loop.md 7).
 
 var heroFuncs = template.FuncMap{
-	"when": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
-	"ui":   uiURL,
-	"dotX": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
-	"dotY": func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
+	"when":    func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
+	"ui":      uiURL,
+	"cardArt": func(kind string) string { return uiURL("card-" + strings.ToLower(kind) + ".png") },
+	"banner":  func(far string) string { return uiURL("banner-" + far + ".png") },
+	"dotX":    func(p encounter.Position) string { return fmt.Sprintf("%.1f", 120+p.X*100) },
+	"dotY":    func(p encounter.Position) string { return fmt.Sprintf("%.1f", 80+p.Y*60) },
 	"pct": func(a, b int) int {
 		if b <= 0 {
 			return 0
@@ -53,6 +55,7 @@ type pageCard struct {
 }
 
 type playerPage struct {
+	Tab        string // cards, hero, world or account (step 9)
 	Name       string
 	Login      string // GitHub login, shown as "signed in as"
 	Position   encounter.Position
@@ -80,10 +83,12 @@ type playerPage struct {
 	Passives          []fight.Passive // picked, for the current class
 	PassivePick       []fight.Passive // the three to pick from now, if a passive level is reached
 	PassiveAt         int
+	Slots             []heroItem // every slot, empty ones with no Name
 }
 
 type ladderRegion struct {
 	Name, Gate string
+	Far        string // the backdrop, for the banner
 	Open, Top  bool
 	Lo, Hi     int
 }
@@ -149,34 +154,41 @@ func describe(p encounter.Position, reports int) (corner string, tendencies []st
 	return p.Name(), p.Tendencies()
 }
 
-// getHero shows the hero, its cards and every stored report of the signed-in player.
-func (s *Server) getHero(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.hero(w, r)
-	if !ok {
-		return
-	}
-	s.renderHero(w, r, p, func(pg *playerPage) {
-		switch r.URL.Query().Get("done") {
-		case "reports":
-			pg.Notice = "Your reports are deleted. New turns still make cards; leave the game to stop that."
-		case "removed":
-			pg.Notice = "Removed a computer: it can't send reports any more. Its past cards stay with your hero."
-		case "public":
-			pg.Notice = "Saved."
-		case "fought":
-			pg.Notice = "That card has been fought already: every card is fought once."
-		case "passive":
-			pg.Notice = "Passive learned. It works from your next fight on."
-		case "picked":
-			pg.Notice = "Your hero already has a passive for that level."
-		case "class":
-			pg.Notice = "Class changed. Your level and items stay; your weapon follows the new class."
+// heroTab shows one tab of the signed-in player's guild hall (step 9): the quest board
+// (cards), the hero, the world, or the account with every stored report.
+func (s *Server) heroTab(tab string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := s.hero(w, r)
+		if !ok {
+			return
 		}
-	})
+		s.renderHero(w, r, p, tab, func(pg *playerPage) { pg.Notice = doneNotice(r.URL.Query().Get("done")) })
+	}
+}
+
+// doneNotice is the notice after an action, which redirects to its tab with ?done=.
+func doneNotice(done string) string {
+	switch done {
+	case "reports":
+		return "Your reports are deleted. New turns still make cards; leave the game to stop that."
+	case "removed":
+		return "Removed a computer: it can't send reports any more. Its past cards stay with your hero."
+	case "public":
+		return "Saved."
+	case "fought":
+		return "That quest has been fought already: every quest is fought once."
+	case "passive":
+		return "Passive learned. It works from your next fight on."
+	case "picked":
+		return "Your hero already has a passive for that level."
+	case "class":
+		return "Class changed. Your level and items stay; your weapon follows the new class."
+	}
+	return ""
 }
 
 // renderHero builds the owner's page; tweak may add a notice or an install code.
-func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Player, tweak func(*playerPage)) {
+func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Player, tab string, tweak func(*playerPage)) {
 	ctx := r.Context()
 	reports, err := s.store.PlayerReports(ctx, p.ID)
 	if err != nil {
@@ -188,7 +200,7 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 		s.internal(w, err)
 		return
 	}
-	page := playerPage{Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
+	page := playerPage{Tab: tab, Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL,
 		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24)}
 	page.Position, page.Cards = s.heroOf(p.Name, reports)
 	page.Corner, page.Tendencies = describe(page.Position, len(reports))
@@ -198,6 +210,15 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 	if err := s.gameSide(ctx, p, &page); err != nil { // after the cut: only cards with a button count
 		s.internal(w, err)
 		return
+	}
+	for _, slot := range fight.Slots {
+		it := heroItem{Slot: slot}
+		for _, have := range page.Items {
+			if have.Slot == slot {
+				it = have
+			}
+		}
+		page.Slots = append(page.Slots, it)
 	}
 	slices.Reverse(reports)
 	page.Reports = reports
@@ -223,7 +244,7 @@ func (s *Server) postNewMachine(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	s.renderHero(w, r, p, func(pg *playerPage) { pg.Install = code })
+	s.renderHero(w, r, p, "account", func(pg *playerPage) { pg.Install = code })
 }
 
 // postRemoveMachine revokes one of the player's own computers; anyone else's id is a 404.
@@ -248,7 +269,7 @@ func (s *Server) postRemoveMachine(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	http.Redirect(w, r, "/hero?done=removed", http.StatusSeeOther)
+	http.Redirect(w, r, "/hero/account?done=removed", http.StatusSeeOther)
 }
 
 // postPublic saves the "show my hero to everyone" checkbox (absent = off).
@@ -265,7 +286,7 @@ func (s *Server) postPublic(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	http.Redirect(w, r, "/hero?done=public", http.StatusSeeOther)
+	http.Redirect(w, r, "/hero/account?done=public", http.StatusSeeOther)
 }
 
 // publicPage is what everyone may see of a public hero: nothing but the hero itself. No
@@ -348,7 +369,7 @@ func (s *Server) postDeleteReports(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	http.Redirect(w, r, "/hero?done=reports", http.StatusSeeOther)
+	http.Redirect(w, r, "/hero/account?done=reports", http.StatusSeeOther)
 }
 
 // postLeave deletes the player and everything their machines sent; their tokens

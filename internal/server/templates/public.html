@@ -9,15 +9,17 @@
 <style>{{template "css"}}</style>
 </head>
 <body>
+{{template "plaintop" .}}
 <main>
 <h1>{{.Name}}</h1>
-<p class="dim">A hero in Agents of Nullhaven</p>
-<h2>Personality</h2>
+<p class="dim">A hero of the guild</p>
+<div class="note">
 <div class="row">
 {{template "chart" .}}
 <div>
-<p style="margin-top:0"><b>{{.Corner}}</b></p>
+<h3>{{.Corner}}</h3>
 <ul>{{range .Tendencies}}<li>{{.}}</li>{{end}}</ul>
+</div>
 </div>
 </div>
 <p><a href="/">Back to the start</a></p>

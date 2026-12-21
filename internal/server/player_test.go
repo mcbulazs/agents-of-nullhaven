@@ -173,8 +173,8 @@ func TestSignUpAndHero(t *testing.T) {
 	bob := e.signedUp(gh, "bob", 22, "bob-gh")
 
 	rec := anna.do("GET", "/hero", "")
-	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "No cards yet") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
+	body := rec.Body.String() + anna.do("GET", "/hero/account", "").Body.String()
+	if rec.Code != 200 || !strings.Contains(body, "No quests yet") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
 		t.Fatalf("empty hero page: %d\n%s", rec.Code, body)
 	}
 	if strings.Contains(body, "/p/") || strings.Contains(body, "pl_") {
@@ -190,8 +190,8 @@ func TestSignUpAndHero(t *testing.T) {
 		t.Fatalf("bob report: %d %s", rr.Code, rr.Body)
 	}
 
-	body = anna.do("GET", "/hero", "").Body.String()
-	for _, want := range []string{"anna's hero", "class=\"card k-", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
+	body = anna.do("GET", "/hero", "").Body.String() + anna.do("GET", "/hero/me", "").Body.String() + anna.do("GET", "/hero/account", "").Body.String()
+	for _, want := range []string{"anna's hero", "class=\"note pin quest k-", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("anna's page lacks %q", want)
 		}
@@ -199,7 +199,7 @@ func TestSignUpAndHero(t *testing.T) {
 	if strings.Contains(body, "b0b5e55") || strings.Contains(body, "bob") {
 		t.Error("anna's cookie shows bob's data")
 	}
-	if b := bob.do("GET", "/hero", "").Body.String(); !strings.Contains(b, "bob's hero") || !strings.Contains(b, "1 reports") || strings.Contains(b, "anna") {
+	if b := bob.do("GET", "/hero/me", "").Body.String() + bob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(b, "bob's hero") || !strings.Contains(b, "1 reports") || strings.Contains(b, "anna") {
 		t.Error("bob's page is wrong")
 	}
 
@@ -212,13 +212,13 @@ func TestSignUpAndHero(t *testing.T) {
 
 	// Delete my reports: anna's go, bob's stay, anna can still post.
 	rec = anna.do("POST", "/hero/reports/delete", "")
-	if rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=reports" {
+	if rec.Code != 303 || rec.Header().Get("Location") != "/hero/account?done=reports" {
 		t.Fatalf("delete reports: %d %v", rec.Code, rec.Header())
 	}
-	if body := anna.do("GET", "/hero?done=reports", "").Body.String(); !strings.Contains(body, "0 reports") || !strings.Contains(body, "are deleted") {
+	if body := anna.do("GET", "/hero/account?done=reports", "").Body.String(); !strings.Contains(body, "0 reports") || !strings.Contains(body, "are deleted") {
 		t.Error("reports still listed after delete")
 	}
-	if body := bob.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "1 reports") {
+	if body := bob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "1 reports") {
 		t.Error("bob's report went with anna's")
 	}
 
@@ -256,7 +256,7 @@ func TestReturnVisitAndRename(t *testing.T) {
 	if rec := again.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
 		t.Fatalf("return visit: %d %s", rec.Code, rec.Body)
 	}
-	if body := again.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "@anna-new") || !strings.Contains(body, "anna's hero") {
+	if body := again.do("GET", "/hero/me", "").Body.String() + again.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "@anna-new") || !strings.Contains(body, "anna's hero") {
 		t.Errorf("hero after rename:\n%s", body)
 	}
 	p, _ := e.st.PlayerByGitHubID(context.Background(), 11)
@@ -315,7 +315,7 @@ func TestOpenSignUp(t *testing.T) {
 	if p, _ := e.st.PlayerByGitHubID(ctx, 101); p.Name != "bulazs" || p.GitHubLogin != "mcbulazs" {
 		t.Errorf("kept hero: %+v", p)
 	}
-	if body := ob.do("GET", "/hero", "").Body.String(); !strings.Contains(body, "bulazs-1") {
+	if body := ob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "bulazs-1") {
 		t.Errorf("kept hero lost its computer:\n%s", body)
 	}
 	if rec := e.postReport(tok, with("machine", `"bulazs-1"`)); rec.Code != 200 {

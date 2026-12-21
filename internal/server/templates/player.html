@@ -6,69 +6,112 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>{{.Name}} · Agents of Nullhaven</title>
-<style>{{template "css"}}</style>
+<style>{{template "css" .}}</style>
 </head>
 <body>
+{{template "top" .}}
 <main>
-<h1>{{.Name}}'s hero</h1>
-<p class="warn"><b>Early test.</b> The game is changing fast: heroes, cards and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
-<p class="dim">Agents of Nullhaven · closed test · signed in as @{{.Login}}
-<form method="post" action="/logout"><button class="plain">Log out</button></form></p>
 {{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
 
+{{if eq .Tab "cards"}}
+<h1>The quest board</h1>
+<p class="dim">Each turn your agent finishes pins a quest here for {{.Name}}'s hero.{{if .Waiting}} {{.Waiting}} waiting.{{end}}</p>
+{{if not .Class}}<div class="note pin" style="margin: 16px 0 22px"><h3>Welcome to the guild</h3>
+<p style="margin:0">Every quest is a fight for your hero. Press <b>Fight</b> on one to pick your class and play it.</p></div>{{end}}
+{{if .Cards}}
+<div class="board">
+{{range .Cards}}{{if not .Fought}}<div class="note pin quest k-{{.Kind}}">
+  <img class="art" src="{{cardArt .Kind}}" alt="">
+  <span class="kind">{{.Kind}}</span>
+  {{if .Twist}}<span class="twist">with a {{.Twist}} room</span>{{end}}
+  <span class="reason">{{.Reason}}</span>
+  <span class="foot">{{when .End}} <a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a></span>
+</div>
+{{end}}{{end}}</div>
+{{if not .Waiting}}<p class="dim">No quests waiting: the next comes when your agent finishes a turn.</p>{{end}}
+<h2>Done</h2>
+<div class="done">
+{{range .Cards}}{{if .Fought}}<div class="note k-{{.Kind}}"><span class="result stamp {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>
+  <b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}}</span>{{end}}<br><span class="dim">{{when .End}}</span></div>
+{{end}}{{end}}</div>
+{{if .More}}<p class="dim">and {{.More}} older quests</p>{{end}}
+{{else}}
+<div class="board"><div class="note pin quest k-Waves"><span class="kind">No quests yet</span>
+<span class="reason">Add a computer in <a href="/hero/account">your account</a>, then send your agent a prompt: when it
+finishes, your hero gets a quest to fight.</span></div></div>
+{{end}}
+
+{{else if eq .Tab "hero"}}
+<h1>{{.Name}}'s hero</h1>
+{{if .Class}}
+<div class="hero">
+<div class="note portrait">
+  <img src="{{ui (printf "portrait-%s.png" .Class)}}" alt="{{.ClassName}}">
+  <div class="lvl">{{.ClassName}} · level {{.Level}}</div>
+  <div class="xp"><div style="width: {{pct .Into .Need}}%"></div></div>
+  <span class="dim">{{.Into}} / {{.Need}} XP to the next level</span>
+</div>
+<div class="stack">
+<div class="note"><h3>Equipment</h3>
+<div class="slots">{{range .Slots}}<div class="slot{{if not .Name}} empty{{end}}"><span class="sl">{{.Slot}}</span>
+  {{if .Name}}<b class="r-{{.Rarity}}">{{.Name}}</b><br>{{.Says}}{{else}}empty{{end}}</div>
+{{end}}</div>
+{{if not .Items}}<p class="dim" style="margin-bottom:0">Win a fight and pick an item.</p>{{end}}
+</div>
+{{if .PassivePick}}<div class="note pin">
+<h3>Level {{.PassiveAt}}: pick a passive</h3>
+<p class="dim">For your {{.ClassName}}; it can't be changed.</p>
+<form method="post" action="/hero/passive" class="loot">
+{{range .PassivePick}}<button class="plain" name="passive" value="{{.Key}}"><b>{{.Name}}</b> {{.Say}}</button>
+{{end}}</form>
+</div>{{end}}
+<div class="note"><h3>Passives</h3>
+{{if .Passives}}{{range .Passives}}<p style="margin:4px 0"><b>{{.Name}}</b> <span class="dim">{{.Say}}</span></p>{{end}}
+{{else}}<p class="dim" style="margin:0">The first comes at level 5.</p>{{end}}
+</div>
+</div>
+</div>
+{{else}}
+<div class="note"><p style="margin:0">Your hero has no class yet: fight a quest from the <a href="/hero">board</a> to pick one.</p></div>
+{{end}}
 <h2>Personality</h2>
+<div class="note">
 <div class="row">
 {{template "chart" .}}
 <div>
-<p style="margin-top:0"><b>{{.Corner}}</b></p>
+<h3>{{.Corner}}</h3>
 <ul>{{range .Tendencies}}<li>{{.}}</li>{{end}}</ul>
 <p class="dim">Your agent's way of working over the 14 days up to your latest turn sets how your hero fights.
 It changes what you play, never how well you do.</p>
 </div>
 </div>
-
-<h2>Your hero</h2>
+</div>
 {{if .Class}}
-<p><b>{{.ClassName}}</b> · level {{.Level}} <span class="dim">· {{.Into}} / {{.Need}} XP to the next</span></p>
-<div class="xp"><div style="width: {{pct .Into .Need}}%"></div></div>
-{{if .Items}}<ul class="items">{{range .Items}}<li><span class="r-{{.Rarity}}">{{.Name}}</span> <span class="dim">· {{.Slot}} · {{.Says}}</span></li>{{end}}</ul>
-{{else}}<p class="dim">No items yet: win a fight and pick one.</p>{{end}}
-{{if .PassivePick}}<div class="box">
-<p><b>Level {{.PassiveAt}}: pick a passive</b> <span class="dim">(for your {{.ClassName}}; it can't be changed)</span></p>
-<form method="post" action="/hero/passive" class="loot">
-{{range .PassivePick}}<button class="plain" name="passive" value="{{.Key}}"><b>{{.Name}}</b> {{.Say}}</button>
-{{end}}</form>
-</div>{{end}}
-{{if .Passives}}<p>Passives: {{range $i, $p := .Passives}}{{if $i}} · {{end}}<b>{{$p.Name}}</b> <span class="dim">{{$p.Say}}</span>{{end}}</p>{{end}}
-<ol class="ladder">
-{{range .Ladder}}<li class="{{if .Top}}top{{else if .Open}}open{{else}}locked{{end}}"><b>{{.Name}}</b>
-  <span class="dim">· levels {{.Lo}}{{if .Hi}}–{{.Hi}}{{else}}+{{end}}{{if .Top}} · you fight here{{else if not .Open}} · locked{{end}}</span>
-  {{if and .Top .Gate}}<br><span class="dim">Its gatekeeper, <b>{{.Gate}}</b>, opens the next region: challenge it from any card's fight, best at level {{.Hi}}.</span>{{end}}</li>
-{{end}}</ol>
-<form method="post" action="/hero/class"><span class="dim">Change class:</span>
-{{range .Classes}}<button class="plain" name="class" value="{{.Key}}"{{if eq .Key $.Class}} disabled{{end}}>{{.Name}}</button> {{end}}</form>
-{{else}}
-<p>Every card is a fight for your hero. Press <b>Fight</b> on a card to pick your class and play it.</p>
+<h2>Class</h2>
+<div class="note"><form method="post" action="/hero/class"><span class="dim">Change class (level and items stay):</span>
+{{range .Classes}}<button class="plain" name="class" value="{{.Key}}"{{if eq .Key $.Class}} disabled{{end}}>{{.Name}}</button> {{end}}</form></div>
 {{end}}
 
-<h2>Cards{{if .Waiting}} <span class="dim">· {{.Waiting}} to fight</span>{{end}}</h2>
-{{if .Cards}}
-<ul class="cards">
-{{range .Cards}}<li class="card k-{{.Kind}}"><b>{{.Kind}}</b>{{if .Twist}} <span class="dim">+ {{.Twist}} room</span>{{end}}
-  <span class="dim">· {{when .End}}</span>
-  {{if .Fought}}<span class="result {{if .Won}}won{{else}}lost{{end}}">{{if .Won}}won{{else}}lost{{end}}</span>{{else}}<a class="btn fight" href="/hero/fight/{{.ID}}">Fight</a>{{end}}
-  <br><span class="reason">{{.Reason}}</span></li>
-{{end}}
-</ul>
-{{if .More}}<p class="dim">and {{.More}} older cards</p>{{end}}
-{{else}}
-<ul class="cards"><li class="card k-Waves"><b>No cards yet</b><br>Add a computer below, then send your agent a
-prompt: when it finishes, your hero gets a card to fight.</li></ul>
+{{else if eq .Tab "world"}}
+<h1>The world</h1>
+<p class="dim">Win fights to level up; at a region's top level, beat its gatekeeper to open the next.</p>
+{{range .Ladder}}<div class="region{{if not .Open}} locked{{end}}">
+  <img src="{{banner .Far}}" alt="">
+  <span class="tag">{{if .Top}}you fight here{{else if .Open}}open{{else}}locked{{end}}</span>
+  <div class="cap"><b>{{.Name}}</b> <span class="dim">· levels {{.Lo}}{{if .Hi}}–{{.Hi}}{{else}}+{{end}}</span>
+  {{if and .Top .Gate}}<br><span class="dim">Its gatekeeper, <b style="font-size:inherit">{{.Gate}}</b>, opens the next region: challenge it from any quest's fight, best at level {{.Hi}}.</span>{{end}}</div>
+</div>
 {{end}}
 
-<h2>My computers</h2>
+{{else}}
+<h1>Account</h1>
+<nav class="sub"><a href="#computers">My computers</a><a href="#public">Public or private</a><a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
+<p class="warn"><b>Early test.</b> The game is changing fast: heroes, cards and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
+<p class="dim">Signed in as @{{.Login}}.</p>
+<div class="stack">
+<div class="note" id="computers"><h2>My computers</h2>
 {{if .Install}}
-<div class="box" id="install">
+<div id="install">
 <p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
 shows it only now (reload and it's gone: add another computer for a new one).</p>
 <p>Linux / macOS (needs jq and curl):</p>
@@ -91,21 +134,21 @@ hook there too, delete the three <code>tw-hook</code> entries from <code>~/.clau
 <p>Your hero gets cards from your agent's work: add the computer you code on.</p>
 {{end}}
 <form method="post" action="/hero/machines/new"><button class="primary">Add a computer</button></form>
+</div>
 
-<h2>Public or private</h2>
+<div class="note" id="public"><h2>Public or private</h2>
 <form method="post" action="/hero/public">
 <p><label><input type="checkbox" name="public" value="on"{{if .Public}} checked{{end}}> Show my hero to everyone</label>
 <button class="plain">Save</button></p>
 </form>
-<p class="dim">A public hero shows its name, class, personality and tendencies, on the start page list
+<p class="dim" style="margin-bottom:0">A public hero shows its name, class, personality and tendencies, on the start page list
 and at <code>/h/{{.Name}}</code>. Never your cards, counts, dates or computers. Its personality there
 moves once a week (on Mondays, from your turns before then), so it can't show when you work; after
 two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
 that page is a 404.</p>
+</div>
 
-
-
-<h2>My data</h2>
+<div class="note" id="data"><h2>My data</h2>
 <p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP,
 items, regions opened and passives, which cards you won or lost (no times), and the reports below, exactly as stored. Each report is deleted {{.Retention}} days after its turn. Nobody else sees
 them. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What each field means.</a>
@@ -116,24 +159,27 @@ no time): it isn't linked to you, so it stays if you leave.</p>
 {{range .Reports}}<pre>{{.Body}}</pre>
 {{end}}
 </details>
+</div>
 
-<h2>Delete</h2>
-<div class="box">
-<p><form method="post" action="/hero/reports/delete"><button>Delete my reports</button></form>
+<div class="note" id="leave"><h2>Delete or leave</h2>
+<p><form method="post" action="/hero/reports/delete"><button class="danger">Delete my reports</button></form>
 <span class="dim">Removes every report now, and with them their cards' fight results (your hero keeps its XP and items). The hook keeps sending new ones.</span></p>
 <form method="post" action="/hero/leave">
 <p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
-<button>Leave and delete everything</button></p>
-<p class="dim">Deletes your hero (class, XP, items, regions, passives, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+<button class="danger">Leave and delete everything</button></p>
+<p class="dim" style="margin-bottom:0">Deletes your hero (class, XP, items, regions, passives, fight results), reports, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
 </form>
 </div>
 
-<h2>Who runs this</h2>
-<p>{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
+<div class="note" id="about"><h2>Who runs this</h2>
+<p style="margin-bottom:0">{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
 It is a test among colleagues. The game has no page, list or command that shows anyone how much
 or when you work, and never will. Like any server owner, the operator could open the database
 itself; the reports above are all it would find. Deleted data is overwritten in the
 database at once and is gone from its nightly backup copy within a day.</p>
+</div>
+</div>
+{{end}}
 </main>
 </body>
 </html>

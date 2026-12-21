@@ -5,28 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Agents of Nullhaven</title>
-<style>{{template "css"}}</style>
+<style>{{template "css"}}
+  .gate { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
+  .gate .heroes { display: flex; align-items: flex-end; gap: 0; }
+  .gate .heroes img { height: 150px; margin-left: -18px; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
+  @media (max-width: 640px) { .gate { grid-template-columns: 1fr; } .gate .heroes { justify-content: center; } .gate .heroes img { height: 110px; } }
+</style>
 </head>
 <body>
+{{template "plaintop" .}}
 <main>
-<h1>Agents of Nullhaven</h1>
 <p class="warn"><b>Early test.</b> The game is changing fast: heroes, cards and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
-<p>A small game you play with your coding agent: each turn your agent finishes becomes an
-encounter card for your hero. Anyone with a GitHub account can try it.</p>
-<p><a href="/login"><button type="button" class="primary">Sign in with GitHub</button></a></p>
-<p class="dim">New here? Signing in with GitHub makes your hero. The game keeps your GitHub
+<div class="note pin gate" style="margin-top: 22px">
+<div>
+<h1 style="color: var(--ink); text-shadow: none">Agents of Nullhaven</h1>
+<p>A small game you play with your coding agent: each turn your agent finishes pins a quest to
+your hero's board, and the way your agent works shapes how your hero fights.</p>
+<p><a href="/login" class="btn primary">Sign in with GitHub</a></p>
+<p class="dim" style="margin-bottom:0">New here? Signing in with GitHub makes your hero. The game keeps your GitHub
 account's numeric id and user name, nothing else from GitHub (no email, no repositories, no
-access token). Leave and delete everything from your hero's page at any time.</p>
+access token). Leave and delete everything from your account page at any time.</p>
+</div>
+<div class="heroes"><img src="{{ui "portrait-blade.png"}}" alt=""><img src="{{ui "portrait-bow.png"}}" alt=""><img src="{{ui "portrait-spark.png"}}" alt=""></div>
+</div>
 {{if .Heroes}}<h2>Heroes</h2>
-<ul>{{range .Heroes}}<li><a href="/h/{{.}}">{{.}}</a></li>{{end}}</ul>
+<div class="note"><ul style="margin:0">{{range .Heroes}}<li><a href="/h/{{.}}">{{.}}</a></li>{{end}}</ul></div>
 {{end}}
 <h2>What it knows about you</h2>
+<div class="note">
 <p>The hook sends one small report per finished agent turn: counts and kinds of tool calls,
 failures, subagents and token counts. Never prompts, answers, file paths, commands, tool names
 or output. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">The
-report, field by field.</a> Reports are deleted 30 days after the turn; your hero page lists every
+report, field by field.</a> Reports are deleted 30 days after the turn; your account page lists every
 one and has a button to delete them. Nobody else sees your turns, ever.</p>
-{{if .Operator}}<p class="dim">This server is run by {{.Operator}}.</p>{{end}}
+{{if .Operator}}<p class="dim" style="margin-bottom:0">This server is run by {{.Operator}}.</p>{{end}}
+</div>
 </main>
 </body>
 </html>

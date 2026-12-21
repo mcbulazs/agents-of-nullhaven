@@ -26,7 +26,7 @@ async function open(width, height) {
 const page = await open(1100, 1000);
 await page.goto(base + "/hero");
 await page.screenshot({ path: `${out}/f1-hero.png`, fullPage: true });
-const kindOf = (k) => page.$$eval(`li.k-${k} a.fight`, (as) => as.map((a) => a.getAttribute("href")));
+const kindOf = (k) => page.$$eval(`.quest.k-${k} a.fight`, (as) => as.map((a) => a.getAttribute("href")));
 const runs = [(await kindOf("Explore"))[0], (await kindOf("Waves"))[0]];
 if (!runs[0] || !runs[1]) throw new Error("the demo needs an Explore and a Waves card");
 const links = (await page.$$eval("a.fight", (as) => as.map((a) => a.getAttribute("href")))).filter((h) => !runs.includes(h));
@@ -79,7 +79,7 @@ await play(links[1], 4, "below");
 await play(links[2], 5, "gate");
 await play(runs[0], 6, "top");
 await play(runs[1], 7, "top");
-await page.goto(base + "/hero");
+await page.goto(base + "/hero/me");
 await page.screenshot({ path: `${out}/f8-hero-pick.png`, fullPage: true });
 const pick = await page.$('form[action="/hero/passive"] button');
 if (!pick) throw new Error("no passive to pick at level 5");

@@ -7,7 +7,7 @@ import (
 
 const cspHeader = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
-var homeTmpl = template.Must(template.ParseFS(templates, "templates/home.html", "templates/style.css.html"))
+var homeTmpl = template.Must(template.New("home.html").Funcs(heroFuncs).ParseFS(templates, "templates/home.html", "templates/style.css.html"))
 
 // getHome is the public front page of a game server (not a dev server): what the game is,
 // what it knows about players, and who runs it. Anything else is a 404.

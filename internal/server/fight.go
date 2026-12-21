@@ -121,6 +121,8 @@ type fightXPRules struct {
 }
 
 type fightPage struct {
+	Tab      string // always "cards": the fight sits under the quest board
+	Waiting  int
 	Name     string
 	Card     pageCard
 	Classes  []classChoice
@@ -184,7 +186,7 @@ func (s *Server) getFight(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	page := fightPage{Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
+	page := fightPage{Tab: "cards", Name: p.Name, Card: c, Classes: classChoices, Operator: s.Operator, Version: fight.Version()}
 	if h.Class != "" {
 		level, into, need := fight.Level(h.XP)
 		d := fightData{Card: c.ID, Kind: c.Kind, Fight: c.Fight, Twist: strings.ToLower(c.Twist), Reason: c.Reason,
@@ -237,7 +239,7 @@ func (s *Server) postClass(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hero/fight/"+card, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/hero?done=class", http.StatusSeeOther)
+	http.Redirect(w, r, "/hero/me?done=class", http.StatusSeeOther)
 }
 
 // postFightResult keeps a fight's result once: XP, and on a win the item the player picked.
@@ -370,13 +372,13 @@ func (s *Server) postPassive(w http.ResponseWriter, r *http.Request) {
 	}
 	switch err := s.store.SetPassive(r.Context(), p.ID, h.Class, nth, ps.Key); {
 	case errors.Is(err, store.ErrPicked):
-		http.Redirect(w, r, "/hero?done=picked", http.StatusSeeOther)
+		http.Redirect(w, r, "/hero/me?done=picked", http.StatusSeeOther)
 		return
 	case err != nil:
 		s.internal(w, err)
 		return
 	}
-	http.Redirect(w, r, "/hero?done=passive", http.StatusSeeOther)
+	http.Redirect(w, r, "/hero/me?done=passive", http.StatusSeeOther)
 }
 
 // serveFightFiles serves the engine, loot, rules and art at /fight/, no folder listings. The page
@@ -430,7 +432,7 @@ func (s *Server) gameSide(ctx context.Context, p store.Player, page *playerPage)
 	page.Level, page.Into, page.Need = fight.Level(h.XP)
 	regions := fight.Regions()
 	for i, rg := range regions {
-		lr := ladderRegion{Name: rg.Name, Open: i <= h.Region, Top: i == min(h.Region, len(regions)-1), Lo: rg.Lo, Hi: rg.Hi}
+		lr := ladderRegion{Name: rg.Name, Far: rg.Far, Open: i <= h.Region, Top: i == min(h.Region, len(regions)-1), Lo: rg.Lo, Hi: rg.Hi}
 		if rg.Gate != nil {
 			lr.Gate = rg.Gate.Name
 		}

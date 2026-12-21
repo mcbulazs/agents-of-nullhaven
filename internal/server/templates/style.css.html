@@ -1,40 +1,162 @@
 {{define "css"}}
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #14151b; color: #dcdfe6; font: 15px/1.5 system-ui, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
-  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: .5px; }
-  h2 { font-size: 16px; margin: 30px 0 10px; color: #a9b1c2; text-transform: uppercase; letter-spacing: 1px; }
-  a { color: #8fb8ff; }
-  .dim { color: #7b8394; }
-  .box { background: #1c1e26; border: 1px solid #2a2d38; border-radius: 8px; padding: 14px 16px; }
-  .cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-  .card { background: #1c1e26; border: 1px solid #2a2d38; border-left: 4px solid var(--k); border-radius: 6px; padding: 8px 12px; }
-  .card b { color: var(--k); }
-  .k-Explore { --k: #6cc4a1; } .k-Waves { --k: #6fa8ff; } .k-Swarm { --k: #ff8f6b; } .k-Boss { --k: #c99bff; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  td, th { text-align: left; padding: 4px 8px 4px 0; vertical-align: top; }
-  th { color: #7b8394; font-weight: normal; border-bottom: 1px solid #2a2d38; }
+  /* The guild hall (docs/plans/phase-a.md step 9): dark wood planks, parchment notes pinned to
+     them, brass and iron, candle light. Serif headings from system fonts (the CSP allows no
+     outside fonts). */
+  :root {
+    color-scheme: dark;
+    --ink: #3a2816; --ink-dim: #7a6146; --parch: #ecdcb6; --parch-edge: #b89464;
+    --gold: #f2c66d; --brass: #c89a45; --wood-dark: #24150b; --cream: #f6e7c4;
+    --serif: "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--cream); font: 15px/1.5 system-ui, sans-serif;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255, 190, 110, .16), rgba(0, 0, 0, 0) 60%),
+      linear-gradient(rgba(20, 10, 4, .55), rgba(20, 10, 4, .72)), url({{ui "wood.jpg"}}) 0 0 / 384px repeat, #3a2212;
+    background-color: #2a180c; min-height: 100vh;
+  }
+  main { max-width: var(--w, 880px); margin: 0 auto; padding: 18px 16px 90px; }
+  h1, h2, h3, .sign, .tabs a { font-family: var(--serif); }
+  h1 { font-size: 28px; margin: 4px 0 6px; color: var(--gold); text-shadow: 0 2px 0 #1a0d05; letter-spacing: .5px; }
+  h2 { font-size: 20px; margin: 26px 0 10px; color: var(--gold); text-shadow: 0 2px 0 #1a0d05; font-weight: normal; }
+  h3 { font-size: 17px; margin: 0 0 6px; color: var(--ink); }
+  a { color: #ffd98a; }
+  .dim { color: #c9b08a; }
   code, pre { font: 12px/1.4 ui-monospace, monospace; }
-  pre { white-space: pre-wrap; word-break: break-all; margin: 0; color: #b8bfcc; }
-  details { margin: 6px 0; }
-  summary { cursor: pointer; }
-  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #5a2f35; background: #3a1d22; color: #ffd6d6; cursor: pointer; }
-  a.btn { display: inline-block; padding: 6px 12px; border-radius: 6px; border: 1px solid #2f5a8a; background: #1d3350; color: #dcecff; text-decoration: none; }
-  button.primary { border-color: #2f5a8a; background: #1d3350; color: #dcecff; }
-  button.plain { border-color: #2a2d38; background: #1c1e26; color: #a9b1c2; padding: 2px 8px; font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
+  details { margin: 6px 0; } summary { cursor: pointer; }
   form { display: inline; }
-  .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-  .row > div { flex: 1; min-width: 260px; }
-  .row ul { margin: 0 0 10px; padding-left: 20px; }
-  .notice { background: #213026; border: 1px solid #2f5a3a; padding: 8px 12px; border-radius: 6px; }
-  .card .fight, .card .result { float: right; }
-  .card a.fight { padding: 2px 14px; }
-  .result { font-size: 13px; } .result.won { color: #4caf7d; } .result.lost { color: #e08a8a; }
-  .xp { height: 6px; background: #2a2d38; border-radius: 3px; max-width: 320px; margin: -6px 0 10px; }
-  .xp div { height: 6px; background: #f0b429; border-radius: 3px; }
-  .ladder { padding-left: 22px; } .ladder li { margin: 4px 0; } .ladder .locked { color: #6b7180; } .ladder .top b { color: #f0b429; }
+  [hidden] { display: none !important; }
+  input[type=radio], input[type=checkbox] { accent-color: #a8731f; }
+
+  /* the sign over the door, and the tabs */
+  header.hall { background: linear-gradient(#4a2b14, #2c180a); border-bottom: 3px solid #120903;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .5); position: sticky; top: 0; z-index: 10; }
+  header.hall .in { max-width: var(--w, 880px); margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 14px; }
+  .sign { color: var(--gold); font-size: 20px; text-decoration: none; text-shadow: 0 2px 0 #120903; white-space: nowrap; }
+  .tabs { display: flex; gap: 6px; margin-left: auto; }
+  .tabs a { display: block; padding: 6px 14px 7px; border-radius: 6px 6px 2px 2px; text-decoration: none; color: #f1dcb3;
+    background: linear-gradient(#6b4220, #4a2b14); border: 1px solid #1f1006; box-shadow: inset 0 1px 0 rgba(255, 220, 160, .25); font-size: 16px; }
+  .tabs a:hover { background: linear-gradient(#7d4f27, #573319); }
+  .tabs a.on { background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border-color: var(--parch-edge); }
+  .tabs a .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #a3341f;
+    color: #fff3dc; font: bold 12px/18px system-ui, sans-serif; text-align: center; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; padding: 6px 10px; color: #f1dcb3; font-family: var(--serif); font-size: 16px; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu[open] .drop { display: block; }
+  .drop { display: none; position: absolute; right: 0; top: 100%; min-width: 210px; padding: 6px; z-index: 20;
+    background: var(--parch) url({{ui "parchment.jpg"}}); border: 1px solid var(--parch-edge); border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+  .drop a, .drop button { display: block; width: 100%; text-align: left; padding: 6px 10px; color: var(--ink); text-decoration: none;
+    border-radius: 4px; background: none; border: 0; font: 15px var(--serif); }
+  .drop a:hover, .drop button:hover { background: rgba(122, 97, 70, .18); }
+
+  /* parchment notes */
+  .note { position: relative; background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border: 1px solid var(--parch-edge);
+    border-radius: 3px; padding: 14px 16px; box-shadow: 0 6px 14px rgba(0, 0, 0, .45), inset 0 0 30px rgba(120, 80, 30, .25); }
+  .note a { color: #7a3d12; }
+  .note .dim { color: var(--ink-dim); }
+  .note h2 { color: var(--ink); text-shadow: none; margin-top: 0; }
+  .pin::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe7a3, #c48a2c 55%, #6b4310); box-shadow: 0 2px 3px rgba(0, 0, 0, .5); }
+  .stack > .note + .note { margin-top: 14px; }
+  .notice { background: #2f4a2a; border: 1px solid #5f8a4a; color: #e9f5d6; padding: 8px 12px; border-radius: 4px; font-family: var(--serif); }
+  .warn { background: rgba(60, 30, 10, .85); border: 1px dashed #b07a3a; color: #f2dfb3; padding: 6px 12px; border-radius: 4px; font-size: 13px; }
+
+  /* buttons: brass and wood; Fight is the big one */
+  button, a.btn { font: 15px var(--serif); padding: 6px 14px; border-radius: 5px; cursor: pointer; text-decoration: none; display: inline-block;
+    color: #fbe9c6; background: linear-gradient(#7a4a1d, #55310f); border: 1px solid #2b1606; box-shadow: inset 0 1px 0 rgba(255, 220, 160, .3), 0 2px 0 #1a0d05; }
+  button:hover, a.btn:hover { background: linear-gradient(#8c5726, #603914); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary, a.btn.primary, a.fight { background: linear-gradient(#c8902f, #8f5b17); border-color: #4a2c07; color: #2a1704; font-weight: bold; }
+  button.primary:hover, a.fight:hover { background: linear-gradient(#d9a23f, #9e671e); }
+  button.plain { background: rgba(255, 240, 210, .5); color: var(--ink); border-color: var(--parch-edge); box-shadow: none; font-size: 14px; padding: 3px 10px; }
+  button.danger { background: linear-gradient(#8a2a1e, #5c170f); border-color: #2a0804; }
+
+  /* the quest board: cards pinned as notes */
+  .board { display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); padding: 10px 2px; }
+  .quest { display: flex; flex-direction: column; gap: 6px; transform: rotate(-.6deg); min-height: 170px; }
+  .quest:nth-child(3n+2) { transform: rotate(.7deg); } .quest:nth-child(3n) { transform: rotate(-.2deg); }
+  .quest .art { position: absolute; right: 10px; top: 12px; height: 64px; max-width: 78px; object-fit: contain; object-position: right top; opacity: .95; }
+  .quest .kind { font: bold 18px var(--serif); color: var(--k); }
+  .quest .twist { font-size: 13px; color: var(--ink-dim); }
+  .quest .reason { font-size: 14px; padding-right: 74px; flex: 1; }
+  .quest .foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-dim); }
+  .k-Explore { --k: #2f7d5b; } .k-Waves { --k: #2f5fa8; } .k-Swarm { --k: #b2552d; } .k-Boss { --k: #6d3fa0; }
+  .done { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .done .note { padding: 8px 10px; font-size: 13px; box-shadow: 0 3px 8px rgba(0, 0, 0, .4); }
+  .done b { color: var(--k); font-family: var(--serif); }
+  .result { font: bold 13px var(--serif); } .result.won { color: #2f7a3a; } .result.lost { color: #9a2f22; }
+  .stamp { float: right; padding: 0 6px; border: 2px solid currentColor; border-radius: 3px; transform: rotate(6deg); text-transform: uppercase; font-size: 11px; }
+
+  /* the hero */
+  .hero { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+  .portrait { text-align: center; padding: 10px; }
+  .portrait img { max-width: 100%; height: 240px; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
+  .portrait .lvl { font: bold 22px var(--serif); }
+  .xp { height: 10px; background: rgba(90, 60, 30, .3); border: 1px solid var(--parch-edge); border-radius: 5px; margin: 6px 0 2px; overflow: hidden; }
+  .xp div { height: 100%; background: linear-gradient(#f5c451, #c8902f); }
+  .slots { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .slot { border: 1px dashed var(--parch-edge); border-radius: 4px; padding: 6px 8px; min-height: 64px; background: rgba(255, 248, 230, .35); font-size: 13px; }
+  .slot .sl { font: 12px var(--serif); text-transform: uppercase; letter-spacing: 1px; color: var(--ink-dim); display: block; }
+  .slot.empty { color: var(--ink-dim); font-style: italic; }
+  .r-common { color: #4a3a2a; } .r-rare { color: #1f4f9a; } .r-epic { color: #6b2fa3; }
   .loot { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   .loot button { text-align: left; }
-  .items { padding-left: 20px; } .r-rare { color: #6fa8ff; } .r-epic { color: #c99bff; }
-  .warn { background: #33291a; border: 1px solid #6b5426; color: #f2dfb3; padding: 8px 12px; border-radius: 6px; }
+  .loot button b { display: block; }
+
+  /* the world: the region ladder as banners */
+  .region { position: relative; border-radius: 4px; overflow: hidden; border: 3px solid #1f1006; box-shadow: 0 6px 14px rgba(0, 0, 0, .5); }
+  .region + .region { margin-top: 14px; }
+  .region img { display: block; width: 100%; height: 150px; object-fit: cover; image-rendering: pixelated; }
+  .region .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 14px; background: linear-gradient(rgba(20, 10, 4, 0), rgba(20, 10, 4, .9) 45%); }
+  .region .cap b { font: 20px var(--serif); color: var(--gold); }
+  .region.locked img { filter: grayscale(.85) brightness(.45); }
+  .region.locked .cap b { color: #b9a58a; }
+  .region .tag { position: absolute; top: 10px; right: 10px; padding: 2px 10px; font: 13px var(--serif); border-radius: 3px;
+    background: var(--parch) url({{ui "parchment.jpg"}}); color: var(--ink); border: 1px solid var(--parch-edge); }
+
+  /* account sub-menu */
+  .sub { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .sub a { padding: 4px 10px; border-radius: 4px; color: #f1dcb3; text-decoration: none; background: rgba(40, 22, 10, .7); border: 1px solid #5a371a; font: 14px var(--serif); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { text-align: left; padding: 4px 8px 4px 0; vertical-align: top; }
+  th { color: var(--ink-dim); font-weight: normal; border-bottom: 1px solid var(--parch-edge); }
+  .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 220px; }
+  .row ul { margin: 0 0 10px; padding-left: 20px; }
+
+  /* phones: the tabs become a bottom bar */
+  @media (max-width: 640px) {
+    header.hall .in { padding: 8px 12px; }
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; gap: 0; z-index: 10; background: linear-gradient(#4a2b14, #2c180a);
+      border-top: 3px solid #120903; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+    .tabs a { flex: 1; text-align: center; border-radius: 4px; padding: 8px 2px; font-size: 14px; margin: 0 2px; }
+    .menu { margin-left: auto; }
+    .hero { grid-template-columns: 1fr; }
+    .portrait img { height: 180px; }
+    .quest, .quest:nth-child(3n+2), .quest:nth-child(3n) { transform: none; min-height: 0; }
+    h1 { font-size: 24px; }
+  }
 {{end}}
+
+{{define "plaintop"}}<header class="hall"><div class="in">
+<a class="sign" href="/">Agents of Nullhaven</a>
+</div></header>{{end}}
+
+{{define "top"}}<header class="hall"><div class="in">
+<a class="sign" href="/hero">Agents of Nullhaven</a>
+<nav class="tabs">
+  <a href="/hero"{{if eq .Tab "cards"}} class="on"{{end}}>Quests{{if .Waiting}}<span class="n">{{.Waiting}}</span>{{end}}</a>
+  <a href="/hero/me"{{if eq .Tab "hero"}} class="on"{{end}}>Hero</a>
+  <a href="/hero/world"{{if eq .Tab "world"}} class="on"{{end}}>World</a>
+</nav>
+<details class="menu"><summary>☰ {{.Name}}</summary><div class="drop">
+  <a href="/hero/account">My computers</a>
+  <a href="/hero/account#public">Public or private</a>
+  <a href="/hero/account#data">My data</a>
+  <a href="/hero/account#leave">Delete or leave</a>
+  <a href="/hero/account#about">Who runs this</a>
+  <form method="post" action="/logout"><button>Log out</button></form>
+</div></details>
+</div></header>{{end}}

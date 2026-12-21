@@ -208,8 +208,8 @@ func TestFightsStayPrivate(t *testing.T) {
 	anna.json("/hero/fight/"+c1+"/result", `{"win":true,"item":{"slot":"weapon","name":"Keen Longbow","rarity":"common","stats":{"power":0.05}}}`)
 	anna.do("POST", "/hero/public", "public=on")
 
-	own := anna.do("GET", "/hero", "").Body.String()
-	for _, want := range []string{"Bow</b> · level 1", "100 / 150", "Keen Longbow", "1 to fight", `class="result won"`} {
+	own := anna.do("GET", "/hero", "").Body.String() + anna.do("GET", "/hero/me", "").Body.String()
+	for _, want := range []string{"Bow · level 1", "100 / 150", "Keen Longbow", "1 waiting", `class="result stamp won"`} {
 		if !strings.Contains(own, want) {
 			t.Errorf("own page lacks %q", want)
 		}
@@ -270,8 +270,8 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	if h, _ := e.st.HeroState(t.Context(), p.ID); h.Region != 1 {
 		t.Errorf("region skipped to %d", h.Region)
 	}
-	page := anna.do("GET", "/hero", "").Body.String()
-	if !strings.Contains(page, "The Deprecated Knight") || !strings.Contains(page, `class="top"><b>The Deprecated Road`) {
+	page := anna.do("GET", "/hero/world", "").Body.String()
+	if !strings.Contains(page, "The Deprecated Knight") || !strings.Contains(page, "you fight here</span>\n  <div class=\"cap\"><b>The Deprecated Road") {
 		t.Errorf("hero page lacks the ladder")
 	}
 
@@ -283,7 +283,7 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	if err := e.st.RecordFight(t.Context(), p.ID, store.CardKey{Session: "x", Turn: "y"}, store.FightResult{Win: true, XP: 800}); err != nil {
 		t.Fatal(err)
 	}
-	if page := anna.do("GET", "/hero", "").Body.String(); !strings.Contains(page, "Level 5: pick a passive") || !strings.Contains(page, `value="cleaver"`) {
+	if page := anna.do("GET", "/hero/me", "").Body.String(); !strings.Contains(page, "Level 5: pick a passive") || !strings.Contains(page, `value="cleaver"`) {
 		t.Errorf("no passive pick at level 5")
 	}
 	if rec := anna.do("POST", "/hero/passive", "passive=eagle"); rec.Code != 400 {
@@ -299,10 +299,10 @@ func TestRegionsAndPassivesRoutes(t *testing.T) {
 	if rec := anna.do("POST", "/hero/passive", "passive=thick"); rec.Code != 400 {
 		t.Errorf("level-10 pick before level 5's: %d", rec.Code)
 	}
-	if rec := anna.do("POST", "/hero/passive", "passive=iron"); rec.Code != 303 || rec.Header().Get("Location") != "/hero?done=passive" {
+	if rec := anna.do("POST", "/hero/passive", "passive=iron"); rec.Code != 303 || rec.Header().Get("Location") != "/hero/me?done=passive" {
 		t.Fatalf("pick: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := anna.do("POST", "/hero/passive", "passive=cleaver"); rec.Header().Get("Location") != "/hero?done=picked" {
+	if rec := anna.do("POST", "/hero/passive", "passive=cleaver"); rec.Header().Get("Location") != "/hero/me?done=picked" {
 		t.Errorf("second pick: %s", rec.Header().Get("Location"))
 	}
 	if d := fightDataOf(t, anna.do("GET", "/hero/fight/"+c2, "").Body.String()); len(d.Hero.Passives) != 1 || d.Hero.Passives[0] != "iron" {

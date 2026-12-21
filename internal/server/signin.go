@@ -27,7 +27,7 @@ const (
 
 const shortCookieAge = 600 // seconds: the state cookie
 
-var msgTmpl = template.Must(template.New("msg").Parse(`<!DOCTYPE html>
+var msgTmpl = template.Must(template.New("msg").Funcs(heroFuncs).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -38,11 +38,14 @@ var msgTmpl = template.Must(template.New("msg").Parse(`<!DOCTYPE html>
 <style>{{template "css"}}</style>
 </head>
 <body>
+{{template "plaintop" .}}
 <main>
 <h1>{{.Title}}</h1>
+<div class="note">
 {{range .Lines}}<p>{{.}}</p>
 {{end}}
-<p><a href="/">Back to the start</a></p>
+<p style="margin-bottom:0"><a href="/">Back to the start</a></p>
+</div>
 </main>
 </body>
 </html>`))

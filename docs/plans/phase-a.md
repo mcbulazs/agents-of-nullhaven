@@ -423,3 +423,12 @@ Tasks (commit each, tests green):
 - **A9.4** The fight page, home page and public hero page in the same frame.
 - **A9.5** Screenshots (desktop and phone) for the user, docs, memory, final review, ask before
   pushing.
+
+**Step 9 built (2026-12-21).** Routes: `/hero` (the quest board), `/hero/me`, `/hero/world`,
+`/hero/account`; notices after an action land on their tab (`?done=`). One template per page,
+`{{template "top"}}` (tabs, the ☰ menu) or `{{template "plaintop"}}` (start, public and message
+pages) from style.css.html. Art in internal/server/ui, served at `/ui/v/<hash>/`: wood is a
+FLUX texture; parchment is made in code (Cloudflare's filter refused every paper prompt as
+NSFW); portraits and card pictures are the fight paintings; banners are the fight backdrops.
+Checks: `tools/shot/tabs.mjs` (every tab, desktop and phone, the fight and start pages; fails on
+page errors or failed requests) after `fight.mjs`.
