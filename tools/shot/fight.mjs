@@ -44,7 +44,7 @@ async function play(href, n, where) {
   await page.click("#resolve");
   await page.waitForSelector("#after:not([hidden])", { timeout: 40000 });
   const loot = await page.$$("#loot button");
-  if (loot.length) await loot[2].click();
+  if (loot.length) await loot[where === "top" ? 3 : 2].click(); // 3: Keep my items
   await page.waitForFunction(() => document.querySelector("#saved").textContent.length > 0, null, { timeout: 10000 });
   await page.screenshot({ path: `${out}/f${n}-${where}-after.png` });
   const saved = await page.textContent("#saved");

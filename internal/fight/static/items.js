@@ -37,7 +37,9 @@ export function describe(item) {
 }
 
 // Three choices: a common, a rare and an epic, in random slots. `level` scales stats a little.
-export function itemChoices(seed, cls, level = 1) {
+// `worn` is what the hero has on: an effect works once however many items carry it, so the
+// epic skips effects the hero already has (unless it has them all).
+export function itemChoices(seed, cls, level = 1, worn = []) {
   const r = mulberry32(seed);
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
   const scale = 1 + 0.08 * (level - 1);
@@ -56,7 +58,9 @@ export function itemChoices(seed, cls, level = 1) {
     const name = effect ? `${EPICS[effect].name} ${noun(slot, cls)}` : `${pick(ADJ)} ${noun(slot, cls)}`;
     return { slot, name, rarity, stats: stat(nStats), effect };
   };
-  return [make("common", 1), make("rare", 2), make("epic", 1, pick(Object.keys(EPICS)))];
+  const has = new Set(worn.map((it) => it.effect).filter(Boolean));
+  const fresh = Object.keys(EPICS).filter((k) => !has.has(k));
+  return [make("common", 1), make("rare", 2), make("epic", 1, pick(fresh.length ? fresh : Object.keys(EPICS)))];
 }
 
 // Equip: a new item replaces whatever was in its slot.

@@ -453,7 +453,7 @@ function afterFight() {
   // loot rolls at the enemies' level: better in the top region and from a gatekeeper
   $("aftertext").textContent = `Victory in ${fight.t.toFixed(0)}s: +${data.rules.win} XP` +
     (place.place === "gate" ? `, and ${place.gate} is beaten.` : ".") + " Pick one item to keep:";
-  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level);
+  const choices = itemChoices((data.seed ^ 0x9e3779b9) >>> 0, hero.cls, place.level, hero.items || []);
   const loot = $("loot");
   for (const it of choices) {
     const b = document.createElement("button");
@@ -465,7 +465,9 @@ function afterFight() {
     const name = document.createElement("b");
     name.textContent = it.name;
     const what = document.createElement("span");
-    what.textContent = describe(it).join(", ") + (old ? ` (replaces ${old.name})` : "");
+    const dup = it.effect && (hero.items || []).some((o) => o.effect === it.effect && o.slot !== it.slot);
+    what.textContent = describe(it).join(", ") + (old ? ` (replaces ${old.name})` : "") +
+      (dup ? ` · you already have ${EPICS[it.effect].name}: it doesn't stack` : "");
     b.append(tag, name, what);
     b.onclick = () => {
       for (const x of loot.querySelectorAll("button")) x.disabled = true;
@@ -474,4 +476,18 @@ function afterFight() {
     };
     loot.appendChild(b);
   }
+  // or keep what the hero has: the win and its XP count all the same
+  const skip = document.createElement("button");
+  skip.type = "button";
+  skip.className = "plain";
+  const sb = document.createElement("b");
+  sb.textContent = "Keep my items";
+  const ss = document.createElement("span");
+  ss.textContent = "take no new item; the win and its XP count all the same";
+  skip.append(sb, ss);
+  skip.onclick = () => {
+    for (const x of loot.querySelectorAll("button")) x.disabled = true;
+    send(true, null).then(saved, failed);
+  };
+  loot.appendChild(skip);
 }

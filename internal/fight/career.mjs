@@ -79,7 +79,7 @@ function career(cls, corner, seed0, policy) {
       if (hero.level >= at && hero.passives.length === k) hero.passives.push(rules.passives[cls][k][Math.floor(r() * 3)].key);
     });
     if (res.win) {
-      const choices = itemChoices(seed ^ 0x9e3779b9, cls, lootLevel);
+      const choices = itemChoices(seed ^ 0x9e3779b9, cls, lootLevel, hero.items);
       hero.items = equip(hero.items, choices[Math.floor(r() * 3)]);
     }
   }
