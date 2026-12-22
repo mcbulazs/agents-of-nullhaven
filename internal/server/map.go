@@ -31,11 +31,15 @@ type heroView struct {
 // patient says whether the hero looks around before it goes for the gatekeeper.
 func (h heroView) patient() bool { return h.pos.X < 0 && h.pos.Name() != "Balanced" }
 
-// reason is the line about the turn behind a find, while its report exists.
+// reason is the line about the turn behind a find, while its report exists and still reads the
+// same (a fuller copy of the turn, or older turns gone, can change what it would make).
 func (h heroView) reason(f world.Find) string {
 	for _, c := range h.cards {
 		if f.Ref != "" && c.ID == f.Ref {
-			return c.Reason
+			if c.Fight == f.Kind && strings.EqualFold(c.Twist, f.Twist) {
+				return c.Reason
+			}
+			return ""
 		}
 	}
 	return ""

@@ -249,6 +249,42 @@ func TestGateAndShrine(t *testing.T) {
 
 // Whole games with random choices: always something to fight after a turn, no find lost to a
 // closed branch, and the map survives being stored.
+func reload(t *testing.T, s *State) *State {
+	t.Helper()
+	b, _ := json.Marshal(s)
+	s = &State{}
+	if err := json.Unmarshal(b, s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// What a closing road gives back outlives older finds when more than ten wait.
+func TestReleasedFindsStay(t *testing.T) {
+	s := New(3, 2, first)
+	s.Apply(turns(40), false, all)
+	var open []string
+	for _, p := range s.Map(2).Places {
+		if s.CanFight(2, p.Key) {
+			open = append(open, p.Key)
+		}
+	}
+	if len(open) < 2 || len(s.Waiting) != MaxWaiting {
+		t.Fatalf("open %v, %d waiting", open, len(s.Waiting))
+	}
+	other := s.Boards[2].Found[open[1]]
+	if _, err := s.Fight(2, open[0], s.Boards[2].Found[open[0]].Seed, true, false); err != nil {
+		t.Fatal(err)
+	}
+	kept := slices.Contains(s.Waiting, other)
+	for _, f := range s.Boards[2].Found {
+		kept = kept || f == other
+	}
+	if !kept {
+		t.Error("the closed road's find is gone")
+	}
+}
+
 func TestPlaythroughs(t *testing.T) {
 	for seed := range uint64(300) {
 		r := rand.New(rand.NewPCG(seed, 1))
@@ -257,12 +293,9 @@ func TestPlaythroughs(t *testing.T) {
 			if turn > 2000 {
 				t.Fatalf("seed %d stuck: %+v", seed, s)
 			}
+			s = reload(t, s) // as the server does: every change is stored and read back
 			s.Apply(turns(1+r.IntN(3)), r.IntN(2) == 0, all)
-			b, _ := json.Marshal(s)
-			s = &State{}
-			if err := json.Unmarshal(b, s); err != nil {
-				t.Fatal(err)
-			}
+			s = reload(t, s)
 			top := s.Top()
 			var can, fog []string
 			for _, p := range s.Map(top).Places {

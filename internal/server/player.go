@@ -365,7 +365,10 @@ func (s *Server) postDeleteReports(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.store.DeletePlayerReports(r.Context(), p.ID); err != nil {
+	s.mapMu.Lock() // an open map must not bring the deleted turns back
+	_, err := s.store.DeletePlayerReports(r.Context(), p.ID)
+	s.mapMu.Unlock()
+	if err != nil {
 		s.internal(w, err)
 		return
 	}

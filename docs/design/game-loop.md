@@ -424,7 +424,7 @@ points), or a player would wish for a kind of turn.
 | Null's Edge | generated, endless | 3 lanes × 7 steps + a gatekeeper | 8 | taking a place closes the branches it doesn't lead to |
 
 - **Null's Edge** is the Slay the Spire part: choosing gives something up. A find on a branch
-  that closes isn't lost: it goes back to the finds in waiting. Beating its gatekeeper makes the
+  that closes isn't lost: it goes back to the finds in waiting (past ten, the oldest go). Beating its gatekeeper makes the
   next map, one **depth** deeper: slightly stronger enemies, loot one level higher. A loss never
   resets the map.
 - Opened regions stay on the map; places left behind there can still be scouted (point the hero
@@ -1108,3 +1108,10 @@ every time; it's now the Boss's first blow at once and a swarm a fifth sooner.
 
 **Upgrading:** a hero keeps its level, items and regions (regions already behind it count as
 taken); the newest ten unfought cards become finds, fought ones are done.
+
+**Final review (fresh reviewer):** one serious bug, fixed before release: a map saved with nothing
+found on it (after the very first fight, say) crashed on the next turn, and the hero's pages stayed
+unreachable. The tests only reloaded the map right after scouting; they now do after every step.
+Also fixed: deleting reports while a map was opening could bring turns back, a deleted turn sent
+again scouted twice, a reason could stop fitting its place, and a closed road's finds were the first
+dropped when more than ten waited.

@@ -161,7 +161,7 @@ hook there too, delete the three <code>tw-hook</code> entries from <code>~/.clau
 <p><label><input type="checkbox" name="public" value="on"{{if .Public}} checked{{end}}> Show my hero to everyone</label>
 <button class="plain">Save</button></p>
 </form>
-<p class="dim" style="margin-bottom:0">A public hero shows its name, class, personality and tendencies, on the start page list
+<p class="dim" style="margin-bottom:0">A public hero shows its name, personality and tendencies, on the start page list
 and at <code>/h/{{.Name}}</code>. Never your map, counts, dates or computers. Its personality there
 moves once a week (on Mondays, from your turns before then), so it can't show when you work; after
 two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
@@ -195,7 +195,7 @@ no time): it isn't linked to you, so it stays if you leave.</p>
 <p style="margin-bottom:0">{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
 It is a test among colleagues. The game has no page, list or command that shows anyone how much
 or when you work, and never will. Like any server owner, the operator could open the database
-itself; the reports above are all it would find. Deleted data is overwritten in the
+itself; the reports above, your hero and its map (places and results, no dates) are all it would find. Deleted data is overwritten in the
 database at once and is gone from its nightly backup copy within a day.</p>
 </div>
 </div>

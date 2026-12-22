@@ -21,6 +21,7 @@ func fightSetup(t *testing.T) (*env, *browser) {
 	e.srv.Dev = false
 	gh := e.github()
 	tok := e.join("anna")
+	e.tokens["anna"] = tok
 	anna := e.signedUp(gh, "anna", 11, "anna-gh")
 	for _, turn := range []string{"p-1", "p-2"} {
 		if rr := e.postReport(tok, strings.Replace(with("machine", `"anna-1"`), `"p-1"`, `"`+turn+`"`, 1)); rr.Code != 200 {
@@ -512,6 +513,64 @@ func TestConditionNames(t *testing.T) {
 	for id, c := range condNames {
 		if want := fmt.Sprintf(`%s: { name: %q, about: %q`, id, c[0], c[1]); !strings.Contains(string(js), want) {
 			t.Errorf("run.js lacks %s", want)
+		}
+	}
+}
+
+// A map saved with nothing found on it must take the next turn's find.
+func TestTurnAfterTheFirstFight(t *testing.T) {
+	for _, win := range []bool{true, false} {
+		e := newEnv(t)
+		e.srv.Dev = false
+		tok := e.join("anna")
+		anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
+		anna.do("POST", "/hero/class", "class=bow")
+		if rec := anna.result("0.ford", fmt.Sprintf(`"win":%v`, win)); rec.Code != 200 {
+			t.Fatalf("ford: %d", rec.Code)
+		}
+		e.report(tok, "p-1")
+		if rec := anna.do("GET", "/hero", ""); rec.Code != 200 || strings.Count(rec.Body.String(), `class="pl found`) != 1 {
+			t.Errorf("win %v: %d", win, rec.Code)
+		}
+	}
+	// the same for a hero whose old regions are behind it
+	for region := 1; region <= 2; region++ {
+		e := newEnv(t)
+		e.srv.Dev = false
+		tok := e.join("anna")
+		anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
+		p, _ := e.st.PlayerByName(t.Context(), "anna")
+		if err := e.st.ChangeMap(t.Context(), p.ID, func(string, int) (string, *store.FightResult, error) {
+			return "", &store.FightResult{XP: 900, Opens: region}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		anna.do("GET", "/hero", "")
+		e.report(tok, "p-1")
+		if rec := anna.do("GET", "/hero", ""); rec.Code != 200 || strings.Count(rec.Body.String(), `class="pl found`) != 1 {
+			t.Errorf("region %d: %d", region, rec.Code)
+		}
+	}
+}
+
+// The hook sends each turn again with the next: after a delete it must not scout twice.
+func TestDeletedTurnSentAgain(t *testing.T) {
+	e, anna := fightSetup(t)
+	anna.do("GET", "/hero", "")
+	anna.do("POST", "/hero/reports/delete", "")
+	before := strings.Count(anna.do("GET", "/hero", "").Body.String(), `class="pl found`)
+	e.report(e.tokens["anna"], "p-2")
+	if n := strings.Count(anna.do("GET", "/hero", "").Body.String(), `class="pl found`); n != before {
+		t.Errorf("%d places found, then %d", before, n)
+	}
+}
+
+// A reason that no longer fits what stands at a place isn't shown.
+func TestReasonFitsTheFind(t *testing.T) {
+	hv := heroView{cards: []pageCard{{ID: "x", Fight: "swarm", Twist: "Waves", Reason: "why"}}}
+	for f, want := range map[world.Find]string{{Ref: "x", Kind: "swarm", Twist: "waves"}: "why", {Ref: "x", Kind: "boss"}: "", {Ref: "x", Kind: "swarm"}: "", {Kind: "swarm"}: ""} {
+		if got := hv.reason(f); got != want {
+			t.Errorf("%+v: %q, want %q", f, got, want)
 		}
 	}
 }

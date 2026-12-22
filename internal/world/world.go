@@ -172,6 +172,11 @@ func (s *State) Apply(finds []Find, patient bool, live func(ref string) bool) {
 	for _, ref := range s.Used {
 		seen[ref] = true
 	}
+	for _, b := range s.Boards { // a deleted turn the hook sends again already stands somewhere
+		for _, f := range b.Found {
+			seen[f.Ref] = true
+		}
+	}
 	for _, f := range finds {
 		if !seen[f.Ref] {
 			seen[f.Ref] = true
@@ -194,7 +199,11 @@ func (s *State) scout(patient bool) {
 		if p, _ := s.Map(at.Region).Place(at.Key); p.Type == Gate {
 			f.Kind, f.Twist = "boss", "" // the gatekeeper is always itself
 		}
-		s.Boards[at.Region].Found[at.Key] = f
+		b := &s.Boards[at.Region]
+		if b.Found == nil { // a board stored with nothing found on it
+			b.Found = map[string]Find{}
+		}
+		b.Found[at.Key] = f
 		if s.Head != nil && *s.Head == at {
 			s.Head = nil
 		}
@@ -307,7 +316,7 @@ func (s *State) release(region int, gone func(key string) bool) int {
 			delete(b.Found, p.Key)
 		}
 	}
-	s.Waiting = append(back, s.Waiting...)
+	s.Waiting = append(s.Waiting, back...) // last: past the cap the oldest finds go first
 	return len(back)
 }
 
