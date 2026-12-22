@@ -16,8 +16,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/mcbulazs/tokenworks/internal/replay"
-	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/replay"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
 )
 
 func main() {

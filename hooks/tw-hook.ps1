@@ -7,7 +7,7 @@
 # a local tool for measuring your own days; they are never sent.
 # Same rules as tw-hook.sh; both pass the same golden files (hooks/hooks_test.go).
 #
-# Config: %APPDATA%\tokenworks\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
+# Config: %APPDATA%\agents-of-nullhaven\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=pc
@@ -285,7 +285,7 @@ function Get-SessionId([string]$file) { return [IO.Path]::GetFileNameWithoutExte
 try {
     $cfg = @{ TW_URL = ''; TW_TOKEN = ''; TW_MACHINE = ''; TW_GUILD = ''; TW_SALT = '' }
     $conf = $env:TW_CONFIG
-    if (-not $conf -and $env:APPDATA) { $conf = Join-Path $env:APPDATA 'tokenworks\hook.env' }
+    if (-not $conf -and $env:APPDATA) { $conf = Join-Path $env:APPDATA 'agents-of-nullhaven\hook.env' }
     if ($conf -and (Test-Path -LiteralPath $conf -PathType Leaf)) {
         foreach ($line in [IO.File]::ReadAllLines($conf)) {
             $k, $v = $line -split '=', 2

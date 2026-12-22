@@ -1,4 +1,4 @@
-# Dev setup. Production compose lives on the server (/srv/stacks/games/tokenworks).
+# Dev setup. Production compose lives on the server (/srv/stacks/web/aon).
 services:
   app:
     build: .
@@ -23,7 +23,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    image: tokenworks-dev
+    image: aon-dev
     working_dir: /src
     user: "1000:1000"
     environment:

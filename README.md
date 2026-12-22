@@ -1,4 +1,4 @@
-# tokenworks
+# Agents of Nullhaven
 
 > **Now: Agents of Nullhaven, the guild** (`docs/design/guild.md`, `docs/plans/guild-p1.md`).
 > Your Claude Code sessions are your guild's adventurers: the hook (`hooks/`) sends each action's
@@ -6,7 +6,7 @@
 > the owner watches and steers it at `/guild` (the lane, the map) and `/guild/buildings` (the
 > trees); the pages' scripts are in `internal/guildui`. The server also serves the installers
 > (`/install.sh`, `/install.ps1`), GitHub sign-in, install-code joins (`/api/join`) and the
-> account page (`/account`). Admin: `tokenworks players`, `tokenworks guild <player> on|off`.
+> account page (`/account`). Admin: `aon players`, `aon guild <player> on|off`.
 > Try the guild locally: `tools/guilddemo` (made-up sessions; smoke test `tools/shot/guild.mjs`).
 > The guild page has a debug panel (reset the guild, play made-up Claude turns) for the players named in
 > `DEBUG_PLAYERS` (comma-separated), on their own guild; with `DEV=1` and in the demo it is always there.
@@ -50,7 +50,7 @@ docker compose up -d --build app   # server on :8088 (debug page: /debug)
 docker compose run --rm test       # go test ./...
 ```
 
-`tokenworks grant -credits 1000 -rp 20 -research sorter_filters,circuits` adds ₵ and RP to the
+`aon grant -credits 1000 -rp 20 -research sorter_filters,circuits` adds ₵ and RP to the
 saved factory and unlocks research, for test servers and playtesting; stop the server first
 (`docker compose stop app && docker compose run --rm app grant ... && docker compose start app`).
 

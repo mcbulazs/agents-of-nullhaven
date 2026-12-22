@@ -19,9 +19,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/guild"
-	"github.com/mcbulazs/tokenworks/internal/guildui"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guild"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guildui"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // The guild core, phase 1 (docs/plans/guild-p1.md): the hook sends each action as it happens, the

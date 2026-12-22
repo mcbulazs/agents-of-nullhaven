@@ -3,9 +3,9 @@ package factory
 import (
 	"testing"
 
-	"github.com/mcbulazs/tokenworks/internal/replay"
-	"github.com/mcbulazs/tokenworks/internal/sim"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/replay"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // The P4a done check: a scripted work day (testdata/scenarios/workday.jsonl, made by

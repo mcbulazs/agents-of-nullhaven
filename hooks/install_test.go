@@ -6,6 +6,7 @@ package hooks_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -15,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/server"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/server"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 const fixtureSession = "a50df38e-1111-2222-3333-444455556666"
@@ -121,7 +122,7 @@ func installers(t *testing.T) []installer {
 				c.Env = append(os.Environ(), "HOME="+home)
 				return c
 			},
-			func(home string) string { return filepath.Join(home, ".config", "tokenworks", "hook.env") }})
+			func(home string) string { return filepath.Join(home, ".config", "agents-of-nullhaven", "hook.env") }})
 	}
 	if _, err := exec.LookPath("pwsh"); err == nil {
 		out = append(out, installer{"pwsh",
@@ -131,7 +132,7 @@ func installers(t *testing.T) []installer {
 				c.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "APPDATA="+filepath.Join(home, "appdata"))
 				return c
 			},
-			func(home string) string { return filepath.Join(home, "appdata", "tokenworks", "hook.env") }})
+			func(home string) string { return filepath.Join(home, "appdata", "agents-of-nullhaven", "hook.env") }})
 	}
 	if len(out) == 0 {
 		t.Skip("no bash or pwsh")
@@ -358,5 +359,44 @@ func TestInstallEdgeCases(t *testing.T) {
 				t.Errorf("one-element array changed: %s", b)
 			}
 		})
+	}
+}
+
+// An install from before the rename: its key is carried over and its settings folder goes, but
+// not with someone's own file in it.
+func TestInstallMovesOldSettings(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	for _, in := range installers(t) {
+		for _, extra := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/extra file %v", in.name, extra), func(t *testing.T) {
+				g := newGame(t)
+				home := fakeHome(t)
+				old := filepath.Join(filepath.Dir(filepath.Dir(in.conf(home))), "tokenworks")
+				if err := os.MkdirAll(old, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				os.WriteFile(filepath.Join(old, "hook.env"), []byte("TW_TOKEN=tw_old\nTW_GUILD=1\nTW_SALT="+key+"\n"), 0o600)
+				if extra {
+					os.WriteFile(filepath.Join(old, "mine.txt"), []byte("keep"), 0o644)
+				}
+				runInstall(t, in.cmd(g, home, g.install(t, "anna")), "")
+				conf, err := os.ReadFile(in.conf(home))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(string(conf), "TW_SALT="+key) || strings.Contains(string(conf), "tw_old") {
+					t.Errorf("config after the move:\n%s", conf)
+				}
+				if _, err := os.Stat(filepath.Join(old, "hook.env")); !os.IsNotExist(err) {
+					t.Errorf("old hook.env still there: %v", err)
+				}
+				if _, err := os.Stat(filepath.Join(old, "mine.txt")); (err == nil) != extra {
+					t.Errorf("own file: %v", err)
+				}
+				if _, err := os.Stat(old); (err == nil) != extra {
+					t.Errorf("old folder: %v", err)
+				}
+			})
+		}
 	}
 }

@@ -5,7 +5,7 @@ export interface KV {
   setItem(k: string, v: string): void;
 }
 
-const KEY = "tokenworks.mute";
+const KEY = "aon.mute";
 
 /** Mute switch kept in storage; on (sound plays) by default. */
 export function createMute(store: KV | null) {

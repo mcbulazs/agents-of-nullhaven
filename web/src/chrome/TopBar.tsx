@@ -54,7 +54,7 @@ export function TopBar() {
   const route = useRoute();
   return (
     <header className="topbar">
-      <span className="wordmark">tokenworks</span>
+      <span className="wordmark">Agents of Nullhaven</span>
       <Pill />
       <MuteToggle />
       <Counts />

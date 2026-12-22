@@ -12,11 +12,11 @@ COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
 COPY --from=web /src/internal/web/dist/app ./internal/web/dist/app
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tokenworks ./cmd/tokenworks
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/aon ./cmd/aon
 
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/tokenworks /tokenworks
+COPY --from=build /out/aon /aon
 VOLUME /data
 EXPOSE 8080
-ENTRYPOINT ["/tokenworks"]
+ENTRYPOINT ["/aon"]
 CMD ["serve"]

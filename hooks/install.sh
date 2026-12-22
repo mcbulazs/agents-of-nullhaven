@@ -8,11 +8,12 @@
 # What it does, and nothing else:
 #   1. trades the one-time install code for this computer's token (the game server makes it)
 #   2. puts the hook in ~/.claude/hooks/tw-hook.sh and its settings in
-#      ~/.config/tokenworks/hook.env (readable by you only), with a random key that hashes your
+#      ~/.config/agents-of-nullhaven/hook.env (readable by you only), with a random key that hashes your
 #      session ids on this computer (it never leaves it)
 #   3. adds the hook to ~/.claude/settings.json for four events (UserPromptSubmit, PostToolUse,
 #      PostToolUseFailure, Stop), async, so Claude Code never waits for it; a backup of the old
 #      file is kept, and an old hook entry for SessionEnd is taken out
+#   4. takes out the settings an older install left in ~/.config/tokenworks (its key is kept)
 #
 # The hook sends each action's kind, whether it worked and the hashed session
 # (docs/design/work-report.md): never prompts, answers, paths, commands, tool names or output.
@@ -49,8 +50,9 @@ done
 
 claude="$HOME/.claude"
 hook="$claude/hooks/tw-hook.sh"
-confdir="$HOME/.config/tokenworks"
+confdir="$HOME/.config/agents-of-nullhaven"
 conf="$confdir/hook.env"
+olddir="$HOME/.config/tokenworks" # where the settings were before the game had its name
 settings="$claude/settings.json"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -79,7 +81,9 @@ install -m 755 "$tmp/tw-hook.sh" "$hook"
 # The key the session is hashed with stays the same across installs (the same sessions keep
 # their adventurers); a new one is made the first time.
 salt=
-[ -r "$conf" ] && salt=$(sed -n 's/^TW_SALT=\([0-9a-f]\{32,64\}\)$/\1/p' "$conf" | head -n 1)
+for f in "$conf" "$olddir/hook.env"; do
+	[ -n "$salt" ] || [ ! -r "$f" ] || salt=$(sed -n 's/^TW_SALT=\([0-9a-f]\{32,64\}\)$/\1/p' "$f" | head -n 1)
+done
 [ -n "$salt" ] || salt=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
 [[ "$salt" =~ ^[0-9a-f]{32,64}$ ]] || die "can't make a random key"
 (
@@ -112,6 +116,9 @@ jq --arg cmd "~/.claude/hooks/tw-hook.sh" --argjson events "$events" '
 ' "$tmp/settings.json" >"$tmp/settings.new"
 # Write through the file (not mv): a settings.json that is a link into dotfiles stays a link.
 cat "$tmp/settings.new" >"$settings"
+# The old settings are carried over: they go (the folder too, if nothing else is in it).
+rm -f "$olddir/hook.env"
+rmdir "$olddir" 2>/dev/null || true
 echo "Hook installed: $hook (machine $machine)"
 echo "Your guild: $url (sign in with GitHub)"
 

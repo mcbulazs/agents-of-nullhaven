@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // The account page (/account): the signed-in player's computers, data and leaving. Shown to
@@ -189,7 +189,7 @@ var leftTmpl = template.Must(template.New("left").Parse(strings.TrimSpace(`
 <p>To remove the hook too, delete the <code>tw-hook</code> entries from Claude Code's
 <code>settings.json</code> (<code>~/.claude/settings.json</code>, or
 <code>%USERPROFILE%\.claude\settings.json</code> on Windows), then the files
-<code>~/.claude/hooks/tw-hook.*</code> and <code>~/.config/tokenworks</code>
-(<code>%APPDATA%\tokenworks</code> on Windows). Until then it sends actions the server
+<code>~/.claude/hooks/tw-hook.*</code> and <code>~/.config/agents-of-nullhaven</code>
+(<code>%APPDATA%\agents-of-nullhaven</code> on Windows). Until then it sends actions the server
 refuses.</p>
 </main></body></html>`)))

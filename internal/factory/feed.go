@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
 )
 
 const feedKeep = 50 // feed entries the runner remembers

@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/mcbulazs/tokenworks/internal/guild"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guild"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // The guild page's debug panel: start the guild over, and play made-up Claude actions on it

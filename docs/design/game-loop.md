@@ -8,8 +8,9 @@
 
 **Name (user's pick, 2026-12-19): Agents of Nullhaven, AoN** (read as "eon": a game that never
 ends). Nullhaven is the realm: a haven built on *null*, a fantasy place with a quiet developer
-joke. The guilds' territories (3.4) lie in Nullhaven. The repo and code still say `tokenworks`
-for now.
+joke. The guilds' territories (3.4) lie in Nullhaven. The code was called `tokenworks`
+until 2026-12-22 (now the program is `aon`); older notes below still say so, and the database file
+keeps the old name.
 
 The plan for the game's loop, decided in a design conversation with the user on 2026-12-19.
 It replaces the factory game (`docs/spec.md`, the Penpot file, and `core-loop.md`, now shelved).

@@ -8,10 +8,10 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/ghauth"
-	"github.com/mcbulazs/tokenworks/internal/store"
-	"github.com/mcbulazs/tokenworks/internal/web"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/ghauth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/web"
 )
 
 // Server holds the dependencies of the HTTP handlers.

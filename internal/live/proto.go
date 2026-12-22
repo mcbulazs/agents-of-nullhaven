@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"log/slog"
 
-	"github.com/mcbulazs/tokenworks/internal/factory"
-	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/factory"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
 )
 
 // Server to client.

@@ -15,7 +15,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Store is the tokenworks database.
+// Store is the game database.
 type Store struct {
 	db *sql.DB
 }

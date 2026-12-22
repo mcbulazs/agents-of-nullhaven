@@ -10,8 +10,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // MachineName is the allowed shape of a machine name (also checked on ingest).

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/server"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/server"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // replayAll runs the named scenarios (in order, sharing one server) and returns the store.

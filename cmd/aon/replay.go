@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/mcbulazs/tokenworks/internal/replay"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/replay"
 )
 
 func replayCmd(args []string) error {
@@ -16,7 +16,7 @@ func replayCmd(args []string) error {
 	machine := fs.String("machine", env("TW_MACHINE", "laptop"), "machine name of the token")
 	speed := fs.Float64("speed", 1, "playback speed (0 = as fast as possible)")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: tokenworks replay [flags] <scenario.jsonl>...\n\nThe token comes from TW_TOKEN.")
+		fmt.Fprintln(os.Stderr, "usage: aon replay [flags] <scenario.jsonl>...\n\nThe token comes from TW_TOKEN.")
 		fs.PrintDefaults()
 	}
 	fs.Parse(args)

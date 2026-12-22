@@ -13,8 +13,8 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/mcbulazs/tokenworks/internal/ghauth"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/ghauth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // fakeGitHub is a GitHub that signs in whoever it is told to.

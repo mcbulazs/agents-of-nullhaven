@@ -92,7 +92,7 @@ in. Both are short; a colleague's security team can read them before running.
    `POST /api/join` for a machine token (`<name>-1`, `-2`, ...). The server keeps only its hash.
    An old invite code (`aon_...`) is refused with a pointer to the hero page.
 3. Puts the hook in `~/.claude/hooks/` and its config (URL, token, machine) in
-   `~/.config/tokenworks/hook.env` (`%APPDATA%\tokenworks\hook.env`; mode 600 on Linux/macOS).
+   `~/.config/agents-of-nullhaven/hook.env` (`%APPDATA%\agents-of-nullhaven\hook.env`; mode 600 on Linux/macOS).
 4. Adds the hook to `settings.json` for Stop, UserPromptSubmit and SessionEnd, async, once
    (a rerun doesn't double it), after a backup `settings.json.bak-aon-<time>`.
 5. Asks the history question (`[y/N]`). On yes: the newest three of this computer's own
@@ -167,7 +167,7 @@ The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that u
 (`sudo install -d -o 65532 -g 65532 /srv/stacks/web/aon/data` before the first start).
 Watchtower pulls `:latest`, so every push to main reaches the colleagues within a day: keep
 main working during the test. Admin
-commands run in the container: `docker exec aon /tokenworks players` (name, GitHub login,
+commands run in the container: `docker exec aon /aon players` (name, GitHub login,
 guild on or off, the date the player was made, number of computers; never counts or times)
 and `... guild <player> on|off` (puts a player in the guild test or takes them out).
 `token list` leaves out the last-seen time unless `DEV=1` (never set there).
@@ -204,7 +204,7 @@ reports expire, and after 30 days it shows "Still forming".
 
 ## Admin commands
 
-`tokenworks serve`, `bind <player> <github-login>`, `players`. (`invite` and `link` are gone:
+`aon serve`, `bind <player> <github-login>`, `players`. (`invite` and `link` are gone:
 sign-up is open and there are no page links. A lost login is just signing in with GitHub
 again.)
 

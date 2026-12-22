@@ -11,11 +11,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/factory"
-	"github.com/mcbulazs/tokenworks/internal/ghauth"
-	"github.com/mcbulazs/tokenworks/internal/intake"
-	"github.com/mcbulazs/tokenworks/internal/live"
-	"github.com/mcbulazs/tokenworks/internal/server"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/factory"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/ghauth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/intake"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/live"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/server"
 )
 
 func serve() error {

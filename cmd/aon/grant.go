@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/sim"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // grantCmd adds credits and RP to the saved factory and unlocks research, for test

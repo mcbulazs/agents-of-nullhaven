@@ -14,7 +14,7 @@ describe("mute", () => {
     let calls = 0;
     m.subscribe(() => calls++);
     m.set(true);
-    expect(kv.data["tokenworks.mute"]).toBe("1");
+    expect(kv.data["aon.mute"]).toBe("1");
     expect(createMute(kv).get()).toBe(true);
     m.set(true);
     expect(calls).toBe(1);

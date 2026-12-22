@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 var t0 = time.Date(2026, 12, 18, 14, 0, 0, 0, time.UTC)

@@ -1,4 +1,4 @@
-module github.com/mcbulazs/tokenworks
+module github.com/mcbulazs/agents-of-nullhaven
 
 go 1.27
 

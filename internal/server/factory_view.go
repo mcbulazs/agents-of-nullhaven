@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
 )
 
 // FactoryViewer is what the debug page needs from the factory runner.

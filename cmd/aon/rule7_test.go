@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 // On a server with players no command shows when someone works (game-loop.md 7).

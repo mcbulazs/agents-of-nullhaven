@@ -15,9 +15,9 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/time/rate"
 
-	"github.com/mcbulazs/tokenworks/internal/factory"
-	"github.com/mcbulazs/tokenworks/internal/sim"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/factory"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 type fixture struct {

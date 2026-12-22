@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 func TestSweeperUsesSilenceAndRetention(t *testing.T) {

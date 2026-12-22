@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/guild"
-	"github.com/mcbulazs/tokenworks/internal/guildui"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guild"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guildui"
 )
 
 func (e *env) guildEvent(token, body string) *httptest.ResponseRecorder {

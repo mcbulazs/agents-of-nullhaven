@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/intake"
-	"github.com/mcbulazs/tokenworks/internal/replay"
-	"github.com/mcbulazs/tokenworks/internal/sim"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/intake"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/replay"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
 type harness struct {

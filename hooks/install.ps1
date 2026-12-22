@@ -7,11 +7,12 @@
 # What it does, and nothing else:
 #   1. trades the one-time install code for this computer's token (the game server makes it)
 #   2. puts the hook in %USERPROFILE%\.claude\hooks\tw-hook.ps1 and its settings in
-#      %APPDATA%\tokenworks\hook.env, with a random key that hashes your session ids on this
+#      %APPDATA%\agents-of-nullhaven\hook.env, with a random key that hashes your session ids on this
 #      computer (it never leaves it)
 #   3. adds the hook to %USERPROFILE%\.claude\settings.json for four events (UserPromptSubmit,
 #      PostToolUse, PostToolUseFailure, Stop), async, so Claude Code never waits for it; a backup
 #      of the old file is kept, and an old hook entry for SessionEnd is taken out
+#   4. takes out the settings an older install left in %APPDATA%\tokenworks (its key is kept)
 #
 # The hook sends each action's kind, whether it worked and the hashed session
 # (docs/design/work-report.md): never prompts, answers, paths, commands, tool names or output.
@@ -52,8 +53,11 @@ try {
     $hookDir = Join-Path $claude 'hooks'
     $hook = Join-Path $hookDir 'tw-hook.ps1'
     $settings = Join-Path $claude 'settings.json'
-    $confDir = Join-Path $env:APPDATA 'tokenworks'
+    $confDir = Join-Path $env:APPDATA 'agents-of-nullhaven'
     $conf = Join-Path $confDir 'hook.env'
+    # Where the settings were before the game had its name.
+    $oldDir = Join-Path $env:APPDATA 'tokenworks'
+    $oldConf = Join-Path $oldDir 'hook.env'
 
     # Check settings.json before anything is used up: a file we can't read stays untouched.
     $cfg = New-Object PSObject
@@ -85,8 +89,9 @@ try {
     # The key the session is hashed with stays the same across installs (the same sessions
     # keep their adventurers); a new one is made the first time.
     $salt = ''
-    if (Test-Path -LiteralPath $conf) {
-        foreach ($l in [IO.File]::ReadAllLines($conf)) { if ($l -cmatch '^TW_SALT=([0-9a-f]{32,64})$') { $salt = $Matches[1] } }
+    foreach ($f in @($conf, $oldConf)) {
+        if ($salt -or -not (Test-Path -LiteralPath $f)) { continue }
+        foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -cmatch '^TW_SALT=([0-9a-f]{32,64})$') { $salt = $Matches[1] } }
     }
     if (-not $salt) {
         $bytes = New-Object byte[] 16
@@ -129,6 +134,9 @@ try {
         $cfg.hooks | Add-Member -NotePropertyName $e -NotePropertyValue $groups -Force
     }
     Write-Utf8 $settings ($cfg | ConvertTo-Json -Depth 32)
+    # The old settings are carried over: they go (the folder too, if nothing else is in it).
+    if (Test-Path -LiteralPath $oldConf) { Remove-Item -LiteralPath $oldConf -Force }
+    if ((Test-Path -LiteralPath $oldDir) -and -not (Get-ChildItem -LiteralPath $oldDir -Force)) { Remove-Item -LiteralPath $oldDir -Force }
     Write-Host "Hook installed: $hook (machine $machine)"
     Write-Host "Your guild: $url (sign in with GitHub)"
 

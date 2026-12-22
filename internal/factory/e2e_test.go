@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/replay"
-	"github.com/mcbulazs/tokenworks/internal/server"
-	"github.com/mcbulazs/tokenworks/internal/sim"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/replay"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/server"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/sim"
 )
 
 // End to end: the replayer posts a normal turn over HTTP, the server stores it and

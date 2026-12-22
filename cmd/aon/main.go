@@ -1,15 +1,15 @@
-// Command tokenworks is the tokenworks server and its admin tools.
+// Command aon is the Agents of Nullhaven server and its admin tools.
 package main
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/mcbulazs/tokenworks/internal/auth"
-	"github.com/mcbulazs/tokenworks/internal/store"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
-const usage = `usage: tokenworks <command> [args]
+const usage = `usage: aon <command> [args]
 
 commands:
   serve                  run the HTTP server
@@ -53,7 +53,7 @@ func main() {
 		fail(nil)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "tokenworks:", err)
+		fmt.Fprintln(os.Stderr, "aon:", err)
 		os.Exit(1)
 	}
 }
@@ -61,7 +61,7 @@ func main() {
 // fail prints the usage (and err, if any) and exits with status 2.
 func fail(err error) {
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "tokenworks:", err)
+		fmt.Fprintln(os.Stderr, "aon:", err)
 	}
 	fmt.Fprint(os.Stderr, usage)
 	os.Exit(2)

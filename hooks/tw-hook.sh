@@ -7,7 +7,7 @@
 # --report and --dump print work reports of past turns, built from the transcripts on this disk:
 # a local tool for measuring your own days; they are never sent.
 #
-# Config: ~/.config/tokenworks/hook.env (or $TW_CONFIG), lines of KEY=VALUE:
+# Config: ~/.config/agents-of-nullhaven/hook.env (or $TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=laptop
@@ -26,7 +26,7 @@ command -v jq >/dev/null || exit 0
 
 # Parse the config without executing it.
 TW_URL= TW_TOKEN= TW_MACHINE= TW_GUILD= TW_SALT=
-conf="${TW_CONFIG:-$HOME/.config/tokenworks/hook.env}"
+conf="${TW_CONFIG:-$HOME/.config/agents-of-nullhaven/hook.env}"
 if [ -r "$conf" ]; then
 	while IFS='=' read -r key value; do
 		value="${value%$'\r'}"

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="2">
-<title>tokenworks · debug</title>
+<title>Agents of Nullhaven · debug</title>
 <style>
   body { font: 14px/1.4 ui-monospace, monospace; margin: 24px; background: #15171c; color: #d8dbe2; }
   h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 28px; color: #9aa3b5; }
@@ -14,13 +14,13 @@
 </style>
 </head>
 <body>
-<h1>tokenworks · debug <span class="dim">{{.Now.Format "15:04:05"}} UTC · refreshes every 2 s</span></h1>
+<h1>Agents of Nullhaven · debug <span class="dim">{{.Now.Format "15:04:05"}} UTC · refreshes every 2 s</span></h1>
 
 <h2>Machines</h2>
 <table>
 <tr><th>machine</th><th>last seen</th><th>status</th></tr>
 {{range .Machines}}<tr><td>{{.Name}}</td><td>{{if .LastSeen.IsZero}}<span class="dim">never</span>{{else}}{{ago $.Now .LastSeen}}{{end}}</td><td>{{if .Revoked}}<span class="fail">revoked</span>{{else}}active{{end}}</td></tr>
-{{else}}<tr><td colspan="3" class="dim">none yet: tokenworks token add &lt;machine&gt;</td></tr>{{end}}
+{{else}}<tr><td colspan="3" class="dim">none yet: aon token add &lt;machine&gt;</td></tr>{{end}}
 </table>
 
 <h2>Open intakes ({{len .Open}})</h2>
