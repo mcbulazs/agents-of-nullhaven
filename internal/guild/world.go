@@ -528,6 +528,9 @@ func NewRealm(w *World, radius float64, sight int, held []string) *Realm {
 // IsSeen: the place is out of the fog.
 func (r *Realm) IsSeen(id string) bool { _, ok := r.seen[id]; return ok }
 
+// Steps is how far from what revealed it a seen place is (0 for held land).
+func (r *Realm) Steps(id string) int { return r.seen[id] }
+
 // SeenIDs in the order first seen.
 func (r *Realm) SeenIDs() []string { return r.order }
 

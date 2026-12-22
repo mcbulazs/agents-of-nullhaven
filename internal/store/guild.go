@@ -102,3 +102,13 @@ func (s *Store) ChangeGuild(ctx context.Context, playerID int64,
 		return nil
 	})
 }
+
+// MachinePlayer is the player a machine belongs to (ErrNotFound for a deleted one).
+func (s *Store) MachinePlayer(ctx context.Context, machineID int64) (int64, error) {
+	var id sql.NullInt64
+	err := s.db.QueryRowContext(ctx, "SELECT player_id FROM machines WHERE id = ?", machineID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !id.Valid {
+		return 0, ErrNotFound
+	}
+	return id.Int64, err
+}

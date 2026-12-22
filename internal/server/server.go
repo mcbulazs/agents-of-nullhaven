@@ -45,6 +45,8 @@ type Server struct {
 
 	mapMu sync.Mutex // changeMap
 
+	guildHub guildHub
+
 	mu       sync.Mutex
 	limiters map[int64]*rate.Limiter // per machine id
 }
@@ -61,6 +63,9 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	})
 	s.mux.HandleFunc("POST /api/reports", s.postReport)
 	s.mux.HandleFunc("POST /api/join", s.postJoin)
+	s.mux.HandleFunc("POST /api/guild/event", s.postGuildEvent)
+	s.mux.HandleFunc("GET /guild/state", s.getGuildState)
+	s.mux.HandleFunc("GET /guild/stream", s.getGuildStream)
 	for _, name := range []string{"install.sh", "install.ps1"} {
 		s.mux.HandleFunc("GET /"+name, s.getScript(name))
 	}

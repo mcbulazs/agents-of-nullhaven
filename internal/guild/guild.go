@@ -119,7 +119,7 @@ type Outcome struct {
 // the guild's map; it is called only when the guild moves to another place.
 func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*World, error)) (Outcome, error) {
 	var out Outcome
-	if !validKind(kind) {
+	if !ValidKind(kind) {
 		return out, fmt.Errorf("guild: unknown event %q", kind)
 	}
 	if st.Place == nil {
@@ -168,7 +168,8 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 	return out, nil
 }
 
-func validKind(k string) bool {
+// ValidKind: a kind of event the hook sends.
+func ValidKind(k string) bool {
 	switch k {
 	case Prompt, Look, Strike, Other, Ally, Quiet, End:
 		return true
