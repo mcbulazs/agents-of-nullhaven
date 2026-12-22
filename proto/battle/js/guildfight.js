@@ -34,7 +34,7 @@ export function newFight(s, trait, tier, seed) {
   return {
     s, trait, tier, seed, tough: roll(seed, 99999), max, hp: max, foe: T.foe * tier ** T.hpGrow, foeRaw: T.foe * tier ** T.hpGrow, foeMax: T.foe * tier ** T.hpGrow,
     push: 0, open: false, left: 0, gathered: 0, marks: 0, chain: 0, struck: false, stored: 0,
-    down: false, falls: 0, fury: 0, owed: 0, n: 0, secondUsed: false, result: null,
+    down: false, falls: 0, fury: 0, focus: false, owed: 0, n: 0, secondUsed: false, result: null,
   };
 }
 
@@ -73,6 +73,7 @@ export function play(f, k, ok = true) {
       if (s.storm) { f.stored += n * 0.5 * 1.5; n *= 0.5; }
       f.struck = true; f.chain++;
     }
+    if (f.focus) { n *= 1 + pct(s.gather); f.focus = false; }
     if (b === "last") { n *= 1 + pct(s.last); n += f.stored; f.stored = 0; }
     if (s.bulwark) n *= 0.8;
     if (marked) f.marks--;
@@ -96,7 +97,7 @@ export function play(f, k, ok = true) {
 
   if (!f.open) {
     f.open = true; f.push++; f.left = 1; f.gathered = 0; f.falls = 0; f.down = false; f.marks = 0; f.fury = 0;
-    f.chain = 0; f.struck = false; f.stored = 0;
+    f.chain = 0; f.struck = false; f.stored = 0; f.focus = false;
     beat("out");
   }
   if (k === "prompt") return beats;
@@ -124,9 +125,9 @@ export function play(f, k, ok = true) {
       strike((w + f.gathered + f.fury), "last"); f.gathered = 0; answer(w, k);
     } else {
       // looks, quiet spells and other tools gather strength for the next blow
-      f.gathered += w * (k === "quiet" ? 1 + pct(s.gather) : 1);
+      f.gathered += w;
       if (k === "look") { f.marks = Math.min(Math.max(1, s.stack || 1), f.marks + 1); f.chain = 0; }
-      if (k === "quiet") f.chain = 0;
+      if (k === "quiet") { f.chain = 0; f.focus = true; }
       beat(k, f.gathered); answer(w, k);
     }
   }

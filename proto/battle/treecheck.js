@@ -5,8 +5,9 @@
 // For each point budget the enemy is fitted so the measured days' best build wins about 80%.
 // A greedy search (paths of up to 3 nodes, best gain per point) finds each Claude's best build;
 // "one house" builds may spend only in the hall and that house.
-import { NODES, ORDER, TREES, frontier, held, stats } from "./js/trees.js";
-import { CLAUDES, TRAITS, place } from "./js/guildfight.js";
+import { NODES, ORDER, TREES } from "./js/trees.js";
+import { CLAUDES, TRAITS } from "./js/guildfight.js";
+import { career as careerN, fit, paths, rate as rateN } from "./js/treesearch.js";
 
 const N = Number(process.env.N) || 250;
 const BUDGETS = (process.env.BUDGETS || "8,16,30").split(",").map(Number);
@@ -14,51 +15,8 @@ const TR = Object.keys(TRAITS);
 let bad = 0;
 const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
 
-/** Win rate (0..1) over all three traits, the same seeds every time; score adds a little margin. */
-function rate(taken, c, tier, n = N, traits = TR) {
-  const s = stats(taken);
-  let won = 0, margin = 0;
-  for (const t of traits) for (let i = 0; i < n; i++) { const r = place(s, t, tier, c, 1 + i * 7919); won += r.won; margin += r.margin; }
-  const k = n * traits.length;
-  return { win: won / k, score: won / k + 0.15 * margin / k };
-}
-
-/** Paths of 1 to 3 untaken nodes that can be taken in order. */
-function paths(taken, allowed) {
-  const out = [], walk = (t, p) => {
-    for (const id of frontier(t)) {
-      if (!allowed(id)) continue;
-      const q = [...p, id]; out.push(q);
-      if (q.length < 3) walk([...t, id], q);
-    }
-  };
-  walk(taken, []);
-  // a longer path is only worth weighing when it reaches something big or opens a house
-  return out.filter((p) => p.length === 1 || "nku".includes(NODES.get(p.at(-1)).kind) || p.some((id) => NODES.get(id).kind === "u"));
-}
-
-const fit = (build, c = CLAUDES.real) => {
-  let lo = 0.5, hi = 4;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rate(build, c, m, 150).win > 0.8) lo = m; else hi = m; }
-  return (lo + hi) / 2;
-};
-
-/** A guild's career: one path at a time, the best gain per point against the enemy it will meet then. */
-function career(c, tiers, max, allowed = () => true) {
-  let taken = [];
-  while (taken.length < max) {
-    let best = null;
-    for (const p of paths(taken, allowed)) {
-      const len = taken.length + p.length;
-      if (len > max) continue;
-      const tier = tiers[len], gain = (rate([...taken, ...p], c, tier).score - rate(taken, c, tier).score) / p.length;
-      if (!best || gain > best.gain) best = { p, gain };
-    }
-    if (!best) break;
-    taken = [...taken, ...best.p];
-  }
-  return taken;
-}
+const rate = (taken, c, tier, n = N, traits) => rateN(taken, c, tier, n, traits);
+const career = (c, tiers, max, allowed) => careerN(c, tiers, max, N, allowed);
 
 const houseOf = (id) => NODES.get(id).tree;
 const shape = (taken) => {

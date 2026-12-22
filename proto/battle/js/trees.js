@@ -24,7 +24,7 @@ export const FX = {
   fallGuard: "Falls hurt {%} less",
   rise: "Getting back up heals {} more",
   grit: "Getting back up: the next blow {%} harder",
-  gather: "Gathering strength {%} stronger",
+  gather: "The blow after a quiet spell {%} harder",
   last: "The last blow {%} harder",
   still: "{%} less damage while gathering strength",
   ally: "Allies strike {%} harder",

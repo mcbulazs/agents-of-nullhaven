@@ -1,0 +1,1398 @@
+{
+ "fx": {
+  "hp": "{} health",
+  "armour": "{%} less damage taken",
+  "guard": "{%} less damage while looking or gathering",
+  "thorns": "{%} of every blow taken goes back",
+  "power": "Blows {%} harder",
+  "strike": "Strikes {%} harder",
+  "chain": "Each strike in a row in a push +{%} (up to 5)",
+  "first": "The first strike of each push {%}",
+  "mark": "A strike after a look {%} harder",
+  "stack": "Looks stack: up to {} weak spots at once",
+  "lookCost": "Looking draws {%} less of an answer",
+  "hide": "Thick hide ignored by {%}",
+  "regen": "{} health after each push",
+  "low": "Below 40 health, {%} less damage taken",
+  "fallGuard": "Falls hurt {%} less",
+  "rise": "Getting back up heals {} more",
+  "grit": "Getting back up: the next blow {%} harder",
+  "gather": "The blow after a quiet spell {%} harder",
+  "last": "The last blow {%} harder",
+  "still": "{%} less damage while gathering strength",
+  "ally": "Allies strike {%} harder",
+  "allyGuard": "Allies take {%} of the answer",
+  "second": "Once a place, at 0 health get back up with {}",
+  "berserk": "No healing between pushes or on getting up",
+  "bulwark": "Blows 20% weaker",
+  "hunter": "A strike without a weak spot 35% weaker",
+  "storm": "Strikes 50% weaker; what they lose goes into the last blow, half again",
+  "ironWill": "No healing between pushes",
+  "map": "Map: {} (does nothing in this test)"
+ },
+ "order": [
+  "hall",
+  "smithy",
+  "weapons",
+  "scouts",
+  "infirmary",
+  "tower"
+ ],
+ "trees": {
+  "hall": {
+   "name": "Town hall",
+   "text": "Where every guild starts. Opens the other buildings.",
+   "unlock": ""
+  },
+  "smithy": {
+   "name": "Smithy",
+   "text": "Helps in every fight: enemies always hit back.",
+   "unlock": "u_smithy"
+  },
+  "weapons": {
+   "name": "Weapon hall",
+   "text": "Helps when your Claude edits and runs things: strikes.",
+   "unlock": "u_weapons"
+  },
+  "scouts": {
+   "name": "Scouts' lodge",
+   "text": "Helps when your Claude reads and searches: weak spots.",
+   "unlock": "u_scouts"
+  },
+  "infirmary": {
+   "name": "Infirmary",
+   "text": "Helps between pushes, and when your Claude fails and recovers.",
+   "unlock": "u_infirmary"
+  },
+  "tower": {
+   "name": "Quiet tower",
+   "text": "Helps when your Claude thinks or answers without tools.",
+   "unlock": "u_tower"
+  }
+ },
+ "nodes": [
+  {
+   "id": "hall",
+   "tree": "hall",
+   "kind": "r",
+   "name": "The hall",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6"
+   ]
+  },
+  {
+   "id": "h2",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Drill ground",
+   "fx": {
+    "power": 2
+   },
+   "x": 0,
+   "y": -1.4,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 270
+   },
+   "links": [
+    "h1",
+    "h3",
+    "h8",
+    "hall",
+    "u_weapons"
+   ]
+  },
+  {
+   "id": "h3",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Lookout",
+   "fx": {
+    "mark": 6
+   },
+   "x": 1.2124,
+   "y": -0.7,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 330
+   },
+   "links": [
+    "h2",
+    "h4",
+    "h9",
+    "hall",
+    "u_scouts"
+   ]
+  },
+  {
+   "id": "h4",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Kitchens",
+   "fx": {
+    "regen": 1
+   },
+   "x": 1.2124,
+   "y": 0.7,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 30
+   },
+   "links": [
+    "h10",
+    "h3",
+    "h5",
+    "hall",
+    "u_infirmary"
+   ]
+  },
+  {
+   "id": "h5",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Reading room",
+   "fx": {
+    "gather": 8
+   },
+   "x": 0,
+   "y": 1.4,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 90
+   },
+   "links": [
+    "h11",
+    "h4",
+    "h6",
+    "hall",
+    "u_tower"
+   ]
+  },
+  {
+   "id": "h6",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Map room",
+   "fx": {
+    "map": "+1 sight"
+   },
+   "x": -1.2124,
+   "y": 0.7,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 150
+   },
+   "links": [
+    "h1",
+    "h12",
+    "h5",
+    "hall"
+   ]
+  },
+  {
+   "id": "h1",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Mustering yard",
+   "fx": {
+    "hp": 4
+   },
+   "x": -1.2124,
+   "y": -0.7,
+   "orbit": {
+    "name": "inner",
+    "r": 1.4,
+    "a": 210
+   },
+   "links": [
+    "h2",
+    "h6",
+    "h7",
+    "hall",
+    "u_smithy"
+   ]
+  },
+  {
+   "id": "u_weapons",
+   "tree": "hall",
+   "kind": "u",
+   "name": "Build the Weapon hall",
+   "fx": {},
+   "x": 0,
+   "y": -3.1,
+   "orbit": null,
+   "links": [
+    "h2",
+    "weapons"
+   ]
+  },
+  {
+   "id": "u_scouts",
+   "tree": "hall",
+   "kind": "u",
+   "name": "Build the Scouts' lodge",
+   "fx": {},
+   "x": 2.6847,
+   "y": -1.55,
+   "orbit": null,
+   "links": [
+    "h3",
+    "scouts"
+   ]
+  },
+  {
+   "id": "u_infirmary",
+   "tree": "hall",
+   "kind": "u",
+   "name": "Build the Infirmary",
+   "fx": {},
+   "x": 2.6847,
+   "y": 1.55,
+   "orbit": null,
+   "links": [
+    "h4",
+    "infirmary"
+   ]
+  },
+  {
+   "id": "u_tower",
+   "tree": "hall",
+   "kind": "u",
+   "name": "Build the Quiet tower",
+   "fx": {},
+   "x": 0,
+   "y": 3.1,
+   "orbit": null,
+   "links": [
+    "h5",
+    "tower"
+   ]
+  },
+  {
+   "id": "u_smithy",
+   "tree": "hall",
+   "kind": "u",
+   "name": "Build the Smithy",
+   "fx": {},
+   "x": -2.6847,
+   "y": -1.55,
+   "orbit": null,
+   "links": [
+    "h1",
+    "smithy"
+   ]
+  },
+  {
+   "id": "h8",
+   "tree": "hall",
+   "kind": "n",
+   "name": "Mercenaries",
+   "fx": {
+    "ally": 40
+   },
+   "x": 1.3778,
+   "y": -2.2049,
+   "orbit": null,
+   "links": [
+    "h2"
+   ]
+  },
+  {
+   "id": "h9",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Sharp eyes",
+   "fx": {
+    "mark": 8
+   },
+   "x": 2.5984,
+   "y": 0.0907,
+   "orbit": null,
+   "links": [
+    "h3"
+   ]
+  },
+  {
+   "id": "h10",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Bedrolls",
+   "fx": {
+    "regen": 1
+   },
+   "x": 1.2206,
+   "y": 2.2957,
+   "orbit": null,
+   "links": [
+    "h4"
+   ]
+  },
+  {
+   "id": "h11",
+   "tree": "hall",
+   "kind": "s",
+   "name": "Steady breath",
+   "fx": {
+    "last": 6
+   },
+   "x": -1.3778,
+   "y": 2.2049,
+   "orbit": null,
+   "links": [
+    "h5"
+   ]
+  },
+  {
+   "id": "h12",
+   "tree": "hall",
+   "kind": "n",
+   "name": "Cartographers",
+   "fx": {
+    "map": "watchtowers see further"
+   },
+   "x": -2.5984,
+   "y": -0.0907,
+   "orbit": null,
+   "links": [
+    "h6"
+   ]
+  },
+  {
+   "id": "h7",
+   "tree": "hall",
+   "kind": "n",
+   "name": "Muster roll",
+   "fx": {
+    "hp": 6
+   },
+   "x": -1.2206,
+   "y": -2.2957,
+   "orbit": null,
+   "links": [
+    "h1"
+   ]
+  },
+  {
+   "id": "smithy",
+   "tree": "smithy",
+   "kind": "r",
+   "name": "Forge",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "s1",
+    "s5",
+    "u_smithy"
+   ]
+  },
+  {
+   "id": "s1",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Riveted mail",
+   "fx": {
+    "hp": 5
+   },
+   "x": -0.9,
+   "y": -0.8,
+   "orbit": null,
+   "links": [
+    "s2",
+    "smithy"
+   ]
+  },
+  {
+   "id": "s2",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Tempered rings",
+   "fx": {
+    "armour": 3
+   },
+   "x": -1.4,
+   "y": -1.9,
+   "orbit": null,
+   "links": [
+    "s1",
+    "s3",
+    "sPlate"
+   ]
+  },
+  {
+   "id": "sPlate",
+   "tree": "smithy",
+   "kind": "n",
+   "name": "Better plate",
+   "fx": {
+    "hp": 10,
+    "first": -30
+   },
+   "x": -2.7,
+   "y": -1.7,
+   "orbit": null,
+   "links": [
+    "s2"
+   ]
+  },
+  {
+   "id": "s3",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Padded coats",
+   "fx": {
+    "hp": 5
+   },
+   "x": -1.2,
+   "y": -3,
+   "orbit": null,
+   "links": [
+    "s2",
+    "s4"
+   ]
+  },
+  {
+   "id": "s4",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Layered steel",
+   "fx": {
+    "armour": 3
+   },
+   "x": -0.6,
+   "y": -3.9,
+   "orbit": null,
+   "links": [
+    "s3",
+    "sBulwark"
+   ]
+  },
+  {
+   "id": "sBulwark",
+   "tree": "smithy",
+   "kind": "k",
+   "name": "Bulwark",
+   "fx": {
+    "armour": 20,
+    "bulwark": 1
+   },
+   "x": -0.2,
+   "y": -5.1,
+   "orbit": null,
+   "links": [
+    "s4"
+   ]
+  },
+  {
+   "id": "s5",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Round shields",
+   "fx": {
+    "guard": 6
+   },
+   "x": 1,
+   "y": -0.7,
+   "orbit": null,
+   "links": [
+    "s6",
+    "smithy"
+   ]
+  },
+  {
+   "id": "s6",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Studded leather",
+   "fx": {
+    "thorns": 3
+   },
+   "x": 1.7,
+   "y": -1.6,
+   "orbit": null,
+   "links": [
+    "s5",
+    "s7",
+    "sShields"
+   ]
+  },
+  {
+   "id": "sShields",
+   "tree": "smithy",
+   "kind": "n",
+   "name": "Tower shields",
+   "fx": {
+    "guard": 22
+   },
+   "x": 3,
+   "y": -1.4,
+   "orbit": null,
+   "links": [
+    "s6"
+   ]
+  },
+  {
+   "id": "s7",
+   "tree": "smithy",
+   "kind": "s",
+   "name": "Barbed rims",
+   "fx": {
+    "thorns": 3
+   },
+   "x": 1.9,
+   "y": -2.8,
+   "orbit": null,
+   "links": [
+    "s6",
+    "sSpikes"
+   ]
+  },
+  {
+   "id": "sSpikes",
+   "tree": "smithy",
+   "kind": "n",
+   "name": "Spiked pauldrons",
+   "fx": {
+    "thorns": 10
+   },
+   "x": 2.3,
+   "y": -4,
+   "orbit": null,
+   "links": [
+    "s7"
+   ]
+  },
+  {
+   "id": "weapons",
+   "tree": "weapons",
+   "kind": "r",
+   "name": "Racks",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "u_weapons",
+    "w1",
+    "w4"
+   ]
+  },
+  {
+   "id": "w1",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Whetstones",
+   "fx": {
+    "strike": 7
+   },
+   "x": -0.8,
+   "y": -0.9,
+   "orbit": null,
+   "links": [
+    "w2",
+    "weapons"
+   ]
+  },
+  {
+   "id": "w2",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Balanced hafts",
+   "fx": {
+    "strike": 7
+   },
+   "x": -0.8,
+   "y": -2,
+   "orbit": null,
+   "links": [
+    "w1",
+    "w3",
+    "wKeen"
+   ]
+  },
+  {
+   "id": "wKeen",
+   "tree": "weapons",
+   "kind": "n",
+   "name": "Keen edges",
+   "fx": {
+    "strike": 18
+   },
+   "x": -2.1,
+   "y": -2.4,
+   "orbit": null,
+   "links": [
+    "w2"
+   ]
+  },
+  {
+   "id": "w3",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Drills",
+   "fx": {
+    "chain": 3
+   },
+   "x": -0.2,
+   "y": -2.9,
+   "orbit": null,
+   "links": [
+    "w2",
+    "w8",
+    "wMomentum"
+   ]
+  },
+  {
+   "id": "wMomentum",
+   "tree": "weapons",
+   "kind": "n",
+   "name": "Momentum",
+   "fx": {
+    "chain": 6
+   },
+   "x": -1.2,
+   "y": -3.9,
+   "orbit": null,
+   "links": [
+    "w3"
+   ]
+  },
+  {
+   "id": "w8",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Sparring",
+   "fx": {
+    "strike": 4
+   },
+   "x": 0.7,
+   "y": -3.6,
+   "orbit": null,
+   "links": [
+    "w3",
+    "wBerserk"
+   ]
+  },
+  {
+   "id": "wBerserk",
+   "tree": "weapons",
+   "kind": "k",
+   "name": "Berserker",
+   "fx": {
+    "strike": 40,
+    "berserk": 1
+   },
+   "x": 1.2,
+   "y": -4.8,
+   "orbit": null,
+   "links": [
+    "w8"
+   ]
+  },
+  {
+   "id": "w4",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Opening cut",
+   "fx": {
+    "first": 20
+   },
+   "x": 0.9,
+   "y": -0.6,
+   "orbit": null,
+   "links": [
+    "w5",
+    "w6",
+    "weapons"
+   ]
+  },
+  {
+   "id": "w5",
+   "tree": "weapons",
+   "kind": "n",
+   "name": "Heavier heads",
+   "fx": {
+    "first": 40,
+    "strike": 8
+   },
+   "x": 1,
+   "y": -1.9,
+   "orbit": null,
+   "links": [
+    "w4"
+   ]
+  },
+  {
+   "id": "w6",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Hired blades",
+   "fx": {
+    "ally": 15
+   },
+   "x": 2,
+   "y": -0.8,
+   "orbit": null,
+   "links": [
+    "w4",
+    "w9"
+   ]
+  },
+  {
+   "id": "w9",
+   "tree": "weapons",
+   "kind": "s",
+   "name": "Bannermen",
+   "fx": {
+    "ally": 10
+   },
+   "x": 2.8,
+   "y": -1.7,
+   "orbit": null,
+   "links": [
+    "w6",
+    "w7"
+   ]
+  },
+  {
+   "id": "w7",
+   "tree": "weapons",
+   "kind": "n",
+   "name": "Shield-brothers",
+   "fx": {
+    "ally": 40,
+    "allyGuard": 50
+   },
+   "x": 2.9,
+   "y": -3,
+   "orbit": null,
+   "links": [
+    "w9"
+   ]
+  },
+  {
+   "id": "scouts",
+   "tree": "scouts",
+   "kind": "r",
+   "name": "Lodge",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "c1",
+    "c4",
+    "u_scouts"
+   ]
+  },
+  {
+   "id": "c1",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Sketch maps",
+   "fx": {
+    "mark": 12
+   },
+   "x": -0.6,
+   "y": -1,
+   "orbit": null,
+   "links": [
+    "c2",
+    "scouts"
+   ]
+  },
+  {
+   "id": "c2",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Quiet steps",
+   "fx": {
+    "lookCost": 15
+   },
+   "x": -0.6,
+   "y": -2.1,
+   "orbit": null,
+   "links": [
+    "c1",
+    "c3"
+   ]
+  },
+  {
+   "id": "c3",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Field notes",
+   "fx": {
+    "mark": 12
+   },
+   "x": -1,
+   "y": -2.534,
+   "orbit": {
+    "name": "camp",
+    "r": 1,
+    "a": 60
+   },
+   "links": [
+    "c2",
+    "c6",
+    "cMarked"
+   ]
+  },
+  {
+   "id": "c6",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Watch fires",
+   "fx": {
+    "mark": 6
+   },
+   "x": -0.734,
+   "y": -4.0428,
+   "orbit": {
+    "name": "camp",
+    "r": 1,
+    "a": 320
+   },
+   "links": [
+    "c3",
+    "c7",
+    "cHunter"
+   ]
+  },
+  {
+   "id": "cMarked",
+   "tree": "scouts",
+   "kind": "n",
+   "name": "Marked weak spots",
+   "fx": {
+    "mark": 35
+   },
+   "x": -2.366,
+   "y": -2.9,
+   "orbit": {
+    "name": "camp",
+    "r": 1,
+    "a": 150
+   },
+   "links": [
+    "c3",
+    "cEyes"
+   ]
+  },
+  {
+   "id": "cEyes",
+   "tree": "scouts",
+   "kind": "n",
+   "name": "Many eyes",
+   "fx": {
+    "stack": 3
+   },
+   "x": -2.0736,
+   "y": -4.2192,
+   "orbit": {
+    "name": "camp",
+    "r": 1,
+    "a": 235
+   },
+   "links": [
+    "cMarked"
+   ]
+  },
+  {
+   "id": "cHunter",
+   "tree": "scouts",
+   "kind": "k",
+   "name": "Patient hunter",
+   "fx": {
+    "mark": 70,
+    "hunter": 1
+   },
+   "x": -0.4,
+   "y": -5.4,
+   "orbit": null,
+   "links": [
+    "c6"
+   ]
+  },
+  {
+   "id": "c4",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Trackers",
+   "fx": {
+    "hide": 40
+   },
+   "x": 1,
+   "y": -0.8,
+   "orbit": null,
+   "links": [
+    "c5",
+    "scouts"
+   ]
+  },
+  {
+   "id": "c5",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Camouflage",
+   "fx": {
+    "lookCost": 15
+   },
+   "x": 1.5,
+   "y": -1.9,
+   "orbit": null,
+   "links": [
+    "c4",
+    "c7",
+    "cGaps"
+   ]
+  },
+  {
+   "id": "cGaps",
+   "tree": "scouts",
+   "kind": "n",
+   "name": "Gaps in the hide",
+   "fx": {
+    "hide": 60,
+    "mark": 10
+   },
+   "x": 2.8,
+   "y": -1.8,
+   "orbit": null,
+   "links": [
+    "c5"
+   ]
+  },
+  {
+   "id": "c7",
+   "tree": "scouts",
+   "kind": "s",
+   "name": "Snares",
+   "fx": {
+    "hide": 20
+   },
+   "x": 1,
+   "y": -3.2,
+   "orbit": null,
+   "links": [
+    "c5",
+    "c6"
+   ]
+  },
+  {
+   "id": "infirmary",
+   "tree": "infirmary",
+   "kind": "r",
+   "name": "Ward",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "i1",
+    "i8",
+    "u_infirmary"
+   ]
+  },
+  {
+   "id": "i1",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Warm stew",
+   "fx": {
+    "regen": 1
+   },
+   "x": -1.1,
+   "y": -0.5,
+   "orbit": null,
+   "links": [
+    "i2",
+    "iBroth",
+    "infirmary"
+   ]
+  },
+  {
+   "id": "iBroth",
+   "tree": "infirmary",
+   "kind": "n",
+   "name": "Hot broth",
+   "fx": {
+    "regen": 2
+   },
+   "x": -2.2,
+   "y": 0.1,
+   "orbit": null,
+   "links": [
+    "i1"
+   ]
+  },
+  {
+   "id": "i2",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Herb garden",
+   "fx": {
+    "low": 8
+   },
+   "x": -1.7,
+   "y": -1.5,
+   "orbit": null,
+   "links": [
+    "i1",
+    "i7",
+    "iTonic"
+   ]
+  },
+  {
+   "id": "iTonic",
+   "tree": "infirmary",
+   "kind": "n",
+   "name": "Bitter tonic",
+   "fx": {
+    "low": 20
+   },
+   "x": -3,
+   "y": -1.6,
+   "orbit": null,
+   "links": [
+    "i2"
+   ]
+  },
+  {
+   "id": "i7",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Cots",
+   "fx": {
+    "hp": 4
+   },
+   "x": -1.6,
+   "y": -2.7,
+   "orbit": null,
+   "links": [
+    "i2",
+    "i6",
+    "iStand"
+   ]
+  },
+  {
+   "id": "iStand",
+   "tree": "infirmary",
+   "kind": "n",
+   "name": "Last stand",
+   "fx": {
+    "second": 15
+   },
+   "x": -2.8,
+   "y": -3.3,
+   "orbit": null,
+   "links": [
+    "i7"
+   ]
+  },
+  {
+   "id": "i6",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Grit",
+   "fx": {
+    "grit": 10
+   },
+   "x": -1,
+   "y": -3.7,
+   "orbit": null,
+   "links": [
+    "i7",
+    "iWill"
+   ]
+  },
+  {
+   "id": "iWill",
+   "tree": "infirmary",
+   "kind": "k",
+   "name": "Iron will",
+   "fx": {
+    "fallGuard": 100,
+    "grit": 40,
+    "ironWill": 1
+   },
+   "x": -0.4,
+   "y": -4.9,
+   "orbit": null,
+   "links": [
+    "i6"
+   ]
+  },
+  {
+   "id": "i8",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Clean water",
+   "fx": {
+    "regen": 0.5
+   },
+   "x": 1,
+   "y": -0.7,
+   "orbit": null,
+   "links": [
+    "i4",
+    "infirmary"
+   ]
+  },
+  {
+   "id": "i4",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Splints",
+   "fx": {
+    "rise": 2,
+    "regen": 0.5
+   },
+   "x": 1.5,
+   "y": -1.7,
+   "orbit": null,
+   "links": [
+    "i5",
+    "i8",
+    "iBandages"
+   ]
+  },
+  {
+   "id": "iBandages",
+   "tree": "infirmary",
+   "kind": "n",
+   "name": "Field bandages",
+   "fx": {
+    "regen": 1,
+    "rise": 6
+   },
+   "x": 2.8,
+   "y": -1.5,
+   "orbit": null,
+   "links": [
+    "i4"
+   ]
+  },
+  {
+   "id": "i5",
+   "tree": "infirmary",
+   "kind": "s",
+   "name": "Stretchers",
+   "fx": {
+    "fallGuard": 20,
+    "armour": 1
+   },
+   "x": 1.7,
+   "y": -2.9,
+   "orbit": null,
+   "links": [
+    "i4",
+    "iSalts"
+   ]
+  },
+  {
+   "id": "iSalts",
+   "tree": "infirmary",
+   "kind": "n",
+   "name": "Smelling salts",
+   "fx": {
+    "fallGuard": 60,
+    "armour": 3
+   },
+   "x": 2.2,
+   "y": -4.1,
+   "orbit": null,
+   "links": [
+    "i5"
+   ]
+  },
+  {
+   "id": "tower",
+   "tree": "tower",
+   "kind": "r",
+   "name": "Stair",
+   "fx": {},
+   "x": 0,
+   "y": 0,
+   "orbit": null,
+   "links": [
+    "t1",
+    "t7",
+    "u_tower"
+   ]
+  },
+  {
+   "id": "t1",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Meditation",
+   "fx": {
+    "gather": 15
+   },
+   "x": -0.9,
+   "y": -0.7,
+   "orbit": null,
+   "links": [
+    "t2",
+    "tower"
+   ]
+  },
+  {
+   "id": "t2",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Long breath",
+   "fx": {
+    "gather": 15
+   },
+   "x": -1.3,
+   "y": -1.8,
+   "orbit": null,
+   "links": [
+    "t1",
+    "t3",
+    "tStill"
+   ]
+  },
+  {
+   "id": "tStill",
+   "tree": "tower",
+   "kind": "n",
+   "name": "Stillness",
+   "fx": {
+    "still": 40
+   },
+   "x": -2.6,
+   "y": -1.9,
+   "orbit": null,
+   "links": [
+    "t2"
+   ]
+  },
+  {
+   "id": "t3",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Focus",
+   "fx": {
+    "last": 7
+   },
+   "x": -0.9,
+   "y": -2.9,
+   "orbit": null,
+   "links": [
+    "t2",
+    "t6"
+   ]
+  },
+  {
+   "id": "t6",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Silence",
+   "fx": {
+    "still": 10
+   },
+   "x": -0.6,
+   "y": -3.9,
+   "orbit": null,
+   "links": [
+    "t3",
+    "tStorm"
+   ]
+  },
+  {
+   "id": "tStorm",
+   "tree": "tower",
+   "kind": "k",
+   "name": "Storm",
+   "fx": {
+    "storm": 1
+   },
+   "x": 0.1,
+   "y": -5,
+   "orbit": null,
+   "links": [
+    "t6"
+   ]
+  },
+  {
+   "id": "t7",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Candles",
+   "fx": {
+    "gather": 10
+   },
+   "x": 1.1,
+   "y": -0.5,
+   "orbit": null,
+   "links": [
+    "t4",
+    "tower"
+   ]
+  },
+  {
+   "id": "t4",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Final word",
+   "fx": {
+    "last": 7
+   },
+   "x": 1.9,
+   "y": -1.4,
+   "orbit": null,
+   "links": [
+    "t5",
+    "t7"
+   ]
+  },
+  {
+   "id": "t5",
+   "tree": "tower",
+   "kind": "s",
+   "name": "Closing stance",
+   "fx": {
+    "last": 7
+   },
+   "x": 2,
+   "y": -2.6,
+   "orbit": null,
+   "links": [
+    "t4",
+    "tGathered"
+   ]
+  },
+  {
+   "id": "tGathered",
+   "tree": "tower",
+   "kind": "n",
+   "name": "Gathered strength",
+   "fx": {
+    "last": 18
+   },
+   "x": 2.2,
+   "y": -3.8,
+   "orbit": null,
+   "links": [
+    "t5"
+   ]
+  }
+ ]
+}
