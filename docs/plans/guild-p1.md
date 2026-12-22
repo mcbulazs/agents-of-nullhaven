@@ -150,3 +150,22 @@ spends points, and has played a few days.
   - *An interrupted tool call sends nothing*, as in the live test.
   - Golden file `hooks/testdata/golden/guild.jsonl`, the same for bash and PowerShell; the secret
     planted in every input never shows up, and no action carries the session id.
+- **G7** (guild page, `/guild`): the lane on top (the live test's drawing, playing the Go engine's
+  beats from `/guild/stream`), level, XP, gold and points, the map (the map test's drawing), the
+  places decided and the adventurers. Files in `internal/guildui/static` (embedded, served from
+  `/guild/v/<version>/`); `worldgen.js` and `engine.js` are byte copies of the map test's (a test
+  keeps `worldgen.js` equal, so the Go parity fixtures still cover it). `POST /guild/target`
+  (same-origin, strict JSON) points the guild; a guild player's top bar shows the guild's tab.
+  Choices made while building:
+  - *The page never makes land:* a chunk depends on the chunks made before it, so the page could
+    draw a different map than the server's. `/guild/state` now sends the stored chunks; places
+    under the fog keep only position, paths, land and a tower's or stronghold's shape.
+  - *One party on the lane:* the sessions share the guild's health, so one hero stands for them
+    and each line names the adventurer acting. Several heroes on the lane is for later.
+  - *Recap after an absence:* the number of actions since this browser last looked, the latest
+    places decided, the open place, and a playback of its key beats.
+  - *Clicking a place in the fog's shapes does nothing yet* (the server only takes seen places).
+  - `tools/guilddemo` (a throwaway server with two made-up sessions, `/demo` signs in) and
+    `tools/shot/guild.mjs` (desktop and phone smoke test) — both pass.
+  - Seen: place names repeat a lot ("Sunken Ford" twice in view). worldgen's name lists are
+    short; to widen in the real game (changing them changes the parity fixtures).

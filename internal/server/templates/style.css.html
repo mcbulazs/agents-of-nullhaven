@@ -221,11 +221,14 @@
 </div></header>{{end}}
 
 {{define "top"}}<header class="hall"><div class="in">
-<a class="sign" href="/hero">Agents of Nullhaven</a>
+{{if .GuildOn}}<a class="sign" href="/guild">Agents of Nullhaven</a>
+<nav class="tabs">
+  <a href="/guild"{{if eq .Tab "guild"}} class="on"{{end}}>Guild</a>
+</nav>{{else}}<a class="sign" href="/hero">Agents of Nullhaven</a>
 <nav class="tabs">
   <a href="/hero#here"{{if eq .Tab "map"}} class="on"{{end}}>Map{{if .Waiting}}<span class="n">{{.Waiting}}</span>{{end}}</a>
   <a href="/hero/me"{{if eq .Tab "hero"}} class="on"{{end}}>Hero</a>
-</nav>
+</nav>{{end}}
 <details class="menu"><summary>☰ {{.Name}}</summary><div class="drop">
   <a href="/hero/account">My computers</a>
   <a href="/hero/account#public">Public or private</a>

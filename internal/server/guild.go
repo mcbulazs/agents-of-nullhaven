@@ -8,14 +8,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"path"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mcbulazs/tokenworks/internal/guild"
+	"github.com/mcbulazs/tokenworks/internal/guildui"
 	"github.com/mcbulazs/tokenworks/internal/store"
 )
 
@@ -196,12 +201,16 @@ func (s *Server) guildPlayer(w http.ResponseWriter, r *http.Request) (store.Play
 	return p, true
 }
 
-// guildView is the owner's whole guild for the page: the state and every place seen.
+// guildView is the owner's whole guild for the page: the state, every place seen, and the
+// stored map near it (the page draws the land from these chunks and never makes its own: a
+// chunk depends on the ones made before it). Places under the fog keep only what the page draws
+// there: where they are, their paths, and the shape of a watchtower or stronghold.
 type guildView struct {
-	State  *guild.State `json:"state"`
-	Need   int          `json:"need"`   // XP to the next level
-	Points int          `json:"points"` // tree points to spend
-	Places []guildPlace `json:"places"`
+	State  *guild.State   `json:"state"`
+	Need   int            `json:"need"`   // XP to the next level
+	Points int            `json:"points"` // tree points to spend
+	Places []guildPlace   `json:"places"`
+	Chunks []*guild.Chunk `json:"chunks"`
 }
 
 type guildPlace struct {
@@ -209,6 +218,38 @@ type guildPlace struct {
 	Held  bool `json:"held,omitempty"`
 	Open  bool `json:"open,omitempty"`
 	Steps int  `json:"steps"`
+}
+
+// viewOf builds the page's view of a guild (the first look chooses its first place).
+func viewOf(st *guild.State, wd *guild.World) (guildView, error) {
+	var view guildView
+	if st.Place == nil {
+		if err := st.SetTarget(st.Target, wd); err != nil {
+			return view, err
+		}
+	}
+	rl := st.Realm(wd)
+	for _, id := range rl.SeenIDs() {
+		pl := wd.Place(id)
+		view.Places = append(view.Places, guildPlace{Place: pl, Held: rl.Held[id], Open: rl.Open(pl), Steps: rl.Steps(id)})
+	}
+	for _, c := range wd.Chunks() {
+		out := &guild.Chunk{CX: c.CX, CY: c.CY, Places: make([]*guild.Place, len(c.Places))}
+		for i, p := range c.Places {
+			if rl.IsSeen(p.ID) {
+				out.Places[i] = p
+				continue
+			}
+			typ := p.Type
+			if typ != "watchtower" && typ != "stronghold" {
+				typ = "place"
+			}
+			out.Places[i] = &guild.Place{ID: p.ID, X: p.X, Y: p.Y, CX: p.CX, CY: p.CY, Links: p.Links, Type: typ, Land: p.Land}
+		}
+		view.Chunks = append(view.Chunks, out)
+	}
+	view.State, view.Need, view.Points = st, guild.XPNeeded(st.Level), st.Points()
+	return view, nil
 }
 
 func (s *Server) getGuildState(w http.ResponseWriter, r *http.Request) {
@@ -228,18 +269,8 @@ func (s *Server) getGuildState(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if st.Place == nil {
-			if err := st.SetTarget(st.Target, wd); err != nil {
-				return err
-			}
-		}
-		rl := st.Realm(wd)
-		for _, id := range rl.SeenIDs() {
-			pl := wd.Place(id)
-			view.Places = append(view.Places, guildPlace{Place: pl, Held: rl.Held[id], Open: rl.Open(pl), Steps: rl.Steps(id)})
-		}
-		view.State, view.Need, view.Points = st, guild.XPNeeded(st.Level), st.Points()
-		return nil
+		view, err = viewOf(st, wd)
+		return err
 	})
 	if err != nil {
 		s.internal(w, err)
@@ -247,6 +278,133 @@ func (s *Server) getGuildState(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, view)
+}
+
+// postGuildTarget points the guild at a place the owner can see ({"id": ""} for the nearest
+// open one) and answers with the new view.
+func (s *Server) postGuildTarget(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	if !s.allowPage() {
+		w.Header().Set("Retry-After", "1")
+		httpError(w, http.StatusTooManyRequests, "rate limited")
+		return
+	}
+	p, ok := s.guildPlayer(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		ID string `json:"id"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	var view guildView
+	bad := false
+	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, world func() (*guild.World, error)) error {
+		wd, err := world()
+		if err != nil {
+			return err
+		}
+		if err := st.SetTarget(in.ID, wd); err != nil {
+			bad = true
+			return err
+		}
+		view, err = viewOf(st, wd)
+		return err
+	})
+	if bad {
+		httpError(w, http.StatusBadRequest, "not a place you can see")
+		return
+	} else if err != nil {
+		s.internal(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, view)
+}
+
+// readJSON reads a small, strict JSON body (unknown fields refused) into v.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil {
+		httpError(w, http.StatusRequestEntityTooLarge, "body over 4 KiB")
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil || dec.Decode(&struct{}{}) != io.EOF {
+		httpError(w, http.StatusBadRequest, "bad JSON")
+		return false
+	}
+	return true
+}
+
+// guildPageCSP: the guild page runs its own scripts, fetches its state and listens to its stream.
+const guildPageCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+
+var guildTmpl = template.Must(template.New("guild.html").Funcs(heroFuncs).
+	ParseFS(templates, "templates/guild.html", "templates/style.css.html"))
+
+type guildPage struct {
+	Tab      string
+	Waiting  int
+	Name     string
+	GuildOn  bool
+	Version  string
+	Operator string
+}
+
+// getGuildPage is the owner's guild: the lane, the map, the places decided.
+func (s *Server) getGuildPage(w http.ResponseWriter, r *http.Request) {
+	if !s.allowPage() {
+		s.tooMany(w)
+		return
+	}
+	p, ok := s.signedIn(w, r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	on, err := s.store.GuildOn(r.Context(), p.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if !on {
+		http.Redirect(w, r, "/hero", http.StatusSeeOther)
+		return
+	}
+	s.htmlCSP(w, guildTmpl, guildPage{Tab: "guild", Name: p.Name, GuildOn: true, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
+}
+
+// serveGuildFiles serves the guild page's scripts and art from /guild/v/<version>/.
+func serveGuildFiles() http.HandlerFunc {
+	files := http.FileServer(http.FS(guildui.Static()))
+	return func(w http.ResponseWriter, r *http.Request) {
+		ver, file, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/guild/v/"), "/")
+		ext := path.Ext(file)
+		if !ok || file == "" || strings.HasSuffix(file, "/") || (ext != ".js" && ext != ".json" && ext != ".png") {
+			http.NotFound(w, r)
+			return
+		}
+		if _, err := fs.Stat(guildui.Static(), path.Clean(file)); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		cache := "no-store"
+		if ver == guildui.Version() {
+			cache = "public, max-age=31536000, immutable"
+		}
+		w.Header().Set("Cache-Control", cache)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		r = r.Clone(r.Context())
+		r.URL.Path = "/" + path.Clean(file)
+		r.URL.RawPath = ""
+		files.ServeHTTP(w, r)
+	}
 }
 
 // getGuildStream is a stream of server-sent events: one "news" event per action played.

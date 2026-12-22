@@ -66,6 +66,9 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("POST /api/guild/event", s.postGuildEvent)
 	s.mux.HandleFunc("GET /guild/state", s.getGuildState)
 	s.mux.HandleFunc("GET /guild/stream", s.getGuildStream)
+	s.mux.HandleFunc("GET /guild", s.getGuildPage)
+	s.mux.HandleFunc("GET /guild/v/", serveGuildFiles())
+	s.mux.HandleFunc("POST /guild/target", s.postGuildTarget)
 	for _, name := range []string{"install.sh", "install.ps1"} {
 		s.mux.HandleFunc("GET /"+name, s.getScript(name))
 	}

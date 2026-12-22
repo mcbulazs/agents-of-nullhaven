@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>{{.Name}}'s guild · Agents of Nullhaven</title>
+<style>{{template "css"}}
+  body { --w: 1000px; }
+  .box { background: linear-gradient(#2c1a0e, #1c1008); border: 2px solid #120903; border-radius: 8px; box-shadow: inset 0 0 0 1px #ffd69626; padding: 12px 16px 14px; }
+  .lanebox { position: relative; }
+  #lane { display: block; width: 100%; aspect-ratio: 16/9; image-rendering: pixelated; border: 3px solid #3a2212; border-radius: 8px; background: #0b0a12; }
+  .plate { position: absolute; top: 12px; width: min(270px, 42%); background: linear-gradient(#3a2212f2, #22130af2); border: 2px solid #120903;
+    border-radius: 6px; box-shadow: inset 0 0 0 1px #ffd69638; padding: 6px 10px 8px; line-height: 1.25; }
+  .plate b { font-family: var(--display); color: var(--gold); font-size: 15px; } .plate small { color: #d8c19c; font-size: 14px; display: block; }
+  #pl { left: 14px; } #pr { right: 14px; text-align: right; }
+  .bar { height: 10px; background: #120903; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(#e8604a, #a82a1c); transition: width .25s; }
+  #hhp { background: linear-gradient(#7ec85a, #3f7426); } #hhp.low { background: linear-gradient(#e8b040, #a86a1c); }
+  #xpbar i { background: linear-gradient(#f2c66d, #a8731f); }
+  #pips { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 8px; }
+  #pips i { width: 18px; height: 18px; transform: rotate(45deg); border: 2px solid #120903; background: #22130a; box-shadow: inset 0 0 0 1px #ffd69638; }
+  #pips i.done { background: #c89a45; } #pips i.now { background: #ffe9a8; box-shadow: 0 0 12px #ffd98a; }
+  #banner { position: absolute; left: 0; right: 0; top: 33%; text-align: center; pointer-events: none; font-family: var(--display); font-weight: 900; font-size: clamp(22px, 5vw, 42px);
+    color: #fff2c0; text-shadow: 0 0 12px #000, 2px 2px 0 #2a1408, -2px 2px 0 #2a1408, 2px -2px 0 #2a1408, -2px -2px 0 #2a1408; opacity: 0; transition: opacity .2s; }
+  #banner.on { opacity: 1; }
+  #say { min-height: 1.4em; margin: 8px 4px 6px; text-align: center; font-size: 18px; }
+  .row { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; }
+  .row .grow { flex: 1; min-width: 160px; }
+  button { font-family: var(--display); font-size: 13px; font-weight: 700; color: #f6e7c4; background: linear-gradient(#7a4b24, #4a2b14); border: 1px solid #1f1006;
+    border-radius: 5px; padding: 7px 12px; cursor: pointer; box-shadow: inset 0 1px 0 #ffdca040; }
+  button:hover { background: linear-gradient(#935b2d, #5a3418); }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #recap { position: absolute; inset: 0; display: grid; place-items: center; background: #0b0a12b0; border-radius: 8px; padding: 10px; }
+  #recap .box { max-width: 440px; max-height: 100%; overflow: auto; } #recap ul { margin: 6px 0 12px; padding-left: 20px; } #recap button { margin-right: 6px; }
+  #recap h3, .box h3 { color: var(--gold); font-size: 16px; }
+  .mapbox { position: relative; height: min(72vh, 640px); border: 3px solid #3a2212; border-radius: 8px; overflow: hidden; background: #0e0d18; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #map.drag { cursor: grabbing; } #map.point { cursor: pointer; }
+  .float { position: absolute; background: linear-gradient(#3a2212f2, #22130af2); border: 2px solid #120903; border-radius: 6px;
+    box-shadow: inset 0 0 0 1px #ffd69638, 0 6px 18px #000a; padding: 8px 12px; }
+  #mtop { left: 10px; top: 10px; max-width: calc(100% - 20px); }
+  #card { left: 50%; bottom: 10px; transform: translateX(-50%); width: min(400px, calc(100% - 20px)); pointer-events: none; }
+  #card b { font-family: var(--display); font-size: 16px; color: var(--gold); } #card .do { color: #ffd98a; }
+  #past, #advs { margin: 0; padding: 0; list-style: none; } #past li, #advs li { padding: 7px 0; border-top: 1px solid #ffd69622; }
+  #past li:first-child, #advs li:first-child { border-top: 0; }
+  #past b { color: #9fd67a; } #past li.lost b { color: #f08a70; } #past small, #advs small { display: block; font-size: 15px; color: #d8c19c; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 700px) { .two { grid-template-columns: 1fr; } .plate small, .plate b { font-size: 12px; } #recap { position: fixed; z-index: 20; border-radius: 0; } }
+</style>
+</head>
+<body>
+{{template "top" .}}
+<main>
+<div class="row"><h1 class="grow">{{.Name}}'s guild</h1><span id="link" class="dim" role="status">Connecting…</span><button id="sound" type="button" aria-pressed="false">Sound: off</button></div>
+
+<div class="lanebox">
+  <canvas id="lane" width="960" height="540" aria-label="The fight at the open place"></canvas>
+  <div class="plate" id="pl"><b id="pname">Your adventurers</b><small id="hsub"></small><div class="bar"><i id="hhp"></i></div></div>
+  <div class="plate" id="pr"><b id="fname"></b><small id="fsub"></small><div class="bar"><i id="fhp"></i></div></div>
+  <div id="banner"></div>
+  <div id="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="recap" hidden><div class="box"><h3>While you were away</h3><ul id="rlist"></ul><button id="rplay" type="button">Play it back</button><button id="rclose" type="button">Close</button></div></div>
+</div>
+<p id="say" aria-live="polite"></p>
+
+<div class="box row">
+  <span><b>Level <span id="level"></span></b></span>
+  <span class="grow"><span class="dim" id="xptext"></span><span class="bar" id="xpbar" style="display:block"><i id="xpfill"></i></span></span>
+  <span><b id="gold"></b> gold</span>
+  <span id="points" class="dim"></span>
+</div>
+
+<h2>The map</h2>
+<div class="mapbox">
+  <canvas id="map" aria-label="The map: drag to move, scroll or pinch to zoom, click a place to send your adventurers there"></canvas>
+  <div class="float" id="mtop"><div id="going" aria-live="polite"></div><div class="row" style="margin-top:6px"><button id="home" type="button">To the hall</button><button id="here" type="button">To the fight</button><button id="nearest" type="button" hidden>Nearest place</button></div></div>
+  <div class="float" id="card" hidden></div>
+</div>
+<p class="dim" id="note" role="status"></p>
+
+<div class="two">
+  <section class="box"><h3>Places decided</h3><ul id="past"></ul></section>
+  <section class="box"><h3>Adventurers</h3><p class="dim" style="margin:0 0 6px">Each of your Claude sessions is one. Their strength is the guild's.</p><ul id="advs"></ul></section>
+</div>
+<script type="module" src="/guild/v/{{.Version}}/guild.js"></script>
+</main>
+</body>
+</html>

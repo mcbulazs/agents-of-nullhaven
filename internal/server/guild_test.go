@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mcbulazs/tokenworks/internal/guildui"
 )
 
 func (e *env) guildEvent(token, body string) *httptest.ResponseRecorder {
@@ -187,5 +189,130 @@ func TestGuildStreamLimit(t *testing.T) {
 	stop()
 	if ch == nil || h.subs[2] != nil {
 		t.Error("an empty player stays in the hub")
+	}
+}
+
+// The guild page (G7): only for a player with the guild on; its scripts from /guild/v/<version>/;
+// pointing the guild at a seen place, same-origin only; places under the fog keep only their
+// shape.
+func TestGuildPage(t *testing.T) {
+	e := newEnv(t)
+	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
+	p, _ := e.st.PlayerByName(context.Background(), "anna")
+	if rr := anna.do("GET", "/guild", ""); rr.Code != 303 || rr.Header().Get("Location") != "/hero" {
+		t.Errorf("guild off: %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	if rr := e.browser().do("GET", "/guild", ""); rr.Code != 303 || rr.Header().Get("Location") != "/" {
+		t.Errorf("signed out: %d", rr.Code)
+	}
+	e.st.SetGuildOn(context.Background(), p.ID, true)
+	rr := anna.do("GET", "/guild", "")
+	ver := guildui.Version()
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "/guild/v/"+ver+"/guild.js") || !strings.Contains(rr.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Fatalf("page: %d %s", rr.Code, rr.Body)
+	}
+	if !strings.Contains(rr.Body.String(), `href="/guild"`) || strings.Contains(rr.Body.String(), `href="/hero/me"`) {
+		t.Error("a guild player's tabs should be the guild's")
+	}
+	for path, code := range map[string]int{
+		"/guild/v/" + ver + "/guild.js":             200,
+		"/guild/v/" + ver + "/art/lane/blade.png":   200,
+		"/guild/v/" + ver + "/art/lane/sheets.json": 200,
+		"/guild/v/" + ver + "/nope.js":              404,
+		"/guild/v/" + ver + "/":                     404,
+		"/guild/v/" + ver + "/art/":                 404,
+	} {
+		if rr := e.do("GET", path, ""); rr.Code != code {
+			t.Errorf("%s: %d, want %d", path, rr.Code, code)
+		}
+	}
+	if rr := e.do("GET", "/guild/v/"+ver+"/../../guildui.go", ""); rr.Code == 200 {
+		t.Error("served a file outside the page's")
+	}
+	if rr := e.do("GET", "/guild/v/"+ver+"/guild.js", ""); !strings.Contains(rr.Header().Get("Cache-Control"), "immutable") {
+		t.Errorf("cache %q", rr.Header().Get("Cache-Control"))
+	}
+	if rr := e.do("GET", "/guild/v/old/guild.js", ""); rr.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("old version cached: %q", rr.Header().Get("Cache-Control"))
+	}
+
+	type place struct {
+		ID, Name, House, Type string
+		Held, Open            bool
+	}
+	var view struct {
+		State struct {
+			Target string
+			Place  struct{ ID string }
+		}
+		Places []place
+		Chunks []struct{ Places []place }
+	}
+	rr = anna.do("GET", "/guild/state", "")
+	json.Unmarshal(rr.Body.Bytes(), &view)
+	seen := map[string]bool{}
+	for _, pl := range view.Places {
+		seen[pl.ID] = true
+	}
+	fogged := 0
+	for _, c := range view.Chunks {
+		for _, pl := range c.Places {
+			if seen[pl.ID] {
+				continue
+			}
+			fogged++
+			if pl.Name != "" || pl.House != "" || (pl.Type != "place" && pl.Type != "watchtower" && pl.Type != "stronghold") {
+				t.Errorf("a place under the fog tells too much: %+v", pl)
+			}
+		}
+	}
+	if len(view.Chunks) == 0 || fogged == 0 {
+		t.Fatalf("chunks %d, under the fog %d", len(view.Chunks), fogged)
+	}
+	var far, near string
+	for _, pl := range view.Places {
+		if !pl.Held && !pl.Open && far == "" {
+			far = pl.ID
+		}
+		if pl.Open && pl.ID != view.State.Place.ID && near == "" {
+			near = pl.ID
+		}
+	}
+	var fog string
+	for _, c := range view.Chunks {
+		for _, pl := range c.Places {
+			if !seen[pl.ID] {
+				fog = pl.ID
+			}
+		}
+	}
+
+	cross := e.browser()
+	cross.cookies, cross.origin = anna.cookies, "https://evil.example"
+	if rr := cross.do("POST", "/guild/target", `{"id":"`+near+`"}`); rr.Code != 403 {
+		t.Errorf("cross-site target: %d", rr.Code)
+	}
+	for _, body := range []string{`{"id":"` + fog + `"}`, `{"id":"0,0,0"}`, `{"id":"9,9,9"}`, `{"id":1}`, `{"id":"","x":1}`} {
+		if rr := anna.do("POST", "/guild/target", body); rr.Code != 400 {
+			t.Errorf("%s: %d %s", body, rr.Code, rr.Body)
+		}
+	}
+	// nothing begun at the open place: the guild turns to a picked open place at once
+	rr = anna.do("POST", "/guild/target", `{"id":"`+near+`"}`)
+	json.Unmarshal(rr.Body.Bytes(), &view)
+	if rr.Code != 200 || view.State.Place.ID != near {
+		t.Errorf("target %s: %d, now at %s", near, rr.Code, view.State.Place.ID)
+	}
+	if far != "" {
+		rr = anna.do("POST", "/guild/target", `{"id":"`+far+`"}`)
+		json.Unmarshal(rr.Body.Bytes(), &view)
+		if rr.Code != 200 || view.State.Target != far {
+			t.Errorf("far target %s: %d %s", far, rr.Code, view.State.Target)
+		}
+	}
+	rr = anna.do("POST", "/guild/target", `{"id":""}`)
+	json.Unmarshal(rr.Body.Bytes(), &view)
+	if rr.Code != 200 || view.State.Target != "" {
+		t.Errorf("back to the nearest: %d %q", rr.Code, view.State.Target)
 	}
 }
