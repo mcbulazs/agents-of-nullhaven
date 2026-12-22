@@ -219,18 +219,3 @@
 {{define "plaintop"}}<header class="hall"><div class="in">
 <a class="sign" href="/">Agents of Nullhaven</a>
 </div></header>{{end}}
-
-{{define "top"}}<header class="hall"><div class="in">
-<a class="sign" href="/">Agents of Nullhaven</a>
-{{if .GuildOn}}<nav class="tabs">
-  <a href="/guild"{{if eq .Tab "guild"}} class="on"{{end}}>Guild</a>
-  <a href="/guild/town"{{if eq .Tab "town"}} class="on"{{end}}>Town</a>
-</nav>{{else}}<span class="tabs"></span>{{end}}
-<details class="menu"><summary>☰ {{.Name}}</summary><div class="drop">
-  <a href="/account">My computers</a>
-  <a href="/account#data">My data</a>
-  <a href="/account#leave">Delete or leave</a>
-  <a href="/account#about">Who runs this</a>
-  <form method="post" action="/logout"><button>Log out</button></form>
-</div></details>
-</div></header>{{end}}

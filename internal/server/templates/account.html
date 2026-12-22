@@ -2,77 +2,124 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Account · {{.Name}} · Agents of Nullhaven</title>
-<style>{{template "css" .}}</style>
+<title>Settings · {{.Name}} · Agents of Nullhaven</title>
+<style>{{template "gamecss"}}
+  .scenes { background: linear-gradient(#0b202780, #0b202780), url({{ui "g-hall-scene.png"}}) 30% 78% / cover; image-rendering: pixelated; }
+  .desk { position: absolute; inset: 0; padding: calc(7 * var(--p)); display: grid; grid-template: minmax(0, 1fr) / calc(84 * var(--p)) minmax(0, 860px); justify-content: center; gap: calc(5 * var(--p)); }
+  .index { align-self: start; } .index h1 { font: 400 calc(var(--f) * 2)/1.1 var(--fell); color: var(--gold); text-align: center; margin-bottom: calc(3 * var(--p)); }
+  .index nav { display: grid; gap: calc(2 * var(--p)); } .index nav .btn { padding: calc(1 * var(--p)) calc(2 * var(--p)); text-align: center; }
+  .index .in { margin-top: calc(4 * var(--p)); text-align: center; font-size: calc(var(--f) * .92); overflow-wrap: anywhere; }
+
+  .page { display: flex; flex-direction: column; max-height: 100%; align-self: start; }
+  .leaf { overflow: auto; min-height: 0; padding: calc(2 * var(--p)) calc(3 * var(--p)) 0; scrollbar-width: thin; scrollbar-color: #b48a50 transparent; }
+  .leaf p { margin: 0 0 .8em; } .leaf a { color: #7a2016; } .leaf .dim { color: var(--ink-dim); }
+  .leaf h2 { font: 400 calc(var(--f) * 2)/1.2 var(--fell); text-align: center; margin: calc(2 * var(--p)) 0 calc(4 * var(--p)); }
+  .leaf code, .leaf pre { font: 14px/1.45 ui-monospace, monospace; overflow-wrap: anywhere; }
+  .early { font-size: calc(var(--f) * .92); color: #8a1f1a; text-align: center; padding-bottom: calc(3 * var(--p)); border-bottom: var(--p) solid #b48a50; }
+  .notice { font-weight: 700; color: #35591a; text-align: center; }
+
+  /* one page at a time, picked by the address (#data); without one, the computers. The margin keeps
+     the leaf at its top when the browser scrolls to the picked page. */
+  .leaf section { display: none; scroll-margin-top: 9999px; }
+  .leaf section:target, .leaf:not(:has(section:target)) #computers { display: block; }
+  body:not(:has(section:target)) .index [href="#computers"], body:has(#computers:target) .index [href="#computers"], body:has(#data:target) .index [href="#data"],
+  body:has(#leave:target) .index [href="#leave"], body:has(#about:target) .index [href="#about"] { color: #ffe9a0; border-image-source: url({{ui "g-box-on.png"}}); }
+
+  .pcs { list-style: none; padding: 0; margin: 0 0 1em; border-top: var(--p) solid #b48a50; }
+  .pcs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: calc(2 * var(--p)) 0; border-bottom: var(--p) solid #b48a50; }
+  .pcs b { display: block; font: 400 calc(var(--f) * 1.4)/1.15 var(--fell); overflow-wrap: anywhere; } .pcs small { font-size: calc(var(--f) * .95); color: var(--ink-dim); }
+  .cmd { display: flex; align-items: center; gap: 8px; margin: 0 0 1em; }
+  .cmd pre { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; white-space: pre-wrap; user-select: all; background: #08161c; color: var(--cream); border: var(--p) solid #c4923a; }
+  .go { text-align: center; } .danger { color: #ffb09c; } .danger:hover:not(:disabled) { color: #ffd0c0; }
+  input[type=checkbox] { width: 18px; height: 18px; vertical-align: -3px; accent-color: #8a1f1a; color-scheme: light; }
+
+  @media (max-width: 1000px) {
+    .desk { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; padding: 8px; }
+    .index { align-self: auto; } .index h1, .index .in { display: none; } .index nav { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .index nav .btn { display: grid; place-items: center; padding: 2px 0; }
+  }
+  @media (max-width: 760px) { .index nav { grid-template-columns: 1fr 1fr; } .cmd { display: block; } .cmd button { margin-top: 6px; } }
+</style>
 </head>
 <body>
-{{template "top" .}}
-<main>
-{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
-<nav class="sub"><a href="#computers">My computers</a><a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
-<p class="warn"><b>Early test.</b> The game is changing fast: guilds, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
-{{if not .GuildOn}}<div class="note"><p style="margin:0"><b>The game is being rebuilt.</b> The hero game is gone, and you aren't in the
-test of the new one (the guild) yet. Your account and computers stay; nothing is played, and the server keeps nothing your hook
-sends. The server's operator will let you know when you can join.</p></div>{{end}}
-<p class="dim">Signed in as @{{.Login}}.</p>
-<div class="stack">
-<div class="note" id="computers"><h2>My computers</h2>
-{{if .Install}}
-<div id="install">
-<p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
-shows it only now (reload and it's gone: add another computer for a new one). Installing again on a
-computer that has the hook replaces it.</p>
-<p>Linux / macOS (needs jq and curl):</p>
-<pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}</pre>
-<p>Windows (PowerShell):</p>
-<pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}</pre>
-<p class="dim">The hook sends each action of your Claude Code sessions as it happens: its kind, whether it worked and the
-session hashed on your computer (<a href="#data">My data</a>).</p>
-</div>
-{{end}}
-{{if .Machines}}
-<table>
-<tr><th>computer</th><th>joined</th><th>last heard from</th><th></th></tr>
-{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{day .LastSeen}}{{end}}</td>
-<td><form method="post" action="/account/machines/{{.ID}}/remove"><button class="plain">Remove</button></form></td></tr>
-{{end}}
-</table>
-<p class="dim">Remove stops a computer's token at once. To uninstall the hook there too, delete the <code>tw-hook</code>
-entries from <code>~/.claude/settings.json</code> (<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>
-{{else if not .Install}}
-<p>Your Claude sessions are your guild's adventurers: add the computer you code on.</p>
-{{end}}
-<form method="post" action="/account/machines/new"><button class="primary">Add a computer</button></form>
-</div>
+{{template "gameside" .}}
+<main class="scenes">
+<div class="desk">
+  <div class="box index">
+    <h1>Settings</h1>
+    <nav aria-label="Settings">
+      <a class="btn" href="#computers">My computers</a>
+      <a class="btn" href="#data">My data</a>
+      <a class="btn" href="#leave">Delete or leave</a>
+      <a class="btn" href="#about">Who runs this</a>
+    </nav>
+    <p class="in dim">Signed in as<br>@{{.Login}}</p>
+  </div>
+  <div class="paper page"><div class="leaf" tabindex="0" aria-label="Settings page">
+    {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+    <p class="early"><b>Early test.</b> The game is changing fast: guilds, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
+    {{if not .GuildOn}}<p><b>The game is being rebuilt.</b> The hero game is gone, and you aren't in the
+    test of the new one (the guild) yet. Your account and computers stay; nothing is played, and the server keeps nothing your hook
+    sends. The server's operator will let you know when you can join.</p>{{end}}
 
-<div class="note" id="data"><h2>My data</h2>
-<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), and your guild.</p>
-<p>Your hook sends each action as it happens (its kind, whether it worked and the session hashed on your computer;
-<a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">what exactly</a>).
-None of them is stored as such: each is played into your guild's fight. The server keeps your guild (buildings, map, the open
-place's last beats without times, the last 20 places and when they were decided), for each session a name, a count and when
-it was first and last seen, and daily totals of places, pushes, falls and actions for 60 days. Nobody else sees any of it.</p>
-</div>
+    <section id="computers"><h2>My computers</h2>
+    {{if .Install}}
+    <div id="install">
+      <p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
+      shows it only now (reload and it's gone: add another computer for a new one). Installing again on a
+      computer that has the hook replaces it.</p>
+      <p>Linux / macOS (needs jq and curl):</p>
+      <div class="cmd"><pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}</pre><button type="button" data-copy hidden>Copy</button></div>
+      <p>Windows (PowerShell):</p>
+      <div class="cmd"><pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}</pre><button type="button" data-copy hidden>Copy</button></div>
+      <p class="dim">The hook sends each action of your Claude Code sessions as it happens: its kind, whether it worked and the
+      session hashed on your computer (<a href="#data">My data</a>).</p>
+    </div>
+    {{end}}
+    {{if .Machines}}
+    <ul class="pcs">
+      {{range .Machines}}<li><div><b>{{.Name}}</b><small>Joined {{when .CreatedAt}} · last heard from: {{if .LastSeen.IsZero}}never{{else}}{{day .LastSeen}}{{end}}</small></div>
+      <form method="post" action="/account/machines/{{.ID}}/remove"><button aria-label="Remove {{.Name}}">Remove</button></form></li>
+      {{end}}
+    </ul>
+    {{else if not .Install}}
+    <p>Your Claude sessions are your guild's adventurers: add the computer you code on.</p>
+    {{end}}
+    <form class="go" method="post" action="/account/machines/new"><p><button>Add a computer</button></p></form>
+    {{if .Machines}}<p class="dim">Remove stops a computer's token at once. To uninstall the hook there too, delete the <code>tw-hook</code>
+    entries from <code>~/.claude/settings.json</code> (<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>{{end}}
+    </section>
 
-<div class="note" id="leave"><h2>Delete or leave</h2>
-<form method="post" action="/account/leave">
-<p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
-<button class="danger">Leave and delete everything</button></p>
-<p class="dim" style="margin-bottom:0">Deletes your guild, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
-</form>
-</div>
+    <section id="data"><h2>My data</h2>
+    <p>Everything the server holds about you: your name, your GitHub id and login, your <a href="#computers">computers</a>, and your guild.</p>
+    <p>Your hook sends each action as it happens (its kind, whether it worked and the session hashed on your computer;
+    <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">what exactly</a>).
+    None of them is stored as such: each is played into your guild's fight. The server keeps your guild (buildings, map, the open
+    place's last beats without times, the last 20 places and when they were decided), for each session a name, a count and when
+    it was first and last seen, and daily totals of places, pushes, falls and actions for 60 days. Nobody else sees any of it.</p>
+    </section>
 
-<div class="note" id="about"><h2>Who runs this</h2>
-<p style="margin-bottom:0">{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
-It is a test among colleagues. The game has no page, list or command that shows anyone how much
-or when you work, and never will. Like any server owner, the operator could open the database
-itself; your guild (as above) is all it would find. Deleted data is overwritten in the
-database at once and is gone from its nightly backup copy within a day.</p>
+    <section id="leave"><h2>Delete or leave</h2>
+    <p class="go">Deletes your guild, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+    <form class="go" method="post" action="/account/leave">
+      <p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label></p>
+      <p><button class="danger">Leave and delete everything</button></p>
+    </form>
+    </section>
+
+    <section id="about"><h2>Who runs this</h2>
+    <p>{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
+    It is a test among colleagues. The game has no page, list or command that shows anyone how much
+    or when you work, and never will. Like any server owner, the operator could open the database
+    itself; your guild (as described in <a href="#data">My data</a>) is all it would find. Deleted data is overwritten in the
+    database at once and is gone from its nightly backup copy within a day.</p>
+    </section>
+  </div></div>
 </div>
-</div>
+<script type="module" src="/guild/v/{{.Version}}/account.js"></script>
 </main>
 </body>
 </html>

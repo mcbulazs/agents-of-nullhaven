@@ -417,6 +417,8 @@ approved this one ("right now i like it"). The mockups and the scripts that bake
 - **The menu** takes its structure from the old Shakes & Fidget one: dark blue-green stained wood, thin gold
   lines, crest, XP and gold on top, slim buttons with a picture each, a green arrow where something
   can be bought, sound and settings at the bottom. There is room for about five more entries.
+- **Settings** (`/account`, the gear) is a scene too: the hall behind, its four pages as buttons, one
+  parchment page at a time. A player outside the guild test sees it without the menu's scenes and numbers.
 - **Art:** every piece is a generated picture turned into pixel art, on one grid (3 screen pixels per
   art pixel on a common screen, always a whole number), with grown-up proportions. No code-drawn
   vector shapes, no smooth paint.

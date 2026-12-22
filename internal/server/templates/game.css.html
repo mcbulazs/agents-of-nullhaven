@@ -57,7 +57,7 @@
   #link { text-align: center; font-size: calc(var(--f) * .82); color: var(--dim); }
   .tool { display: grid; place-items: center; width: calc(22 * var(--p)); height: calc(20 * var(--p)); padding: 0; border-width: 0; cursor: pointer; list-style: none; border-image: url({{ui "g-box.png"}}) 7 fill / calc(7 * var(--p)) repeat; }
   .tool::-webkit-details-marker { display: none; }
-  .tool:hover, .menu[open] .tool, .tool[aria-pressed=true] { border-image-source: url({{ui "g-box-on.png"}}); }
+  .tool:hover, .tool.on, .menu[open] .tool, .tool[aria-pressed=true] { border-image-source: url({{ui "g-box-on.png"}}); }
   .menu { position: relative; } .drop { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: max-content; }
   .drop a, .drop button { display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; color: var(--cream); font: 500 var(--f)/1.3 var(--serif); text-decoration: none; }
   .drop a:hover, .drop button:hover { color: #ffe9a0; }
@@ -78,24 +78,25 @@
 {{end}}
 
 {{define "gameside"}}<aside class="side">
-  <div class="who">
+  <div class="who">{{if .GuildOn}}
     <div class="crest"><img class="i" style="--w:25;--h:34" src="{{ui "g-crest.png"}}" alt=""><b title="Guild level"><span class="sr">Level </span><span id="level"></span></b></div>
     <div><div class="name">{{.Name}}'s Guild</div><span class="bar"><i id="xpfill" style="width:0"></i><b id="xptext"></b></span></div>
     <div class="purse"><img class="i" style="--w:10;--h:10" src="{{ui "g-coin.png"}}" alt="Gold"><span id="purse"></span></div>
+    {{else}}<div class="crest"><img class="i" style="--w:25;--h:34" src="{{ui "g-crest.png"}}" alt=""></div><div class="name">{{.Name}}</div>{{end}}
   </div>
   <img class="i rule" style="--w:54;--h:8" src="{{ui "g-flourish.png"}}" alt="">
-  <nav aria-label="The game">
+  {{if .GuildOn}}<nav aria-label="The game">
     <a href="/guild#battle" data-scene="battle"><span class="pic"><img class="i" style="--w:20;--h:21" src="{{ui "g-battle.png"}}" alt=""></span><span class="t">Battle</span></a>
     <a href="/guild#map" data-scene="map"><span class="pic"><img class="i" style="--w:25;--h:21" src="{{ui "g-map.png"}}" alt=""></span><span class="t">Map</span></a>
     <a href="/guild/town" data-scene="town"{{if eq .Tab "town"}} class="on" aria-current="page"{{end}}><span class="pic"><img class="i" style="--w:19;--h:20" src="{{ui "g-town.png"}}" alt=""></span><span class="t">Town</span><span class="up" id="points" hidden><img class="i" style="--w:9;--h:9" src="{{ui "g-up.png"}}" alt=""><span class="sr"></span></span></a>
     <a href="/guild#hall" data-scene="hall"><span class="pic"><img class="i" style="--w:19;--h:20" src="{{ui "g-hall.png"}}" alt=""></span><span class="t">Hall</span></a>
-  </nav>
+  </nav>{{end}}
   <div class="foot">
     <p id="link" role="status"></p>
     <img class="i rule" style="--w:54;--h:8" src="{{ui "g-flourish.png"}}" alt="">
     <div class="tools">
       {{if eq .Tab "guild"}}<button class="tool" id="sound" type="button" aria-pressed="false" aria-label="Sound" title="Sound: off"><img class="i" style="--w:10;--h:8" src="{{ui "g-sound.png"}}" alt=""></button>{{end}}
-      <details class="menu"><summary class="tool" aria-label="Menu" title="Menu"><img class="i" style="--w:10;--h:10" src="{{ui "g-gear.png"}}" alt=""></summary><div class="drop box">
+      <details class="menu"><summary class="tool{{if eq .Tab "account"}} on{{end}}" aria-label="Settings" title="Settings"><img class="i" style="--w:10;--h:10" src="{{ui "g-gear.png"}}" alt=""></summary><div class="drop box">
         <a href="/account">My computers</a>
         <a href="/account#data">My data</a>
         <a href="/account#leave">Delete or leave</a>

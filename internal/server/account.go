@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guildui"
 	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
@@ -29,13 +30,13 @@ var pageFuncs = template.FuncMap{
 }
 
 var accountTmpl = template.Must(template.New("account.html").Funcs(pageFuncs).
-	ParseFS(templates, "templates/account.html", "templates/style.css.html"))
+	ParseFS(templates, "templates/account.html", "templates/game.css.html"))
 
 // InstallCodeTTL is how long an install code works (once).
 const InstallCodeTTL = time.Hour
 
 type accountPage struct {
-	Tab      string // "account" (the top bar's tabs)
+	Tab      string // "account" (the menu)
 	Name     string
 	Login    string // GitHub login, shown as "signed in as"
 	Machines []store.Machine
@@ -44,6 +45,7 @@ type accountPage struct {
 	Install  string // a fresh install code, shown once; empty otherwise
 	Operator string
 	GuildOn  bool // the player is in the guild test
+	Version  string
 }
 
 // player is the signed-in player for a page; signed out goes to the front page.
@@ -100,7 +102,7 @@ func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, p store.P
 		s.internal(w, err)
 		return
 	}
-	page := accountPage{Tab: "account", Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, Machines: machines, Base: s.base(r)}
+	page := accountPage{Tab: "account", Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, Machines: machines, Base: s.base(r), Version: guildui.Version()}
 	if page.GuildOn, err = s.store.GuildOn(ctx, p.ID); err != nil {
 		s.internal(w, err)
 		return
@@ -108,7 +110,7 @@ func (s *Server) renderAccount(w http.ResponseWriter, r *http.Request, p store.P
 	if tweak != nil {
 		tweak(&page)
 	}
-	s.html(w, accountTmpl, page)
+	s.htmlCSP(w, accountTmpl, page, guildPageCSP)
 }
 
 // postNewMachine makes a one-time install code and shows it in the answer itself: it is
