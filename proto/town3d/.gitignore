@@ -1,0 +1,5 @@
+out/
+__pycache__/
+# copies of the game's (build.py)
+gen/look.js
+gen/parts/

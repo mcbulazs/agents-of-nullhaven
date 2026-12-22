@@ -45,6 +45,8 @@ const SFX = {
   hit: () => { tone("square", 220, 80, 0.08, 0.1); noise(0.06, 0.18, 3000, 800); },
   crit: () => { tone("square", 520, 1040, 0.05, 0.09); tone("square", 780, 200, 0.16, 0.1, 0.05); noise(0.12, 0.22, 4000, 600); },
   pop: () => { tone("sine", 300, 1400, 0.08, 0.1); noise(0.05, 0.06, 6000, 3000, "highpass"); },
+  bow: () => { tone("triangle", 420, 130, 0.09, 0.12); noise(0.12, 0.08, 7000, 2500, "highpass"); },
+  cast: () => { tone("sine", 320, 1250, 0.22, 0.09); noise(0.25, 0.07, 800, 5000); },
   bolt: () => tone("sawtooth", 1400, 250, 0.12, 0.06),
   hurt: () => tone("square", 320, 110, 0.16, 0.09),
   slam: () => { tone("sine", 130, 35, 0.45, 0.45); noise(0.35, 0.35, 900, 80, "lowpass"); },
@@ -67,13 +69,12 @@ function sfx(name, arg) {
 
 const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
-/** Cut a sheet into frame canvases, plus a white edge ("wire") version of each frame. */
-function sheet(key) {
-  const m = meta[key], names = meta._frames[key.startsWith("foe") ? "foe" : "hero"];
+/** Cut a strip into frame canvases, plus a white edge ("wire") version of each frame. m: w, h and the feet, ax and ay. */
+function sheet(strip, m, names) {
   const frames = {}, wires = {};
   names.forEach((n, i) => {
     const c = canvasOf(m.w, m.h);
-    c.getContext("2d").drawImage(imgs[key], i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
+    c.getContext("2d").drawImage(strip, i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
     frames[n] = c;
     const d = c.getContext("2d").getImageData(0, 0, m.w, m.h), out = new ImageData(m.w, m.h);
     const a = (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h) ? 0 : d.data[(y * m.w + x) * 4 + 3];
@@ -84,9 +85,9 @@ function sheet(key) {
     }
     const w = canvasOf(m.w, m.h); w.getContext("2d").putImageData(out, 0, 0); wires[n] = w;
   });
-  return { ...m, frames, wires };
+  return { w: m.w, h: m.h, ax: m.ax, ay: m.ay, frames, wires };
 }
-const S = Object.fromEntries(FIGHTERS.map((k) => [k, sheet(k)]));
+const S = Object.fromEntries(FIGHTERS.map((k) => [k, sheet(imgs[k], meta[k], meta._frames.foe)]));
 
 // Bayer 4×4 masks: level k (0..16) keeps the pixels whose threshold is below k
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -209,4 +210,4 @@ function icon(name, x, y, s = 2) {
 }
 
 const mute = (m) => (muted = m);
-export { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, draw, rng, backdrop, cover, nullEdge, digits, icon };
+export { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, sheet, draw, rng, backdrop, cover, nullEdge, digits, icon };

@@ -4,7 +4,7 @@
 import * as lane from "./lane.js";
 import * as map from "./guildmap.js";
 import { side, many } from "./side.js";
-import { figureOf, picture } from "./figures.js";
+import { standing } from "./figures.js";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "aon-guild-seen"; // the tally's event count when this browser last looked
@@ -59,7 +59,7 @@ function past() {
 }
 
 function advs() {
-  const list = Object.values(view.state.adventurers || {}).sort((a, b) => (a.last < b.last ? 1 : -1));
+  const list = Object.entries(view.state.adventurers || {}).map(([id, a]) => ({ ...a, id })).sort((a, b) => (a.last < b.last ? 1 : -1));
   const doing = (a) => (a.inTurn ? "In the fight" : "By the fire");
   $("advs").replaceChildren(...(list.length ? list.map((a) => row("", el("b", a.name), el("span", many(a.pushes, "push", "pushes"))))
     : [row("empty", "Nobody yet. Your next Claude session brings the first.")]));
@@ -67,7 +67,7 @@ function advs() {
   $("floor").replaceChildren(...list.slice(0, matchMedia("(max-width: 1250px)").matches ? 2 : 3).map((a) => {
     const box = el("div", "", "who1"), img = el("img", "", "i"), slip = el("div", "", "slip");
     img.onload = () => { img.style.setProperty("--w", img.naturalWidth); img.style.setProperty("--h", img.naturalHeight); };
-    img.alt = ""; img.src = picture(figureOf(a.name));
+    img.alt = ""; standing(a.id, a.name).then((src) => { img.src = src; }).catch(() => {});
     slip.append(el("b", a.name), el("small", `${doing(a)}, ${many(a.pushes, "push", "pushes")}`));
     box.append(img, slip);
     return box;

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Adventurer generator</title>
+<meta name="claude:search" content="A pixel art adventurer generator for a fantasy game. Every name rolls its own fighter, archer or mage from rendered parts and colours. Click one in the crowd to watch them fight a hooded enemy in an autumn orchard, each class with its own attack.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;600&family=IM+Fell+English+SC&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b2229;--panel:#123a45;--gold:#e0b050;--dim:#8a6428;--ink:#f3e6c6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Alegreya,Georgia,serif}
+h1,h2,button,b{font-family:"IM Fell English SC",Alegreya,Georgia,serif;font-weight:400}
+.scene{position:relative;background:#c98f1c;overflow:hidden}
+#stage{display:block;width:100%;image-rendering:pixelated}
+.plate{position:absolute;left:16px;top:16px;background:#0f323cee;border:2px solid var(--gold);padding:8px 16px 10px;max-width:calc(100% - 32px)}
+h1{margin:0;font-size:clamp(24px,4vw,38px);line-height:1.05;color:var(--gold)}
+#what{margin:2px 0 0}
+main{max-width:1240px;margin:auto;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+button{font-size:19px;color:var(--gold);background:var(--panel);border:2px solid var(--dim);min-height:44px;padding:4px 18px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#1f7389;color:#ffe9a8;border-color:var(--gold)}
+button:focus-visible{outline:3px solid #ffe9a8;outline-offset:2px}
+h2{font-size:28px;color:var(--gold);margin:0 0 4px}
+#crowd{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin-top:14px}
+#crowd button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0 4px 10px;line-height:1.15;height:318px}
+#crowd canvas{image-rendering:pixelated;margin-bottom:8px}
+#crowd span{font:16px/1.2 Alegreya,serif;color:#b9cdc6}
+@media(max-width:700px){.plate{position:static;max-width:none;border-width:2px 0}}
+</style></head><body>
+<div class="scene"><canvas id="stage"></canvas><div class="plate"><h1 id="who">Loading…</h1><p id="what"></p></div></div>
+<main>
+<div class="bar"><button id="new">New session</button><button data-k="fighter">Fighter</button><button data-k="archer">Archer</button><button data-k="mage">Mage</button><button id="hit">Get hit</button></div>
+<h2>A guild of made-up sessions</h2>
+<p style="margin:0">Each name rolls its own look and always gets the same one. Click an adventurer to send them to the orchard.</p>
+<div id="crowd"></div>
+<p><button id="more">Another guild</button></p>
+</main>
+<script type="module">
+import { lookFor, dress, FRAMES } from "./look.js";
+const $ = (id) => document.getElementById(id), load = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = s; });
+const FIRST = "Maren Tobin Elske Rurik Ansel Brida Corwin Dagny Edric Fenna Garrick Hilde Ivo Jorun Kestrel Liesel Matthis Nell Osric Pella Quill Roswitha Sigrun Tamsin Ulf Vesna Wendel Ysolde Alard Berit Cael Doran".split(" "), SECOND = "the Patient|of the Ford|Ashborn|the Quiet|Greycloak|of the Marsh|Ironhand|the Wanderer|Longstep|of the Old Road|the Steady|Brightwater".split("|");
+let turn = 7; const name = (i) => FIRST[(i * 13 + turn * 5) % 32] + " " + SECOND[(i * 7 + turn * 3 + Math.floor(i / 32)) % 12];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const [bg, foe] = await Promise.all([load("orchard-460.png"), load("foe-hide.png")]);
+
+// ---- the fight: each class moves its own way
+const cv = $("stage"), g = cv.getContext("2d"); let W = 460, H = 250, GROUND = 236;
+function fit() { const s = Math.max(1, Math.round(cv.parentNode.clientWidth * devicePixelRatio / 440)); W = Math.min(460, Math.round(cv.parentNode.clientWidth * devicePixelRatio / s)); W = Math.max(230, W); cv.width = W; cv.height = H; }
+addEventListener("resize", fit); fit();
+let me = null, pose = "idle", x = 0, wantX = 0, foePose = 0, kb = 0, shots = [], bits = [], script = [], clock = 0, shake = 0;
+const home = () => W * 0.27, foeX = () => W * 0.78, at = (t, f) => script.push({ t: clock + t, f });
+const burst = (px, py, n, cols, v = 90) => { for (let i = 0; i < n; i++) bits.push({ x: px, y: py, vx: (Math.random() - .6) * v * 2, vy: (Math.random() - .7) * v, t: .25 + Math.random() * .3, c: cols[i % cols.length] }); };
+const strike = (n, cols) => { foePose = 4; kb = n; shake = .15; burst(foeX() - 14, GROUND - 84, 16, cols); at(.22, () => { foePose = 0; }); };
+const css = (c) => `rgb(${c.map(Math.round)})`;
+function attack() {
+  const k = me.look.klass, glow = css(me.look.glow);
+  if (k === "fighter") { wantX = foeX() - home() - 116; at(.25, () => pose = "windup"); at(.58, () => { pose = "strike"; wantX += 34; }); at(.64, () => strike(12, ["#fff6c8", "#ffe066", "#fff"])); at(.86, () => pose = "follow"); at(1.12, () => { pose = "idle"; wantX = 0; }); }
+  if (k === "archer") { at(0, () => pose = "windup"); at(.62, () => { pose = "strike"; shots.push({ x: home() + 40, y: GROUND - 101, v: 620, kind: "arrow" }); }); at(.95, () => pose = "follow"); at(1.25, () => pose = "idle"); }
+  if (k === "mage") { at(0, () => pose = "windup"); for (let i = 0; i < 5; i++) at(.1 * i, () => burst(home() - 8, GROUND - 150, 5, [glow, "#fff"], 36)); at(.62, () => { pose = "strike"; shots.push({ x: home() + 52, y: GROUND - 116, v: 330, kind: "orb", c: glow }); }); at(1.05, () => pose = "follow"); at(1.4, () => pose = "idle"); }
+}
+function hurt() { script = []; shots = []; foePose = 2; at(.25, () => { foePose = 3; pose = "hurt"; wantX = -10; shake = .2; burst(home() + 6, GROUND - 80, 10, ["#ff8070", "#fff"]); }); at(.45, () => { pose = "recoil"; wantX = -20; }); at(.85, () => { foePose = 0; pose = "hurt"; }); at(1.1, () => { pose = "idle"; wantX = 0; }); }
+function shadow(px, w) { g.fillStyle = "rgba(16,10,12,.42)"; for (let i = -3; i <= 3; i++) { const h = Math.round(w / 2 * Math.sqrt(1 - (i / 3.6) ** 2)); g.fillRect(Math.round(px) - h, GROUND + i, h * 2, 1); } }
+let last = performance.now(), nextAt = 1.2;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  for (const s of script.filter((s) => s.t <= clock)) { script.splice(script.indexOf(s), 1); s.f(); }
+  if (me && !script.length && !shots.length && clock > nextAt && !calm) { attack(); nextAt = clock + 3; }
+  x += Math.sign(wantX - x) * Math.min(Math.abs(wantX - x), 420 * dt); kb *= Math.exp(-dt * 9); shake = Math.max(0, shake - dt);
+  const sx = shake ? Math.round((Math.random() - .5) * 5) : 0; g.setTransform(1, 0, 0, 1, sx, 0); g.drawImage(bg, Math.round((W - 460) / 2), GROUND - 361);
+  const fw = foe.width / 6, fx = Math.round(foeX() + kb) - (foePose === 3 ? 70 : 0), fp = foePose || (Math.floor(clock * 2) % 2); shadow(fx, 74); g.drawImage(foe, fp * fw, 0, fw, foe.height, fx - 49, GROUND - 151, fw, foe.height);
+  if (me) { const mx = Math.round(home() + x), moving = Math.abs(wantX - x) > 3 && pose === "idle", f = pose === "idle" ? (Math.floor(clock * 2.2) % 2) : FRAMES.indexOf(pose); shadow(mx, 56); g.drawImage(me.sheet, f * me.w, 0, me.w, me.h, mx - me.ax, GROUND - me.ay - (moving && Math.floor(clock * 9) % 2 ? 2 : 0), me.w, me.h); }
+  for (const s of shots) { s.x += s.v * dt; const X = Math.round(s.x), Y = Math.round(s.y); if (s.kind === "arrow") { g.fillStyle = "#3a2416"; g.fillRect(X - 30, Y, 30, 2); g.fillStyle = "#e8eef2"; g.fillRect(X, Y - 1, 5, 4); g.fillStyle = "#b8322e"; g.fillRect(X - 32, Y - 2, 6, 6); } else { for (const [r, c, a] of [[13, s.c, .25], [9, s.c, .6], [5, "#fff", 1]]) { g.globalAlpha = a; g.fillStyle = c; for (let i = -r; i <= r; i++) { const h = Math.round(Math.sqrt(r * r - i * i)); g.fillRect(X - h, Y + i, h * 2, 1); } } g.globalAlpha = 1; burst(X - 8, Y, 1, [s.c], 24); }
+    if (s.x > foeX() - 12) { s.hit = true; strike(s.kind === "arrow" ? 6 : 10, s.kind === "arrow" ? ["#fff6c8", "#fff"] : [s.c, "#fff"]); } }
+  shots = shots.filter((s) => !s.hit);
+  for (const b of bits) { b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 160 * dt; g.fillStyle = b.c; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); } bits = bits.filter((b) => b.t > 0);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---- who
+const WORDS = { plate: "plate armour", mail: "mail and tabard", travel: "travelling clothes", scout: "studded leather", robe: "a robe", cloak: "a cloak", cape: "a short cape", fur: "a fur cloak", sword: "sword", axe: "axe", hammer: "war hammer", spear: "spear", bow: "short bow", longbow: "longbow", staff: "crystal staff", moon: "moon staff", round: "round shield", kite: "kite shield", book: "spell book", lantern: "lantern" };
+const say = (l) => l.parts.map((p) => p.split("-").pop().split("_").pop()).map((w) => WORDS[w]).filter(Boolean).join(", ");
+let order = 0;
+async function send(n, klass) { const mine = ++order, l = lookFor(n, klass), d = await dress(l, "./parts/"); if (mine !== order) return; script = []; shots = []; pose = "idle"; foePose = 0; wantX = 0; x = -60; me = d; nextAt = clock + .7; $("who").textContent = n; $("what").textContent = `${l.klass[0].toUpperCase() + l.klass.slice(1)}: ${say(l)}`; for (const b of document.querySelectorAll("[data-k]")) b.setAttribute("aria-pressed", b.dataset.k === l.klass); $("stage").setAttribute("aria-label", `${n}, ${l.klass}, fighting a hooded enemy`); }
+async function crowd() {
+  $("crowd").replaceChildren();
+  for (let i = 0; i < 24; i++) {
+    const n = name(i), l = lookFor(n), b = document.createElement("button"), c = Object.assign(document.createElement("canvas"), { width: 104, height: 164 }); c.style.width = "145px"; c.style.maxWidth = "100%";
+    const s = document.createElement("span"); s.textContent = l.klass; const t = document.createElement("b"); t.textContent = n; b.append(c, t, s); b.onclick = () => { send(n); scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }; $("crowd").append(b);
+    dress(l, "./parts/").then((d) => c.getContext("2d").drawImage(d.sheet, d.ax - 52, 12, 104, 164, 0, 0, 104, 164));
+  }
+}
+$("new").onclick = () => send(FIRST[Math.floor(Math.random() * 32)] + " " + SECOND[Math.floor(Math.random() * 12)]);
+for (const b of document.querySelectorAll("[data-k]")) b.onclick = () => { const k = b.dataset.k; let n; do n = FIRST[Math.floor(Math.random() * 32)] + " " + SECOND[Math.floor(Math.random() * 12)]; while (lookFor(n).klass !== k); send(n); };
+$("hit").onclick = hurt; $("more").onclick = () => { turn++; crowd(); };
+window.gen = { send, attack, get state() { return { pose, me }; }, force(p) { script = [{ t: 1e9, f() {} }]; pose = p; x = wantX = 0; } };
+send(name(0)); crowd();
+</script></body></html>

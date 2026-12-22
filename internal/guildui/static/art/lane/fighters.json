@@ -1,14 +1,5 @@
 {
  "_frames": {
-  "hero": [
-   "idle",
-   "idle2",
-   "windup",
-   "strike",
-   "follow",
-   "hurt",
-   "recoil"
-  ],
   "foe": [
    "idle",
    "idle2",
@@ -17,27 +8,6 @@
    "hurt",
    "exposed"
   ]
- },
- "knight": {
-  "w": 105,
-  "h": 132,
-  "n": 7,
-  "ax": 56.6,
-  "ay": 132
- },
- "brida": {
-  "w": 92,
-  "h": 128,
-  "n": 7,
-  "ax": 40.9,
-  "ay": 128
- },
- "ros": {
-  "w": 84,
-  "h": 128,
-  "n": 7,
-  "ax": 38.5,
-  "ay": 128
  },
  "foe-hide": {
   "w": 101,

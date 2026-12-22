@@ -1,0 +1,5 @@
+{
+  "fighter": {"body": ["s_plate", "s_mail", "s_travel", "b_plate", "b_mail", "b_travel"], "head": ["s_long", "s_tail", "s_bun", "s_helm", "b_short", "b_beard", "b_bald", "b_helm", "x_knight"], "back": ["cloak", "cape", "fur"], "weapon": ["sword", "axe", "hammer", "spear"], "left": ["round", "kite"]},
+  "archer": {"body": ["s_scout", "s_travel", "b_scout", "b_travel"], "head": ["s_long", "s_tail", "s_bob", "s_hood", "b_short", "b_long", "b_hood"], "back": ["cloak", "cape"], "weapon": ["bow", "longbow"], "gear": ["quiver"]},
+  "mage": {"body": ["s_robe", "s_travel", "b_robe", "b_travel"], "head": ["s_long", "s_bun", "s_bob", "s_hood", "s_hat", "b_bald", "b_long", "b_hood", "b_hat"], "back": ["cloak", "cape"], "weapon": ["staff", "moon"], "left": ["book", "lantern"]}
+}

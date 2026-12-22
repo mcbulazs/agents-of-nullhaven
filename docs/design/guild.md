@@ -423,8 +423,10 @@ approved this one ("right now i like it"). The mockups and the scripts that bake
   art pixel on a common screen, always a whole number), with grown-up proportions. No code-drawn
   vector shapes, no smooth paint.
 - **Text is never pixelated:** IM Fell English SC for names and titles, Alegreya for the rest.
-- **On the lane** the adventurer acting is the one drawn (three figures so far, by first name:
-  `figures.js`); an enemy's cloak shows its trait. One painting serves every place for now, mirrored
+- **On the lane** the adventurer acting is the one drawn (put together from
+  parts in the browser, `look.js`: the session's id and name decide the class, fighter, archer or mage, and the whole
+  look, so the same adventurer always looks the same; each class attacks its own way; class and look are only
+  looks, they change no number; the parts come from `proto/town3d/people.py`); an enemy's cloak shows its trait. One painting serves every place for now, mirrored
   for half of them and tinted by land. The guild no longer walks along a scrolling road: the scene goes dark and opens at the next place.
 
 Undecided: players design their own guild shield (shape, division, colours, symbol), shown in the

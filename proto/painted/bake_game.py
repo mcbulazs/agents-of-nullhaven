@@ -161,12 +161,11 @@ def dye(r,g,b):   # the same guardian in another cloak
     def f(im):
         a=np.asarray(im).astype(float).copy(); l=a[...,:3].mean(-1,keepdims=True); pur=np.clip((a[...,2:3]-a[...,1:2])/30,0,1); a[...,:3]=a[...,:3]*(1-pur)+np.clip(l*np.array([r,g,b]),0,255)*pur; return Image.fromarray(a.astype("uint8"))
     return f
-CY=(63,200,208); S={"_frames":{"hero":["idle","idle2","windup","strike","follow","hurt","recoil"],"foe":["idle","idle2","windup","slam","hurt","exposed"]}}
-for n,s in (("knight","hero-ok"),("brida","brida-cut"),("ros","ros-cut")): S[n]=bake(n,s,126 if n!="knight" else 130,28,HERO)
+CY=(63,200,208); S={"_frames":{"foe":["idle","idle2","windup","slam","hurt","exposed"]}}
+# the adventurers are put together from parts now (proto/town3d/people.py)
 for n,h,d in (("foe-hide",146,None),("foe-cruel",146,dye(1.75,.62,.6)),("foe-relentless",138,dye(.72,1.25,.85)),("foe-gate",176,dye(1.15,1.05,1.0))): S[n]=bake(n,"foe-ok",h,22,FOE,True,CY,d)
 json.dump(S,open(ART+"lane/fighters.json","w"),indent=1); print({k:v for k,v in S.items() if k!="_frames"})
 # portraits, without a frame (the page draws it)
 def head(n,bx,bg,name,d=None):
     im=O(n); im=d(im) if d else im; W,H=im.size; w=int((bx[2]-bx[0])*W); c=im.crop([int(bx[0]*W),int(bx[1]*H),int(bx[0]*W)+w,int(bx[1]*H)+w]); q=Image.new("RGBA",c.size,bg); q.alpha_composite(c); out(pal(px(q,34,34,20),24),f"{ART}figures/face-{name}.png")
-sky=(92,122,128,255); head("brida-cut",(.42,-.01,.86),sky,"brida"); head("ros-cut",(.28,-.01,.8),sky,"ros"); head("hero-ok",(.42,.05,.74),sky,"knight")
 for n,d in (("hide",None),("cruel",dye(1.75,.62,.6)),("relentless",dye(.72,1.25,.85)),("gate",dye(1.15,1.05,1.0))): head("foe-ok",(.13,.02,.58),(86,70,112,255),"foe-"+n,d)
