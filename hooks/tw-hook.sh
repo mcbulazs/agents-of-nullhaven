@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # Agents of Nullhaven hook for Claude Code (Linux/macOS). Needs bash, jq and curl.
 #
-# Sends one work report per finished agent turn: counts and kinds only (schema:
-# docs/design/work-report.md). Never prompts, answers, paths, commands, tool names or output.
-# The report is built from the session's transcript, the file Claude Code keeps on this disk.
-# Guild mode (TW_GUILD=1, set by the installer's --guild): each action's kind, whether it worked
-# and the session hashed with TW_SALT also go out, as they happen (work-report.md, "Guild mode").
+# Sends each action of your Claude Code sessions as it happens, for the guild: its kind, whether
+# it worked and the session hashed with TW_SALT (docs/design/work-report.md). Never prompts,
+# answers, paths, commands, tool names or output. Nothing goes out without TW_GUILD=1 and the key.
+# --report and --dump print work reports of past turns, built from the transcripts on this disk:
+# a local tool for measuring your own days; they are never sent.
 #
 # Config: ~/.config/tokenworks/hook.env (or $TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=laptop
-#   TW_GUILD=1                      guild mode (only with --guild)
+#   TW_GUILD=1                      send the actions (the installer sets it)
 #   TW_SALT=<32+ hex>               the key the session is hashed with; never sent
 #
 # Usage:
 #   tw-hook.sh                      hook mode: Claude Code's hook JSON on stdin; silent, sends
-#                                   in the background and exits 0 at once
-#   tw-hook.sh --dry-run            same input, prints what it would send instead
+#                                   the action in the background and exits 0 at once
+#   tw-hook.sh --dry-run            same input, prints the action it would send instead
 #   tw-hook.sh --report FILE [N]    prints the reports of a transcript's last N turns (1)
 #   tw-hook.sh --dump [DAYS]        prints a report for every turn of the last DAYS days (7)
 #                                   of every local transcript; sends nothing
@@ -158,24 +158,12 @@ action() {
 	printf '{"k":"%s","ok":%s,"s":"%s"}\n' "$k" "$ok" "$s"
 }
 
-# reports TRANSCRIPT SESSION SINCE [all]: prints reports, one JSON per line. Without "all"
-# only the last two turns are read (the hook's case: the one that just ended, and the one
-# before it in case it was interrupted): the file from the line where the second-last turn
-# id first shows up.
+# reports TRANSCRIPT SESSION SINCE: prints the reports of a transcript's turns, one JSON per line.
 reports() {
-	local file="$1" session="$2" since="$3" scope="$4" tmp
+	local file="$1" session="$2" since="$3" tmp
 	[ -r "$file" ] || return 0
 	tmp=$(mktemp -d) || return 0
-	if [ "$scope" = all ]; then
-		jq -cR 'fromjson? | objects' -- "$file" >"$tmp/recs" 2>/dev/null
-	else
-		local line
-		line=$(grep -n -o '"promptId": *"[A-Za-z0-9-]*"' -- "$file" |
-			awk '{ n = $0; sub(/:.*/, "", n); k = $0; sub(/^[0-9]+:/, "", k) } !s[k]++ { print n }' |
-			tail -n 2 | head -n 1)
-		[ -n "$line" ] || { rm -rf "$tmp"; return 0; }
-		tail -n +"$line" -- "$file" | jq -cR 'fromjson? | objects' >"$tmp/recs" 2>/dev/null
-	fi
+	jq -cR 'fromjson? | objects' -- "$file" >"$tmp/recs" 2>/dev/null
 	: >"$tmp/subs"
 	local dir="${file%.jsonl}/subagents" meta tu
 	if [ -d "$dir" ]; then
@@ -183,7 +171,6 @@ reports() {
 			[ -r "$meta" ] || continue
 			tu=$(jq -r '.toolUseId // empty | select(test("^[A-Za-z0-9_-]{1,64}$"))' "$meta" 2>/dev/null)
 			[ -n "$tu" ] || continue
-			[ "$scope" = all ] || grep -qF -- "\"$tu\"" "$tmp/recs" || continue
 			jq -cR --arg tu "$tu" 'fromjson? | objects | . + {_tu: $tu}' -- "${meta%.meta.json}.jsonl" >>"$tmp/subs" 2>/dev/null
 		done
 	fi
@@ -199,7 +186,7 @@ case "$1" in
 --report)
 	n="${3:-1}"
 	case "$n" in '' | *[!0-9]*) echo "usage: tw-hook.sh --report FILE [TURNS]" >&2; exit 2 ;; esac
-	reports "$2" "$(session_of "$2")" "" all | tail -n "$n"
+	reports "$2" "$(session_of "$2")" "" | tail -n "$n"
 	exit 0
 	;;
 --dump)
@@ -210,7 +197,7 @@ case "$1" in
 	# its absolute path ("-home-..."). The Claude desktop app keeps copies of sessions it
 	# follows on other machines, under their machine's names ("C--Users-..."): skipped.
 	find "$HOME/.claude/projects" -mindepth 2 -maxdepth 2 -path "$HOME/.claude/projects/-*" -name '*.jsonl' -mtime -"$((days + 1))" 2>/dev/null |
-		while IFS= read -r f; do reports "$f" "$(session_of "$f")" "$since" all; done
+		while IFS= read -r f; do reports "$f" "$(session_of "$f")" "$since"; done
 	exit 0
 	;;
 --dry-run | "") ;;
@@ -220,44 +207,30 @@ case "$1" in
 	;;
 esac
 
-# Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd; in guild
-# mode also the action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
+# Hook mode: the guild action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
 input=$(cat)
-read -r event session file < <(jq -r '[.hook_event_name, .session_id, .transcript_path]
-	| map(strings) | select(length == 3) | @tsv' <<<"$input" 2>/dev/null)
-case "$event" in Stop | UserPromptSubmit | SessionEnd | PostToolUse | PostToolUseFailure) ;; *) exit 0 ;; esac
-[[ "$session" =~ ^[A-Za-z0-9-]{1,64}$ ]] && [[ "$file" == *.jsonl ]] || exit 0
+read -r event session < <(jq -r '[.hook_event_name, .session_id] | map(strings) | select(length == 2) | @tsv' <<<"$input" 2>/dev/null)
+case "$event" in Stop | UserPromptSubmit | PostToolUse | PostToolUseFailure) ;; *) exit 0 ;; esac
+[[ "$session" =~ ^[A-Za-z0-9-]{1,64}$ ]] || exit 0
 act=$(action "$input" "$session")
-report=yes
-case "$event" in PostToolUse | PostToolUseFailure) report= ;; esac
+[ -n "$act" ] || exit 0
 
 if [ "$1" = --dry-run ]; then
-	[ -z "$act" ] || printf '%s\n' "$act"
-	[ -z "$report" ] || reports "$file" "$session" ""
+	printf '%s\n' "$act"
 	exit 0
 fi
 
 [ -n "$TW_URL" ] && [ -n "$TW_TOKEN" ] && [ -n "$TW_MACHINE" ] || exit 0
 command -v curl >/dev/null || exit 0
 
-# send PATH BODY: one POST; the token goes in a header read from a file descriptor, so it never
-# shows in `ps`.
-send() {
+# In the background so Claude Code never waits; the token goes in a header read from a file
+# descriptor, so it never shows in `ps`.
+(
 	curl -s -o /dev/null --max-time 2 -X POST \
 		-H @<(printf 'Authorization: Bearer %s\n' "$TW_TOKEN") \
 		-H 'Content-Type: application/json' \
-		--data-binary "$2" \
-		"${TW_URL%/}$1"
-}
-
-# Everything runs in the background so Claude Code never waits. The action goes at once (the
-# guild plays it live); the report waits a moment, since Claude Code writes the transcript a
-# little after the hook fires.
-(
-	[ -z "$act" ] || send /api/guild/event "$act"
-	[ -n "$report" ] || exit 0
-	sleep 2
-	reports "$file" "$session" "" | while IFS= read -r r; do send /api/reports "$r"; done
+		--data-binary "$act" \
+		"${TW_URL%/}/api/guild/event"
 ) </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null
 exit 0

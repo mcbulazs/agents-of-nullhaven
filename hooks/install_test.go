@@ -180,15 +180,26 @@ func twHooks(t *testing.T, home string) (map[string]int, map[string]any) {
 	return n, cfg
 }
 
+// guildEvents are the events the hook is registered for.
+var guildEvents = []string{"Stop", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure"}
+
 func TestInstall(t *testing.T) {
 	for _, in := range installers(t) {
 		t.Run(in.name, func(t *testing.T) {
 			g := newGame(t)
 			home := fakeHome(t)
-			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
+			// an old install's SessionEnd entry (the work reports' event) is taken out
+			os.WriteFile(filepath.Join(home, ".claude", "settings.json"),
+				[]byte(`{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"~/other.sh"}]}],"SessionEnd":[{"hooks":[{"type":"command","command":"~/.claude/hooks/tw-hook.sh"},{"type":"command","command":"~/keep.sh"}]}]}}`), 0o644)
+			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "")
 
 			n, cfg := twHooks(t, home)
-			if n["Stop"] != 1 || n["UserPromptSubmit"] != 1 || n["SessionEnd"] != 1 || n["Stop other"] != 1 || cfg["theme"] != "dark" {
+			for _, ev := range guildEvents {
+				if n[ev] != 1 {
+					t.Errorf("%s: %d tw-hook entries (%v)", ev, n[ev], n)
+				}
+			}
+			if n["SessionEnd"] != 0 || n["SessionEnd other"] != 1 || n["Stop other"] != 1 || cfg["theme"] != "dark" {
 				t.Fatalf("settings after install: %v %v", n, cfg)
 			}
 			backups, _ := filepath.Glob(filepath.Join(home, ".claude", "settings.json.bak-aon-*"))
@@ -199,48 +210,37 @@ func TestInstall(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"TW_URL=" + g.url, "TW_TOKEN=tw_", "TW_MACHINE=anna-1"} {
+			for _, want := range []string{"TW_URL=" + g.url, "TW_TOKEN=tw_", "TW_MACHINE=anna-1", "TW_GUILD=1"} {
 				if !strings.Contains(string(conf), want) {
 					t.Errorf("config lacks %q:\n%s", want, conf)
 				}
+			}
+			m := regexp.MustCompile(`(?m)^TW_SALT=([0-9a-f]{32})\r?$`).FindStringSubmatch(string(conf))
+			if m == nil {
+				t.Fatalf("no key:\n%s", conf)
 			}
 			if in.name == "bash" {
 				if st, _ := os.Stat(in.conf(home)); st.Mode().Perm() != 0o600 {
 					t.Errorf("config mode %v", st.Mode().Perm())
 				}
 			}
-			// No page links any more: the player signs in with GitHub.
-			if !strings.Contains(out, "Your hero: "+g.url+" (sign in with GitHub)") {
+			if !strings.Contains(out, "Your guild: "+g.url+" (sign in with GitHub)") {
 				t.Errorf("no sign-in pointer:\n%s", out)
 			}
-			if strings.Contains(string(conf), "TW_PAGE") || strings.Contains(out, "/p/") {
-				t.Errorf("page link still handed out:\n%s", out)
-			}
 
-			// History: the last three turns of the fixture, as the hook would send them.
-			p, _ := g.st.Players(context.Background())
-			rs, _ := g.st.PlayerReports(context.Background(), p[0].ID)
-			var turns []string
-			for _, r := range rs {
-				turns = append(turns, r.Turn)
+			// A second computer of the same player: hooks not doubled, named anna-2, the same
+			// key (the same sessions keep their adventurers); the old --guild switch is accepted.
+			flag := " --guild"
+			if in.name == "pwsh" {
+				flag = " -Guild"
 			}
-			if strings.Join(turns, ",") != "p-turn-6,p-turn-7,p-turn-8" {
-				t.Fatalf("history sent %v, want the last three turns\n%s", turns, out)
-			}
-
-			// A second computer of the same player, history declined: hooks not doubled,
-			// named anna-2.
-			out = runInstall(t, in.cmd(g, home, g.install(t, "anna")), "no")
-			if n, _ := twHooks(t, home); n["Stop"] != 1 || n["SessionEnd"] != 1 {
+			runInstall(t, in.cmd(g, home, g.install(t, "anna")+flag), "")
+			if n, _ := twHooks(t, home); n["Stop"] != 1 || n["PostToolUse"] != 1 {
 				t.Fatalf("hooks doubled: %v", n)
 			}
-			conf, _ = os.ReadFile(in.conf(home))
-			if !strings.Contains(string(conf), "TW_MACHINE=anna-2") || strings.Contains(string(conf), "TW_PAGE") ||
-				strings.Contains(out, "/p/") || !strings.Contains(out, "Your hero: "+g.url) {
-				t.Errorf("second install config:\n%s\n%s", conf, out)
-			}
-			if rs, _ := g.st.PlayerReports(context.Background(), p[0].ID); len(rs) != 3 {
-				t.Errorf("declined history still sent: %d reports", len(rs))
+			conf2, _ := os.ReadFile(in.conf(home))
+			if !strings.Contains(string(conf2), "TW_MACHINE=anna-2") || !strings.Contains(string(conf2), "TW_SALT="+m[1]) {
+				t.Errorf("second install config:\n%s", conf2)
 			}
 		})
 	}
@@ -308,7 +308,7 @@ func TestInstallBadCode(t *testing.T) {
 			cmd := in.cmd(g, home, invite)
 			cmd.Env = append(cmd.Env, "TW_HISTORY=no")
 			out, _ := cmd.CombinedOutput()
-			if !strings.Contains(string(out), "That's an invite code: open your invite link in a browser, sign in with GitHub, then use Add a computer on your hero page.") {
+			if !strings.Contains(string(out), "That's an invite code: open your invite link in a browser, sign in with GitHub, then use Add a computer on your account page.") {
 				t.Fatalf("invite not refused with the pointer:\n%s", out)
 			}
 			if strings.Contains(string(out), "Joining") {
@@ -329,32 +329,9 @@ func TestInstallBadCode(t *testing.T) {
 	}
 }
 
-// Review findings: history "yes" with no transcripts, or with many (ls hit by SIGPIPE), must
-// not end the install before the page link; odd but valid settings survive.
+// Odd but valid settings survive.
 func TestInstallEdgeCases(t *testing.T) {
 	for _, in := range installers(t) {
-		t.Run(in.name+"/no transcripts", func(t *testing.T) {
-			g := newGame(t)
-			home := fakeHome(t)
-			os.RemoveAll(filepath.Join(home, ".claude", "projects"))
-			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
-			if !strings.Contains(out, "first place on the map") {
-				t.Fatalf("output:\n%s", out)
-			}
-		})
-		t.Run(in.name+"/many transcripts", func(t *testing.T) {
-			g := newGame(t)
-			home := fakeHome(t)
-			proj := filepath.Join(home, ".claude", "projects", "-home-u-many")
-			os.MkdirAll(proj, 0o755)
-			for i := range 3000 {
-				os.WriteFile(filepath.Join(proj, strings.Repeat("0", 4)+string(rune('a'+i%26))+strings.Repeat("x", i%40)+string(rune('A'+i/26%26))+string(rune('a'+i/676))+".jsonl"), nil, 0o644)
-			}
-			out := runInstall(t, in.cmd(g, home, g.install(t, "anna")), "yes")
-			if !strings.Contains(out, "Your hero") { // A5.5: the new sign-in text
-				t.Fatalf("no closing text:\n%s", out)
-			}
-		})
 		t.Run(in.name+"/odd settings", func(t *testing.T) {
 			g := newGame(t)
 			home := fakeHome(t)
@@ -370,7 +347,7 @@ func TestInstallEdgeCases(t *testing.T) {
 				t.Fatalf("settings.json is no longer a link: %v", err)
 			}
 			n, cfg := twHooks(t, home)
-			if n["Stop"] != 1 || n["SessionEnd"] != 1 {
+			if n["Stop"] != 1 || n["PostToolUse"] != 1 {
 				t.Fatalf("hooks: %v", n)
 			}
 			b, _ := json.Marshal(cfg["permissions"])
@@ -379,53 +356,6 @@ func TestInstallEdgeCases(t *testing.T) {
 			}
 			if b, _ := json.Marshal(cfg["x"]); string(b) != `{"y":[1]}` {
 				t.Errorf("one-element array changed: %s", b)
-			}
-		})
-	}
-}
-
-// --guild (-Guild): guild mode in the config with a random key, the hook on the tool events too;
-// installing again keeps the key (the same sessions keep their adventurers).
-func TestInstallGuild(t *testing.T) {
-	for _, in := range installers(t) {
-		t.Run(in.name, func(t *testing.T) {
-			g := newGame(t)
-			home := fakeHome(t)
-			flag := " --guild"
-			if in.name == "pwsh" {
-				flag = " -Guild"
-			}
-			guildCmd := func() *exec.Cmd {
-				c := in.cmd(g, home, g.install(t, "anna")+flag)
-				return c
-			}
-			runInstall(t, guildCmd(), "no")
-			n, _ := twHooks(t, home)
-			for _, ev := range []string{"Stop", "UserPromptSubmit", "SessionEnd", "PostToolUse", "PostToolUseFailure"} {
-				if n[ev] != 1 {
-					t.Errorf("%s: %d tw-hook entries (%v)", ev, n[ev], n)
-				}
-			}
-			conf, _ := os.ReadFile(in.conf(home))
-			m := regexp.MustCompile(`(?m)^TW_SALT=([0-9a-f]{32})\r?$`).FindStringSubmatch(string(conf))
-			if !strings.Contains(string(conf), "TW_GUILD=1") || m == nil {
-				t.Fatalf("guild config:\n%s", conf)
-			}
-			runInstall(t, guildCmd(), "no")
-			conf2, _ := os.ReadFile(in.conf(home))
-			if !strings.Contains(string(conf2), "TW_SALT="+m[1]) {
-				t.Errorf("key changed on a second install:\n%s\n%s", conf, conf2)
-			}
-			if n, _ := twHooks(t, home); n["PostToolUse"] != 1 {
-				t.Errorf("hooks doubled: %v", n)
-			}
-			// A plain install leaves guild mode off.
-			runInstall(t, in.cmd(g, home, g.install(t, "anna")), "no")
-			if conf3, _ := os.ReadFile(in.conf(home)); strings.Contains(string(conf3), "TW_GUILD") {
-				t.Errorf("guild mode left on:\n%s", conf3)
-			}
-			if n, _ := twHooks(t, home); n["PostToolUse"] != 0 || n["PostToolUseFailure"] != 0 || n["Stop"] != 1 {
-				t.Errorf("the tool events kept the hook without --guild: %v", n)
 			}
 		})
 	}

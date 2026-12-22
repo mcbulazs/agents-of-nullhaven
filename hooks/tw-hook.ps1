@@ -1,23 +1,23 @@
 # Agents of Nullhaven hook for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
 #
-# Sends one work report per finished agent turn: counts and kinds only (schema:
-# docs/design/work-report.md). Never prompts, answers, paths, commands, tool names or output.
-# The report is built from the session's transcript, the file Claude Code keeps on this disk.
-# Same rules as tw-hook.sh; both pass the same golden file (hooks/hooks_test.go).
-# Guild mode (TW_GUILD=1, set by the installer's -Guild): each action's kind, whether it worked
-# and the session hashed with TW_SALT also go out, as they happen (work-report.md, "Guild mode").
+# Sends each action of your Claude Code sessions as it happens, for the guild: its kind, whether
+# it worked and the session hashed with TW_SALT (docs/design/work-report.md). Never prompts,
+# answers, paths, commands, tool names or output. Nothing goes out without TW_GUILD=1 and the key.
+# -Report and -Dump print work reports of past turns, built from the transcripts on this disk:
+# a local tool for measuring your own days; they are never sent.
+# Same rules as tw-hook.sh; both pass the same golden files (hooks/hooks_test.go).
 #
 # Config: %APPDATA%\tokenworks\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=pc
-#   TW_GUILD=1                    guild mode (only with -Guild)
+#   TW_GUILD=1                    send the actions (the installer sets it)
 #   TW_SALT=<32+ hex>             the key the session is hashed with; never sent
 #
 # Usage:
 #   tw-hook.ps1                   hook mode: Claude Code's hook JSON on stdin; silent. Register it
 #                                 with "async": true so Claude Code never waits for it.
-#   tw-hook.ps1 -DryRun           same input, prints what it would send instead
+#   tw-hook.ps1 -DryRun           same input, prints the action it would send instead
 #   tw-hook.ps1 -Report FILE [-Turns N]  prints the reports of a transcript's last N turns (1)
 #   tw-hook.ps1 -Dump [-Days N]   prints a report for every turn of the last N days (7) of every
 #                                 local transcript; sends nothing
@@ -227,24 +227,11 @@ function Build-Reports($recs, $subs, [string]$machine, [string]$session, [string
     }
 }
 
-# Reports for a transcript. $all = every turn, else the last two (the hook's case: the one
-# that just ended, and the one before it in case it was interrupted).
-function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all, [string]$machine) {
+# The reports of a transcript's turns (the local -Report and -Dump tools; never sent).
+function Get-Reports([string]$file, [string]$session, [string]$since, [string]$machine) {
     $file = Get-LongPath $file
     if (-not [IO.File]::Exists($file)) { return }
-    $lines = Read-Lines $file
-    $from = 0
-    if (-not $all) {
-        $first = [ordered]@{}
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            $m = [regex]::Match($lines[$i], '"promptId": *"([A-Za-z0-9-]*)"')
-            if ($m.Success -and -not $first.Contains($m.Groups[1].Value)) { $first[$m.Groups[1].Value] = $i }
-        }
-        if ($first.Count -eq 0) { return }
-        $starts = @($first.Values)
-        $from = $starts[[Math]::Max(0, $starts.Count - 2)]
-    }
-    $recs = ConvertFrom-Lines $lines $from
+    $recs = ConvertFrom-Lines (Read-Lines $file)
 
     $subs = New-Object Collections.Hashtable ([StringComparer]::Ordinal)
     $dir = [IO.Path]::Combine(($file -replace '\.jsonl$', ''), 'subagents')
@@ -308,7 +295,7 @@ try {
     $machine = $cfg.TW_MACHINE; if (-not $machine) { $machine = 'local' }
 
     if ($Report) {
-        @(Get-Reports $Report (Get-SessionId $Report) '' $true $machine) | Select-Object -Last $Turns |
+        @(Get-Reports $Report (Get-SessionId $Report) '' $machine) | Select-Object -Last $Turns |
             ForEach-Object { [Console]::Out.WriteLine($_) }
         exit 0
     }
@@ -326,49 +313,31 @@ try {
                 foreach ($f in (Get-ChildItem -LiteralPath $d.FullName -Filter '*.jsonl' -File | Where-Object { $_.LastWriteTime -gt $cut })) {
                     # Progress on stderr, so the dump itself stays clean.
                     [Console]::Error.WriteLine(('{0:HH:mm:ss}  {1,6:N1} MB  {2}' -f (Get-Date), ($f.Length / 1MB), $f.Name))
-                    Get-Reports $f.FullName (Get-SessionId $f.FullName) $since $true $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
+                    Get-Reports $f.FullName (Get-SessionId $f.FullName) $since $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
                 }
             }
         }
         exit 0
     }
 
-    # Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd; in guild
-    # mode also the action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
+    # Hook mode: the guild action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
     # Read stdin as UTF-8 without touching the console's code page (works with no console too).
     $reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Object Text.UTF8Encoding $false)
     $in = $reader.ReadToEnd() | ConvertFrom-Json
-    $hookEvent = [string]$in.hook_event_name
-    if ($hookEvent -cnotin 'Stop', 'UserPromptSubmit', 'SessionEnd', 'PostToolUse', 'PostToolUseFailure') { exit 0 }
-    $session = Get-Str $in.session_id; $file = Get-Str $in.transcript_path
-    if (-not $session -or $session -cnotmatch $reId -or -not $file -or -not $file.EndsWith('.jsonl')) { exit 0 }
+    if ([string]$in.hook_event_name -cnotin 'Stop', 'UserPromptSubmit', 'PostToolUse', 'PostToolUseFailure') { exit 0 }
+    $session = Get-Str $in.session_id
+    if (-not $session -or $session -cnotmatch $reId) { exit 0 }
     $act = Get-Action $in $session $cfg
-    $withReport = $hookEvent -cnotin 'PostToolUse', 'PostToolUseFailure'
-
-    if ($DryRun) {
-        if ($act) { [Console]::Out.WriteLine($act) }
-        if ($withReport) { Get-Reports $file $session '' $false $machine | ForEach-Object { [Console]::Out.WriteLine($_) } }
-        exit 0
-    }
+    if (-not $act) { exit 0 }
+    if ($DryRun) { [Console]::Out.WriteLine($act); exit 0 }
     if (-not ($cfg.TW_URL -and $cfg.TW_TOKEN -and $cfg.TW_MACHINE)) { exit 0 }
 
     Add-Type -AssemblyName System.Net.Http
     $client = New-Object System.Net.Http.HttpClient
     $client.Timeout = [TimeSpan]::FromSeconds(2)
-    $post = { param([string]$path, [string]$body)
-        $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + $path)
-        $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $cfg.TW_TOKEN
-        $req.Content = New-Object System.Net.Http.StringContent $body, ([Text.Encoding]::UTF8), 'application/json'
-        $client.SendAsync($req) }
-    $tasks = New-Object Collections.Generic.List[object]
-    # The action goes at once (the guild plays it live).
-    if ($act) { $tasks.Add((& $post '/api/guild/event' $act)) }
-    if ($withReport) {
-        # Claude Code writes the transcript a little after the hook fires: give it a moment.
-        Start-Sleep -Milliseconds 1500
-        foreach ($r in @(Get-Reports $file $session '' $false $machine)) { $tasks.Add((& $post '/api/reports' $r)) }
-    }
-    if ($tasks.Count -eq 0) { exit 0 }
-    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$tasks.ToArray(), 2000) } catch {}
+    $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + '/api/guild/event')
+    $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $cfg.TW_TOKEN
+    $req.Content = New-Object System.Net.Http.StringContent $act, ([Text.Encoding]::UTF8), 'application/json'
+    try { [void]$client.SendAsync($req).Wait(2000) } catch {}
 } catch {}
 exit 0

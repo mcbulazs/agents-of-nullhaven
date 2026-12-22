@@ -196,48 +196,22 @@ func TestReportGolden(t *testing.T) {
 	}
 }
 
-// The hook reads the last two turns: the last one here is a prompt the agent never answered,
-// so it sends the turn before it (the case of an interrupted turn seen at the next prompt).
-func TestDryRunPrintsLastTurns(t *testing.T) {
-	want := readGolden(t)
-	for _, s := range scripts(t) {
-		t.Run(s.name, func(t *testing.T) {
-			for _, ev := range []string{"Stop", "UserPromptSubmit", "SessionEnd"} {
-				out, _ := run(t, s, writeConf(t, "http://unused"), hookInput(t, ev), "--dry-run")
-				if got := reports(t, s.name, out); len(got) != 1 || !reflect.DeepEqual(got[0], want[len(want)-1]) {
-					t.Errorf("%s: %v", ev, got)
-				}
-			}
-		})
-	}
-}
-
-func TestHookSendsReport(t *testing.T) {
-	want := readGolden(t)
+// The hook sends no reports any more (docs/plans/hero-removal.md): without guild mode a hook
+// event prints and sends nothing.
+func TestNoReportsFromHook(t *testing.T) {
 	for _, s := range scripts(t) {
 		t.Run(s.name, func(t *testing.T) {
 			c := newCapture(t, 0)
-			if out, _ := run(t, s, writeConf(t, c.srv.URL), hookInput(t, "Stop")); out != "" {
-				t.Errorf("hook printed %q (hooks must be silent)", out)
+			for _, ev := range []string{"Stop", "UserPromptSubmit", "SessionEnd"} {
+				if out, _ := run(t, s, writeConf(t, c.srv.URL), hookInput(t, ev), "--dry-run"); out != "" {
+					t.Errorf("%s --dry-run printed %q", ev, out)
+				}
+				run(t, s, writeConf(t, c.srv.URL), hookInput(t, ev))
 			}
 			select {
 			case body := <-c.bodies:
-				if auth := <-c.auth; auth != "Bearer tw_testtoken" {
-					t.Errorf("auth header %q", auth)
-				}
-				if p := <-c.paths; p != "/api/reports" {
-					t.Errorf("posted to %s", p)
-				}
-				if got := reports(t, s.name, string(body)); len(got) != 1 || !reflect.DeepEqual(got[0], want[len(want)-1]) {
-					t.Errorf("sent %s", body)
-				}
-			case <-time.After(10 * time.Second):
-				t.Fatal("nothing sent")
-			}
-			select {
-			case body := <-c.bodies:
-				t.Errorf("sent a second report: %s", body)
-			case <-time.After(500 * time.Millisecond):
+				t.Errorf("sent %s", body)
+			case <-time.After(3 * time.Second):
 			}
 		})
 	}
@@ -322,24 +296,24 @@ func TestMissingConfigIsSilent(t *testing.T) {
 
 // A hanging server must not hold Claude up.
 func TestDoesNotWaitForServer(t *testing.T) {
+	in := guildInputs(t)[1]
 	for _, s := range scripts(t) {
 		t.Run(s.name, func(t *testing.T) {
 			c := newCapture(t, 5*time.Second)
-			conf := writeConf(t, c.srv.URL)
-			run(t, s, conf, hookInput(t, "Stop")) // warm-up (pwsh start-up is slow)
+			conf := writeGuildConf(t, c.srv.URL)
+			run(t, s, conf, in) // warm-up (pwsh start-up is slow)
 			select {
 			case <-c.bodies:
 			case <-time.After(10 * time.Second):
 				t.Fatal("warm-up sent nothing")
 			}
-			// bash hands everything to a background job. pwsh (registered async, so Claude Code
-			// doesn't wait for it either) waits 1.5 s for the transcript, builds the report, then
-			// gives the requests at most 2 s.
+			// bash hands the request to a background job. pwsh (registered async, so Claude Code
+			// doesn't wait for it either) gives it at most 2 s.
 			limit := 500 * time.Millisecond
 			if s.name == "pwsh" {
-				limit = 5500*time.Millisecond + pwshStartup(t)
+				limit = 3*time.Second + pwshStartup(t)
 			}
-			if _, d := run(t, s, conf, hookInput(t, "Stop")); d > limit {
+			if _, d := run(t, s, conf, in); d > limit {
 				t.Fatalf("took %v with a hanging server (limit %v)", d, limit)
 			}
 		})
@@ -483,7 +457,7 @@ func TestGuildOffByDefault(t *testing.T) {
 	}
 }
 
-// A tool call sends its action at once to /api/guild/event, and no report; Stop sends both.
+// A tool call and Stop each send their action to /api/guild/event, and nothing else.
 func TestGuildSends(t *testing.T) {
 	inputs := guildInputs(t)
 	for _, s := range scripts(t) {
@@ -513,18 +487,22 @@ func TestGuildSends(t *testing.T) {
 			case <-time.After(3 * time.Second):
 			}
 			run(t, s, conf, inputs[len(inputs)-1])
-			got := map[string]int{}
-			for i := 0; i < 2; i++ {
-				select {
-				case <-c.bodies:
-					<-c.auth
-					got[<-c.paths]++
-				case <-time.After(10 * time.Second):
-					t.Fatalf("Stop sent only %v", got)
+			select {
+			case body := <-c.bodies:
+				if p := <-c.paths; p != "/api/guild/event" {
+					t.Errorf("Stop posted to %s", p)
 				}
+				<-c.auth
+				if as := actions(t, s.name, string(body)); len(as) != 1 || as[0]["k"] != "end" {
+					t.Errorf("Stop sent %s", body)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("Stop sent nothing")
 			}
-			if got["/api/guild/event"] != 1 || got["/api/reports"] != 1 {
-				t.Errorf("Stop sent %v", got)
+			select {
+			case body := <-c.bodies:
+				t.Errorf("Stop sent more: %s", body)
+			case <-time.After(3 * time.Second):
 			}
 		})
 	}
