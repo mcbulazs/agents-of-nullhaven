@@ -132,7 +132,7 @@ type fightPage struct {
 	Data     template.JS // JSON for the script (json.Marshal escapes <, > and &); empty on the class pick
 	Operator string
 	Version  string // the fight files' version, in their URL
-	GuildOn  bool   // the top bar's tabs (always false: a guild player has no hero fights)
+	GuildOn  bool   // the top bar's tabs (false: the fight pages stay the hero game's; a guild player has no link to them)
 }
 
 type classChoice struct{ Key, Name, About string }

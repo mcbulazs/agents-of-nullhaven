@@ -297,9 +297,44 @@ func TestGuildQuietFromGaps(t *testing.T) {
 	for _, c := range []struct {
 		gap  time.Duration
 		want int
-	}{{time.Second, 0}, {13 * time.Second, 1}, {25 * time.Second, 2}, {49 * time.Second, 3}, {time.Hour, 8}} {
-		if n := quiets(Look, c.gap); n != c.want {
+	}{{time.Second, 0}, {13 * time.Second, 1}, {25 * time.Second, 2}, {49 * time.Second, 2}, {time.Hour, 2}} {
+		if n := quiets(Look, c.gap); n != c.want { // a tool's own run and waits for the user count at most 2
 			t.Errorf("look after %v: %d quiet, want %d", c.gap, n, c.want)
 		}
+	}
+	if n := quiets(End, 49*time.Second); n != 3 {
+		t.Errorf("end after 49 s: %d quiet, want 3", n)
+	}
+	quiets(Prompt, time.Second)
+	if n := quiets(End, time.Hour); n != 8 {
+		t.Errorf("end after an hour: %d quiet, want 8", n)
+	}
+}
+
+// An action that arrives after its turn's end (hook calls race) opens no push.
+func TestGuildLateAction(t *testing.T) {
+	s := newServer(t, 7)
+	s.turn("a", Look, Strike)
+	play := func(k string) []Beat {
+		var beats []Beat
+		s.change(func(st *State, world func() (*World, error)) error {
+			o, err := st.Event("a", k, true, day, world)
+			beats = o.Beats
+			return err
+		})
+		return beats
+	}
+	if b := play(Look); len(b) != 0 {
+		t.Errorf("a late look played %v", b)
+	}
+	if b := play(Strike); len(b) != 0 {
+		t.Errorf("a strike from an unknown turn played %v", b)
+	}
+	st := s.get()
+	if len(st.Place.Fight.Open) != 0 || st.Tally.Events != 4 {
+		t.Errorf("open pushes %v, events %d", st.Place.Fight.Open, st.Tally.Events)
+	}
+	if b := play(Prompt); len(b) == 0 {
+		t.Error("the next prompt should open a push")
 	}
 }

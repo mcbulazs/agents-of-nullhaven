@@ -29,8 +29,9 @@ const (
 	// Silence is thinking: before an action, the time since the adventurer's last one is played
 	// as quiet beats, the first after 12 s, then slower and slower, at most 8 (as in the live
 	// test). No hook can send silence, so the server reads it from the gaps.
-	quietAfter = 12 * time.Second
-	quietMax   = 8
+	quietAfter      = 12 * time.Second
+	quietMax        = 8
+	quietBeforeTool = 2
 )
 
 // XPNeeded is the XP from level n to n+1: it grows, so points slow down without stopping.
@@ -79,6 +80,7 @@ type Adventurer struct {
 	Since  time.Time `json:"since"`
 	Last   time.Time `json:"last"`
 	Pushes int       `json:"pushes"`
+	InTurn bool      `json:"inTurn,omitempty"` // between its prompt and its end
 }
 
 // Decided is a place won or lost.
@@ -139,20 +141,32 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		}
 	}
 	a := st.Adventurers[adv]
+	// Each hook call is its own process, so an action can arrive after its turn's end (a big
+	// tool output parsed slowly): outside a turn only a prompt counts, or it would open a push
+	// that never happened.
+	if kind != Prompt && (a == nil || !a.InTurn) {
+		return out, nil
+	}
 	if a == nil {
 		st.forget(now)
-		a = &Adventurer{Name: AdventurerName(adv, st.names()), Since: now}
+		a = &Adventurer{Name: AdventurerName(adv, st.names()), Since: now, Last: now}
 		st.Adventurers[adv] = a
 		out.New = true
 	}
 	f := st.Place.Fight
 	if f.Open[adv] != nil && kind != Prompt {
-		gap := now.Sub(a.Last)
-		for q := 0; q < quietMax && gap > quietAfter*time.Duration(1+q*(q+1)/2); q++ {
+		gap, most := now.Sub(a.Last), quietMax
+		if kind != End {
+			// before a tool's action the gap also holds the tool's own run and any wait for
+			// the user (a permission prompt, a question): how fast you answer mustn't count
+			most = quietBeforeTool
+		}
+		for q := 0; q < most && gap > quietAfter*time.Duration(1+q*(q+1)/2); q++ {
 			out.Beats = append(out.Beats, f.Play(adv, Quiet, true)...)
 		}
 	}
 	a.Last = now
+	a.InTurn = kind != End
 	st.Tally.Events++
 	out.Beats = append(out.Beats, f.Play(adv, kind, ok)...)
 	for _, b := range out.Beats {

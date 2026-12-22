@@ -18,7 +18,7 @@
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
 # commands, tool names or output. See what it would send: ~/.claude/hooks/tw-hook.sh --report FILE
-# To remove it: delete the three tw-hook.sh entries from ~/.claude/settings.json.
+# To remove it: delete the tw-hook.sh entries from ~/.claude/settings.json.
 #
 # TW_URL overrides the server; TW_HISTORY=yes|no answers the history question.
 set -euo pipefail
@@ -101,8 +101,14 @@ else
 fi
 events='["Stop", "UserPromptSubmit", "SessionEnd"]'
 [ -z "$guild" ] || events='["Stop", "UserPromptSubmit", "SessionEnd", "PostToolUse", "PostToolUseFailure"]'
+# Without --guild the tool events aren't needed: a hook left there from a guild install goes.
 jq --arg cmd "~/.claude/hooks/tw-hook.sh" --argjson events "$events" '
 	.hooks = (.hooks // {})
+	| reduce (["PostToolUse", "PostToolUseFailure"] - $events)[] as $e (.;
+		if .hooks[$e] == null then . else
+		.hooks[$e] |= (map(.hooks |= map(select(((.command | type) == "string" and (.command | test("tw-hook\\.(sh|ps1)"))) | not)))
+			| map(select((.hooks | length) > 0)))
+		| if .hooks[$e] == [] then del(.hooks[$e]) else . end end)
 	| reduce $events[] as $e (.;
 		if [.hooks[$e][]?.hooks[]?.command | strings | select(test("tw-hook\\.(sh|ps1)"))] | length > 0 then .
 		else .hooks[$e] = (.hooks[$e] // []) + [{hooks: [{type: "command", command: $cmd, async: true, timeout: 5}]}] end)

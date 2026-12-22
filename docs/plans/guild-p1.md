@@ -183,3 +183,13 @@ spends points, and has played a few days.
   private", and its install commands carry `--guild` / `-Guild` with a line on what that sends.
   Still to do by the user: deploy, switch the account on, install the hook with the switch on the
   laptop and the PC, then a few real days measured.
+- **Final review (Opus), fixed:** the privacy text said less was kept than is (each session's
+  first and last time, when places were decided; and a hashed session could be paired with its
+  report by arrival time); now said plainly in work-report.md and on the account page. An action
+  arriving after its turn's end (hook calls race) opened a push that never happened: outside a
+  turn only a prompt counts now. **Quiet is capped at 2 beats before a tool's action** (the gap
+  holds the tool's own run and any wait for a permission prompt or a question: how fast you answer
+  mustn't count, rule 7); up to 8 before an end. A re-created adventurer starts with its last
+  time set. A plain reinstall takes the hook off the tool events. Left as known: hero fight URLs
+  still open for guild players by direct link; the fog's places can be worked out from the seed
+  in the browser (a spoiler on one's own map, not a leak).

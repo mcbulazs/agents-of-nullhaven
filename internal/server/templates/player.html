@@ -149,7 +149,7 @@ shows it only now (reload and it's gone: add another computer for a new one).</p
 {{end}}
 </table>
 <p class="dim">Remove stops a computer's reports at once; what it scouted stays on your map. To uninstall the
-hook there too, delete the three <code>tw-hook</code> entries from <code>~/.claude/settings.json</code>
+hook there too, delete the <code>tw-hook</code> entries from <code>~/.claude/settings.json</code>
 (<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>
 {{else if not .Install}}
 <p>Your agent's work scouts the map: add the computer you code on.</p>
@@ -177,8 +177,9 @@ Each fight also adds an anonymous line to a fight log used for balancing (level,
 no time): it isn't linked to you, so it stays if you leave.</p>
 {{if .GuildOn}}<p>Guild mode is on: your hook also sends each action as it happens (its kind, whether it worked and the
 session hashed on your computer; <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md#guild-mode-opt-in">what exactly</a>).
-None of them is stored as such: each is played into your guild's fight, and the server keeps your guild (houses, map, the open
-place's last beats without times, the last 20 places) and daily totals of places, pushes, falls and actions for 60 days.</p>{{end}}
+None of them is stored as such: each is played into your guild's fight. The server keeps your guild (houses, map, the open
+place's last beats without times, the last 20 places and when they were decided), for each session a name, a count and when
+it was first and last seen, and daily totals of places, pushes, falls and actions for 60 days.</p>{{end}}
 <details>
 <summary>{{len .Reports}} reports</summary>
 {{range .Reports}}<pre>{{.Body}}</pre>

@@ -77,7 +77,7 @@ unless you install with the switch; a hook installed without it never sends thes
 |---|---|
 | `k` | the action's kind: `prompt` (you sent a prompt), `look` (Read, Grep, Glob, WebFetch, WebSearch, or a shell command that only reads, judged as above), `strike` (Edit, Write, NotebookEdit, or any other shell command), `ally` (Agent), `other` (any other tool, MCP tools included), `end` (the agent finished its turn) |
 | `ok` | whether the tool call worked (`false` when it returned an error; a call you interrupted sends nothing) |
-| `s` | the session, hashed on your machine with a random key that never leaves it (`TW_SALT` in the hook's config): the server can tell your sessions apart, but can't match one to a report's `session` |
+| `s` | the session, hashed on your machine with a random key that never leaves it (`TW_SALT` in the hook's config): the server can tell your sessions apart, and can't turn the hash back into a report's `session`. It could still pair them by when they arrive (at a prompt and at a turn's end both come from the same hook call, a second or two apart). |
 
 It is sent at Claude Code's `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure` and `Stop`
 events, which the installer adds to `settings.json` only with the switch. The server learns when
@@ -85,9 +85,11 @@ each action happened by when it arrives. Everything under "Never sent" holds her
 name, input and output stay on your machine. `--dry-run` prints the action the hook would send
 for a hook input.
 
-The server keeps no list of these: it plays each one into your guild's current fight and keeps
-only the fight (its last few hundred beats, without times) and daily totals (places, pushes,
-falls, actions) for 60 days.
+The server keeps no list of these: it plays each one into your guild's current fight. What it
+keeps: the fight (its last few hundred beats, without times); for each hashed session a name, a
+count of pushes, and when it was first and last seen (the gap before an action is played as
+thinking, and sessions gone a month are forgotten); when each of the last 20 places was decided;
+and daily totals (places, pushes, falls, actions) for 60 days.
 
 ## Never sent
 

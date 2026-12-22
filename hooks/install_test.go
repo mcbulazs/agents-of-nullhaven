@@ -424,6 +424,9 @@ func TestInstallGuild(t *testing.T) {
 			if conf3, _ := os.ReadFile(in.conf(home)); strings.Contains(string(conf3), "TW_GUILD") {
 				t.Errorf("guild mode left on:\n%s", conf3)
 			}
+			if n, _ := twHooks(t, home); n["PostToolUse"] != 0 || n["PostToolUseFailure"] != 0 || n["Stop"] != 1 {
+				t.Errorf("the tool events kept the hook without --guild: %v", n)
+			}
 		})
 	}
 }

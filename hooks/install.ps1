@@ -18,7 +18,7 @@
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
 # commands, tool names or output. See what it would send: tw-hook.ps1 -Report FILE
-# To remove it: delete the three tw-hook.ps1 entries from settings.json.
+# To remove it: delete the tw-hook.ps1 entries from settings.json.
 #
 # $env:TW_URL overrides the server; $env:TW_HISTORY = 'yes' or 'no' answers the history question.
 # Runs inside your PowerShell window, so it never calls exit: errors are thrown.
@@ -115,6 +115,18 @@ try {
     }
     $events = @('Stop', 'UserPromptSubmit', 'SessionEnd')
     if ($Guild) { $events += 'PostToolUse', 'PostToolUseFailure' }
+    else {
+        # Without -Guild the tool events aren't needed: a hook left there from a guild install goes.
+        foreach ($e in 'PostToolUse', 'PostToolUseFailure') {
+            if ($null -eq $cfg.hooks.$e) { continue }
+            $kept = @(foreach ($grp in @($cfg.hooks.$e | Where-Object { $null -ne $_ })) {
+                $hs = @($grp.hooks | Where-Object { [string]$_.command -notmatch 'tw-hook\.(sh|ps1)' })
+                if ($hs.Count -gt 0) { $grp.hooks = $hs; $grp }
+            })
+            if ($kept.Count -gt 0) { $cfg.hooks | Add-Member -NotePropertyName $e -NotePropertyValue $kept -Force }
+            else { $cfg.hooks.PSObject.Properties.Remove($e) }
+        }
+    }
     foreach ($e in $events) {
         $groups = @($cfg.hooks.$e | Where-Object { $null -ne $_ })
         $have = @($groups | ForEach-Object { @($_.hooks) } | Where-Object { [string]$_.command -match 'tw-hook\.(sh|ps1)' })
