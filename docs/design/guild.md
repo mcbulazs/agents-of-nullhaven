@@ -106,6 +106,25 @@ What the check found:
 - **The fight itself isn't fair to every Claude yet:** with no points, a Claude that fails often
   wins 29% and one that mostly talks 38%, against about 52% for the rest. That breaks "never reward
   working differently" before any tree is involved, and has to be fixed in the rules first.
+  **Fixed 2026-12-22:** with no points every made-up Claude now wins 48–54% (checked at large N with
+  `fairtune.mjs`, an automatic tuner that takes seconds, and in `treecheck.js`, whose check is now
+  "within 10 points"). Two causes:
+  - *Talkers:* at a turn's end the enemy answered before the last blow landed, at full strength. A
+    turn without tools is one big last blow, so it always met an unwounded enemy. Now a blow and its
+    answer trade at once, and the answer meets the enemy halfway through the blow, so one big blow
+    and many small ones wound it the same.
+  - *Failers:* a fall cost far more than getting up gave back. Now a fall costs 5 health (was 9; 15
+    against a Cruel enemy), getting up heals 3 and makes the next blow much harder (fury 0.35, was
+    0.15). The tuner may not make failing pay: a fall costs at least 5, and getting up gives back
+    less health than the fall took; the blow makes up the rest (guild.md 7: a failure costs on
+    average what getting back up gives).
+  - Also tuned: Thick hide takes 5% off a blow without a weak spot (was 14%; readers won 71% there,
+    editors 34%), a weak spot +9% (was 12%).
+  - Each trait still leans one way, on purpose: Relentless is the hardest for everyone, Cruel for
+    failers (36%), Thick hide the easiest, most for readers. Across the three, every Claude evens out.
+- **The fairer fight unbalances the test trees** (tuned by hand against the old fight): at 16–24
+  points the talker never picks the Quiet tower and falls to 21–29%, the reader reaches 88–95%. The
+  trees need retuning against the new fight, by a tuner, not by hand (phase 1).
 - **The page, after the user's first look:** PoE2-style planning (a click plans the chain to a node,
   as far as the points reach; Undo, Cancel, Save; giving back is planned the same way), hover shows
   a node, click only plans. Layout on orbits like PoE2 (the user: curves need a natural flow, not

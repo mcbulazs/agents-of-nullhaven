@@ -121,6 +121,8 @@ live test are untouched.
 
 ```bash
 docker compose run --rm -e N=80 -e BUDGETS=8,16,24 protocheck node treecheck.js   # ~9 min
+docker compose run --rm protocheck node fairtune.mjs              # no points: every Claude within 10 points (seconds)
+docker compose run --rm -e TUNE=1 protocheck node fairtune.mjs    # search the fight's knobs for that
 ```
 
 `treecheck.js` grows a guild for each made-up Claude one node (or a short path to a big node) at a

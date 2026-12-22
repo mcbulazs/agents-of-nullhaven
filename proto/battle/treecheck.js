@@ -98,7 +98,7 @@ const careers = Object.fromEntries(claudes.map((n) => [n, career(CLAUDES[n], tie
   for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rate([], CLAUDES.real, m, 150).win > 0.5) lo = m; else hi = m; }
   const base = claudes.map((n) => rate([], CLAUDES[n], (lo + hi) / 2, N * 2).win);
   console.log("\n== no points ==\n" + claudes.map((n, i) => `  ${CLAUDES[n].name.padEnd(20)} ${(100 * base[i]).toFixed(0).padStart(3)}%`).join("\n"));
-  check(Math.max(...base) - Math.min(...base) <= 0.2, "without points, no kind of Claude is far ahead");
+  check(Math.max(...base) - Math.min(...base) <= 0.1, "without points, every kind of Claude within 10 points");
 }
 
 for (const B of BUDGETS) {

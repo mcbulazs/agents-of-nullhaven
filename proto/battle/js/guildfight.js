@@ -8,9 +8,11 @@
 export const PUSHES = 5;
 export const T = {
   health: 100, foe: 100, spend: 0.16, quiet: 0.08, power: 22.5, answer: 25,
-  weak: 1.12, exposed: 1.12, fall: 9, riseHeal: 3, fury: 0.15, legs: 0.6, swing: 4,
+  weak: 1.09, exposed: 1.12, fall: 5, riseHeal: 3, fury: 0.35, legs: 0.6, swing: 4,
   // a wounded enemy hits weaker, so damage protects too: its answer is (wounded + (1-wounded) * health left)
   wounded: 0,
+  // traits: a fall against a Cruel enemy costs this many times more; Thick hide takes this share off unmarked blows
+  cruel: 3, hide: 0.05,
   // further out its health grows faster than its blows, so both sides of the race count
   hpGrow: 1.4,
 };
@@ -55,11 +57,14 @@ export function play(f, k, ok = true) {
     return n;
   };
   const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max(last && f.push === PUSHES ? 0 : 2, f.foeRaw); };
+  // the two sides trade at the same time: an answer to a blow meets the enemy halfway through it,
+  // so one big blow and many small ones wound it the same (else a turn without tools is hit at full strength)
+  let mid = null;
   const strike = (w, b) => {
     let n = w * T.power * roll(f.seed, f.n) * (1 + pct(s.power));
     const marked = f.marks > 0;
     if (marked) n *= T.weak * (1 + pct(s.mark));
-    if (trait === "hide") n *= marked ? 1.05 : 1 - 0.14 * (1 - Math.min(1, pct(s.hide)));
+    if (trait === "hide") n *= marked ? 1.05 : 1 - T.hide * (1 - Math.min(1, pct(s.hide)));
     if (b === "strike" || b === "ally") {
       n *= 1 + pct(s.strike) + pct(s.chain) * Math.min(5, f.chain);
       if (!f.struck) n *= 1 + pct(s.first);
@@ -71,15 +76,17 @@ export function play(f, k, ok = true) {
     if (b === "last") { n *= 1 + pct(s.last); n += f.stored; f.stored = 0; }
     if (s.bulwark) n *= 0.8;
     if (marked) f.marks--;
-    hitFoe(n, b === "last"); beat(b, n);
+    const was = Math.max(0, f.foeRaw);
+    hitFoe(n, b === "last"); mid = (was + Math.max(0, f.foeRaw)) / 2; beat(b, n);
   };
   const answer = (w, how) => {
     let n = w * T.answer * f.tier * f.tough * roll(f.seed, f.n + 5000);
     if (trait === "relentless") n *= 1.1;
     if (how === "look") n *= 1 + (T.exposed - 1) * (1 - Math.min(1, pct(s.lookCost)));
     if (how === "ally") n *= 1 - pct(s.allyGuard) * 0.5;
-    n *= T.wounded + (1 - T.wounded) * Math.max(0, f.foeRaw) / f.foeMax / 0.6;
-    if (f.foe <= 2) n *= T.legs;
+    const foeNow = mid ?? Math.max(0, f.foeRaw); mid = null;
+    n *= T.wounded + (1 - T.wounded) * foeNow / f.foeMax / 0.6;
+    if (foeNow <= 2) n *= T.legs;
     f.owed += n;
     if (f.owed < (how === "end" ? 0.01 : trait === "relentless" ? T.swing * 0.6 : T.swing)) return;
     n = hurt(f.owed, how); f.owed = 0;
@@ -97,7 +104,7 @@ export function play(f, k, ok = true) {
   if (!ok) {
     const sc = 0.5 ** f.falls; f.falls++; f.chain = 0;
     if (f.down) { beat("stumble"); return beats; }
-    let n = T.fall * sc * (trait === "cruel" ? 3 : 1) * (1 - Math.min(1, pct(s.fallGuard)));
+    let n = T.fall * sc * (trait === "cruel" ? T.cruel : 1) * (1 - Math.min(1, pct(s.fallGuard)));
     f.down = true; n = n > 0 ? hurt(n, "fall") : 0; beat("fall", n);
   } else {
     if (f.down && k !== "quiet") {
@@ -113,8 +120,8 @@ export function play(f, k, ok = true) {
     if (k === "strike" || k === "ally") {
       strike(w + f.gathered + f.fury, k); f.gathered = 0; f.fury = 0; answer(w, k);
     } else if (k === "end") {
-      answer(w, k);
-      if (!f.result) { strike((w + f.gathered + f.fury), "last"); f.gathered = 0; }
+      // the last blow and the answer trade at once; a guild that falls in the answer still loses
+      strike((w + f.gathered + f.fury), "last"); f.gathered = 0; answer(w, k);
     } else {
       // looks, quiet spells and other tools gather strength for the next blow
       f.gathered += w * (k === "quiet" ? 1 + pct(s.gather) : 1);
