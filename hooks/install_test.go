@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -378,6 +379,50 @@ func TestInstallEdgeCases(t *testing.T) {
 			}
 			if b, _ := json.Marshal(cfg["x"]); string(b) != `{"y":[1]}` {
 				t.Errorf("one-element array changed: %s", b)
+			}
+		})
+	}
+}
+
+// --guild (-Guild): guild mode in the config with a random key, the hook on the tool events too;
+// installing again keeps the key (the same sessions keep their adventurers).
+func TestInstallGuild(t *testing.T) {
+	for _, in := range installers(t) {
+		t.Run(in.name, func(t *testing.T) {
+			g := newGame(t)
+			home := fakeHome(t)
+			flag := " --guild"
+			if in.name == "pwsh" {
+				flag = " -Guild"
+			}
+			guildCmd := func() *exec.Cmd {
+				c := in.cmd(g, home, g.install(t, "anna")+flag)
+				return c
+			}
+			runInstall(t, guildCmd(), "no")
+			n, _ := twHooks(t, home)
+			for _, ev := range []string{"Stop", "UserPromptSubmit", "SessionEnd", "PostToolUse", "PostToolUseFailure"} {
+				if n[ev] != 1 {
+					t.Errorf("%s: %d tw-hook entries (%v)", ev, n[ev], n)
+				}
+			}
+			conf, _ := os.ReadFile(in.conf(home))
+			m := regexp.MustCompile(`(?m)^TW_SALT=([0-9a-f]{32})\r?$`).FindStringSubmatch(string(conf))
+			if !strings.Contains(string(conf), "TW_GUILD=1") || m == nil {
+				t.Fatalf("guild config:\n%s", conf)
+			}
+			runInstall(t, guildCmd(), "no")
+			conf2, _ := os.ReadFile(in.conf(home))
+			if !strings.Contains(string(conf2), "TW_SALT="+m[1]) {
+				t.Errorf("key changed on a second install:\n%s\n%s", conf, conf2)
+			}
+			if n, _ := twHooks(t, home); n["PostToolUse"] != 1 {
+				t.Errorf("hooks doubled: %v", n)
+			}
+			// A plain install leaves guild mode off.
+			runInstall(t, in.cmd(g, home, g.install(t, "anna")), "no")
+			if conf3, _ := os.ReadFile(in.conf(home)); strings.Contains(string(conf3), "TW_GUILD") {
+				t.Errorf("guild mode left on:\n%s", conf3)
 			}
 		})
 	}

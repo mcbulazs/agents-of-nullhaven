@@ -352,3 +352,180 @@ func pwshStartup(t *testing.T) time.Duration {
 	exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", "exit 0").Run()
 	return time.Since(start)
 }
+
+// Guild mode (docs/design/work-report.md, "Guild mode"): each hook input becomes at most one
+// action, {"k","ok","s"}, the same from bash and PowerShell (testdata/golden/guild.jsonl).
+
+const guildGolden = "testdata/golden/guild.jsonl"
+
+const salt = "0123456789abcdef0123456789abcdef"
+
+func writeGuildConf(t *testing.T, url string) string {
+	p := filepath.Join(t.TempDir(), "hook.env")
+	os.WriteFile(p, []byte("TW_URL="+url+"\nTW_TOKEN=tw_testtoken\nTW_MACHINE=laptop\nTW_GUILD=1\nTW_SALT="+salt+"\n"), 0o600)
+	return p
+}
+
+// guildInputs are hook inputs in order; every one carries the secret where Claude Code puts
+// the things that must stay on the machine.
+func guildInputs(t *testing.T) []string {
+	abs, _ := filepath.Abs(transcript)
+	base := map[string]any{"session_id": session, "transcript_path": abs, "cwd": "/home/u/" + secret}
+	tool := func(event, name string, input map[string]any, extra map[string]any) string {
+		m := map[string]any{"hook_event_name": event, "tool_name": name, "tool_input": input,
+			"tool_response": map[string]any{"output": secret}, "tool_use_id": "toolu_" + secret}
+		for k, v := range base {
+			m[k] = v
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		b, _ := json.Marshal(m)
+		return string(b)
+	}
+	other := func(event string, extra map[string]any) string {
+		m := map[string]any{"hook_event_name": event}
+		for k, v := range base {
+			m[k] = v
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		b, _ := json.Marshal(m)
+		return string(b)
+	}
+	return []string{
+		other("UserPromptSubmit", map[string]any{"prompt": secret}),
+		tool("PostToolUse", "Read", map[string]any{"file_path": "/" + secret}, nil),
+		tool("PostToolUse", "Grep", map[string]any{"pattern": secret}, nil),
+		tool("PostToolUse", "WebSearch", map[string]any{"query": secret}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "git status && cat " + secret + " | grep x"}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "echo " + secret + " > out.txt"}, nil),
+		tool("PostToolUse", "Edit", map[string]any{"file_path": "/" + secret}, nil),
+		tool("PostToolUseFailure", "Bash", map[string]any{"command": "make " + secret}, map[string]any{"error": secret}),
+		tool("PostToolUseFailure", "Edit", map[string]any{"file_path": "/" + secret}, map[string]any{"error": secret, "is_interrupt": true}),
+		tool("PostToolUse", "Agent", map[string]any{"prompt": secret}, nil),
+		tool("PostToolUse", "mcp__"+secret+"__do", map[string]any{"x": secret}, nil),
+		tool("PreToolUse", "Bash", map[string]any{"command": secret}, nil),
+		other("Notification", map[string]any{"message": secret}),
+		other("Stop", map[string]any{"last_assistant_message": secret}),
+	}
+}
+
+var guildAllowed = map[string]bool{"k": true, "ok": true, "s": true}
+
+// actions parses guild actions out of a hook's output (reports, if any, are skipped).
+func actions(t *testing.T, name, out string) []map[string]any {
+	t.Helper()
+	if strings.Contains(out, secret) || strings.Contains(out, salt) {
+		t.Errorf("%s: LEAK: %s", name, out)
+	}
+	var as []map[string]any
+	for _, line := range strings.Split(out, "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(line), &m) != nil || m["k"] == nil {
+			continue
+		}
+		if strings.Contains(line, session) {
+			t.Errorf("%s: an action carries the session id: %s", name, line)
+		}
+		for k := range m {
+			if !guildAllowed[k] {
+				t.Errorf("%s: field %q not allowed", name, k)
+			}
+		}
+		as = append(as, m)
+	}
+	return as
+}
+
+func TestGuildGolden(t *testing.T) {
+	for _, s := range scripts(t) {
+		t.Run(s.name, func(t *testing.T) {
+			conf := writeGuildConf(t, "http://unused")
+			var all strings.Builder
+			for _, in := range guildInputs(t) {
+				out, _ := run(t, s, conf, in, "--dry-run")
+				for _, a := range actions(t, s.name, out) {
+					b, _ := json.Marshal(a)
+					all.Write(append(b, '\n'))
+				}
+			}
+			if *update && s.name == "bash" {
+				os.WriteFile(guildGolden, []byte(all.String()), 0o644)
+			}
+			want, err := os.ReadFile(guildGolden)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if all.String() != string(want) {
+				t.Errorf("actions differ from %s\n got %s\nwant %s", guildGolden, all.String(), want)
+			}
+		})
+	}
+}
+
+// Without TW_GUILD=1 (or without a key) no action is printed or sent: only the reports.
+func TestGuildOffByDefault(t *testing.T) {
+	for _, s := range scripts(t) {
+		t.Run(s.name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "hook.env")
+			os.WriteFile(p, []byte("TW_URL=http://unused\nTW_TOKEN=tw_testtoken\nTW_MACHINE=laptop\nTW_GUILD=1\nTW_SALT=short\n"), 0o600)
+			for _, conf := range []string{writeConf(t, "http://unused"), p} {
+				for _, in := range guildInputs(t) {
+					out, _ := run(t, s, conf, in, "--dry-run")
+					if as := actions(t, s.name, out); len(as) > 0 {
+						t.Errorf("guild off, printed %v", as)
+					}
+				}
+			}
+		})
+	}
+}
+
+// A tool call sends its action at once to /api/guild/event, and no report; Stop sends both.
+func TestGuildSends(t *testing.T) {
+	inputs := guildInputs(t)
+	for _, s := range scripts(t) {
+		t.Run(s.name, func(t *testing.T) {
+			c := newCapture(t, 0)
+			conf := writeGuildConf(t, c.srv.URL)
+			if out, _ := run(t, s, conf, inputs[1]); out != "" {
+				t.Errorf("hook printed %q", out)
+			}
+			select {
+			case body := <-c.bodies:
+				if p := <-c.paths; p != "/api/guild/event" {
+					t.Errorf("posted to %s", p)
+				}
+				if auth := <-c.auth; auth != "Bearer tw_testtoken" {
+					t.Errorf("auth header %q", auth)
+				}
+				if as := actions(t, s.name, string(body)); len(as) != 1 || as[0]["k"] != "look" {
+					t.Errorf("sent %s", body)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("nothing sent")
+			}
+			select {
+			case body := <-c.bodies:
+				t.Errorf("a tool call sent more: %s", body)
+			case <-time.After(3 * time.Second):
+			}
+			run(t, s, conf, inputs[len(inputs)-1])
+			got := map[string]int{}
+			for i := 0; i < 2; i++ {
+				select {
+				case <-c.bodies:
+					<-c.auth
+					got[<-c.paths]++
+				case <-time.After(10 * time.Second):
+					t.Fatalf("Stop sent only %v", got)
+				}
+			}
+			if got["/api/guild/event"] != 1 || got["/api/reports"] != 1 {
+				t.Errorf("Stop sent %v", got)
+			}
+		})
+	}
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Agents of Nullhaven installer for Claude Code (Linux/macOS). Needs bash, jq and curl.
 #
-#   curl -fsSL __TW_URL__/install.sh | bash -s -- YOUR-INSTALL-CODE
+#   curl -fsSL __TW_URL__/install.sh | bash -s -- YOUR-INSTALL-CODE [--guild]
 #
 # Get the command from your hero page: sign in with GitHub, then "Add a computer".
 #
@@ -11,6 +11,9 @@
 #      ~/.config/tokenworks/hook.env (readable by you only)
 #   3. adds the hook to ~/.claude/settings.json for three events (Stop, UserPromptSubmit,
 #      SessionEnd), async, so Claude Code never waits for it; a backup of the old file is kept
+#   with --guild (guild players): also sends each action as it happens (its kind, whether it
+#      worked, the session hashed with a random key kept in hook.env), so the hook is added for
+#      PostToolUse and PostToolUseFailure too (docs/design/work-report.md, "Guild mode")
 #   4. asks whether to send your last few turns, so your hero starts with places already scouted (default: no)
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
@@ -22,7 +25,13 @@ set -euo pipefail
 
 url="${TW_URL:-__TW_URL__}"
 url="${url%/}"
-code="${1:-}"
+code= guild=
+for a in "$@"; do
+	case "$a" in
+	--guild) guild=1 ;;
+	*) code="$a" ;;
+	esac
+done
 
 die() {
 	printf 'install: %s\n' "$*" >&2
@@ -67,9 +76,18 @@ mkdir -p "$claude/hooks" "$confdir"
 curl -fsS --max-time 20 -o "$tmp/tw-hook.sh" "$url/hook/tw-hook.sh" || die "can't download the hook"
 head -n 1 "$tmp/tw-hook.sh" | grep -q '^#!/usr/bin/env bash' || die "the hook download looks wrong"
 install -m 755 "$tmp/tw-hook.sh" "$hook"
+# Guild mode: the key the session is hashed with stays the same across installs (the same
+# sessions keep their adventurers); a new one is made the first time.
+salt=
+if [ -n "$guild" ]; then
+	[ -r "$conf" ] && salt=$(sed -n 's/^TW_SALT=\([0-9a-f]\{32,64\}\)$/\1/p' "$conf" | head -n 1)
+	[ -n "$salt" ] || salt=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+	[[ "$salt" =~ ^[0-9a-f]{32,64}$ ]] || die "can't make a random key"
+fi
 (
 	umask 077
 	printf 'TW_URL=%s\nTW_TOKEN=%s\nTW_MACHINE=%s\n' "$url" "$token" "$machine" >"$tmp/hook.env"
+	[ -z "$guild" ] || printf 'TW_GUILD=1\nTW_SALT=%s\n' "$salt" >>"$tmp/hook.env"
 )
 mv "$tmp/hook.env" "$conf"
 chmod 600 "$conf"
@@ -81,15 +99,18 @@ if [ -e "$settings" ]; then
 else
 	echo '{}' >"$tmp/settings.json"
 fi
-jq --arg cmd "~/.claude/hooks/tw-hook.sh" '
+events='["Stop", "UserPromptSubmit", "SessionEnd"]'
+[ -z "$guild" ] || events='["Stop", "UserPromptSubmit", "SessionEnd", "PostToolUse", "PostToolUseFailure"]'
+jq --arg cmd "~/.claude/hooks/tw-hook.sh" --argjson events "$events" '
 	.hooks = (.hooks // {})
-	| reduce ("Stop", "UserPromptSubmit", "SessionEnd") as $e (.;
+	| reduce $events[] as $e (.;
 		if [.hooks[$e][]?.hooks[]?.command | strings | select(test("tw-hook\\.(sh|ps1)"))] | length > 0 then .
 		else .hooks[$e] = (.hooks[$e] // []) + [{hooks: [{type: "command", command: $cmd, async: true, timeout: 5}]}] end)
 ' "$tmp/settings.json" >"$tmp/settings.new"
 # Write through the file (not mv): a settings.json that is a link into dotfiles stays a link.
 cat "$tmp/settings.new" >"$settings"
 echo "Hook installed: $hook (machine $machine)"
+[ -z "$guild" ] || echo "Guild mode on: each action's kind goes out as it happens (see docs/design/work-report.md)"
 echo "Your hero: $url (sign in with GitHub)"
 
 # 4. The history question. Only this computer's own sessions are read (a project folder

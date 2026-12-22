@@ -1,6 +1,6 @@
 # Agents of Nullhaven installer for Claude Code on Windows (Windows PowerShell 5.1 or PowerShell 7).
 #
-#   & ([scriptblock]::Create((irm __TW_URL__/install.ps1))) YOUR-INSTALL-CODE
+#   & ([scriptblock]::Create((irm __TW_URL__/install.ps1))) YOUR-INSTALL-CODE [-Guild]
 #
 # Get the command from your hero page: sign in with GitHub, then "Add a computer".
 #
@@ -11,6 +11,9 @@
 #   3. adds the hook to %USERPROFILE%\.claude\settings.json for three events (Stop,
 #      UserPromptSubmit, SessionEnd), async, so Claude Code never waits for it; a backup of the
 #      old file is kept
+#   with -Guild (guild players): also sends each action as it happens (its kind, whether it
+#      worked, the session hashed with a random key kept in hook.env), so the hook is added for
+#      PostToolUse and PostToolUseFailure too (docs/design/work-report.md, "Guild mode")
 #   4. asks whether to send your last few turns, so your hero starts with places already scouted (default: no)
 #
 # The hook sends counts only (docs/design/work-report.md): never prompts, answers, paths,
@@ -19,7 +22,7 @@
 #
 # $env:TW_URL overrides the server; $env:TW_HISTORY = 'yes' or 'no' answers the history question.
 # Runs inside your PowerShell window, so it never calls exit: errors are thrown.
-param([string]$Code = '')
+param([string]$Code = '', [switch]$Guild)
 
 $ErrorActionPreference = 'Stop'
 $url = if ($env:TW_URL) { $env:TW_URL } else { '__TW_URL__' }
@@ -81,6 +84,21 @@ try {
     if (-not $script.StartsWith('# Agents of Nullhaven hook')) { throw "the hook download looks wrong" }
     Write-Utf8 $hook $script
     $lines = "TW_URL=$url`r`nTW_TOKEN=$token`r`nTW_MACHINE=$machine`r`n"
+    if ($Guild) {
+        # The key the session is hashed with stays the same across installs (the same sessions
+        # keep their adventurers); a new one is made the first time.
+        $salt = ''
+        if (Test-Path -LiteralPath $conf) {
+            foreach ($l in [IO.File]::ReadAllLines($conf)) { if ($l -cmatch '^TW_SALT=([0-9a-f]{32,64})$') { $salt = $Matches[1] } }
+        }
+        if (-not $salt) {
+            $bytes = New-Object byte[] 16
+            $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+            $salt = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+        }
+        $lines += "TW_GUILD=1`r`nTW_SALT=$salt`r`n"
+    }
     Write-Utf8 $conf $lines
 
     # 3. Claude Code's settings: add the hook once per event, keep everything else.
@@ -95,7 +113,9 @@ try {
     if ($cfg.hooks -isnot [Management.Automation.PSCustomObject]) {
         $cfg | Add-Member -NotePropertyName hooks -NotePropertyValue (New-Object PSObject) -Force
     }
-    foreach ($e in 'Stop', 'UserPromptSubmit', 'SessionEnd') {
+    $events = @('Stop', 'UserPromptSubmit', 'SessionEnd')
+    if ($Guild) { $events += 'PostToolUse', 'PostToolUseFailure' }
+    foreach ($e in $events) {
         $groups = @($cfg.hooks.$e | Where-Object { $null -ne $_ })
         $have = @($groups | ForEach-Object { @($_.hooks) } | Where-Object { [string]$_.command -match 'tw-hook\.(sh|ps1)' })
         if ($have.Count -gt 0) { continue }
@@ -104,6 +124,7 @@ try {
     }
     Write-Utf8 $settings ($cfg | ConvertTo-Json -Depth 32)
     Write-Host "Hook installed: $hook (machine $machine)"
+    if ($Guild) { Write-Host "Guild mode on: each action's kind goes out as it happens (see docs/design/work-report.md)" }
     Write-Host "Your hero: $url (sign in with GitHub)"
 
     # 4. The history question. Only this computer's own sessions are read (a project folder

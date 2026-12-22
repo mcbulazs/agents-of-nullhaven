@@ -4,11 +4,15 @@
 # docs/design/work-report.md). Never prompts, answers, paths, commands, tool names or output.
 # The report is built from the session's transcript, the file Claude Code keeps on this disk.
 # Same rules as tw-hook.sh; both pass the same golden file (hooks/hooks_test.go).
+# Guild mode (TW_GUILD=1, set by the installer's -Guild): each action's kind, whether it worked
+# and the session hashed with TW_SALT also go out, as they happen (work-report.md, "Guild mode").
 #
 # Config: %APPDATA%\tokenworks\hook.env (or $env:TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=pc
+#   TW_GUILD=1                    guild mode (only with -Guild)
+#   TW_SALT=<32+ hex>             the key the session is hashed with; never sent
 #
 # Usage:
 #   tw-hook.ps1                   hook mode: Claude Code's hook JSON on stdin; silent. Register it
@@ -258,10 +262,41 @@ function Get-Reports([string]$file, [string]$session, [string]$since, [bool]$all
     Build-Reports $recs $subs $machine $session $since
 }
 
+# The guild action for a hook input as JSON, or $null (guild mode off, no key, or an event that
+# isn't an action). Only the tool's group and whether it failed are read (and a shell command,
+# here, to tell a look from a strike). The session id is hashed here and never sent.
+function Get-Action($in, [string]$session, $cfg) {
+    if ($cfg.TW_GUILD -cne '1' -or $cfg.TW_SALT -cnotmatch '^[0-9a-f]{32,64}$') { return $null }
+    $name = Get-Str $in.tool_name
+    $g = if ($name) { Get-Group $name } else { 'other' }
+    $k = switch ($g) {
+        { $_ -in 'read', 'search', 'web' } { 'look'; break }
+        'edit' { 'strike'; break }
+        'shell' {
+            $cmd = ''; if ($in.tool_input -and $in.tool_input.command -is [string]) { $cmd = $in.tool_input.command }
+            if (Test-Looks $cmd) { 'look' } else { 'strike' }; break
+        }
+        'agent' { 'ally'; break }
+        default { 'other' }
+    }
+    $ok = 'true'
+    switch -CaseSensitive ([string]$in.hook_event_name) {
+        'UserPromptSubmit' { $k = 'prompt' }
+        'Stop' { $k = 'end' }
+        'PostToolUse' { }
+        'PostToolUseFailure' { if (Test-True $in.is_interrupt) { return $null }; $ok = 'false' }
+        default { return $null }
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $h = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($cfg.TW_SALT + ':' + $session)) } finally { $sha.Dispose() }
+    $s = (-join ($h | ForEach-Object { $_.ToString('x2') })).Substring(0, 32)
+    return '{"k":"' + $k + '","ok":' + $ok + ',"s":"' + $s + '"}'
+}
+
 function Get-SessionId([string]$file) { return [IO.Path]::GetFileNameWithoutExtension($file) }
 
 try {
-    $cfg = @{ TW_URL = ''; TW_TOKEN = ''; TW_MACHINE = '' }
+    $cfg = @{ TW_URL = ''; TW_TOKEN = ''; TW_MACHINE = ''; TW_GUILD = ''; TW_SALT = '' }
     $conf = $env:TW_CONFIG
     if (-not $conf -and $env:APPDATA) { $conf = Join-Path $env:APPDATA 'tokenworks\hook.env' }
     if ($conf -and (Test-Path -LiteralPath $conf -PathType Leaf)) {
@@ -298,33 +333,42 @@ try {
         exit 0
     }
 
-    # Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd.
+    # Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd; in guild
+    # mode also the action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
     # Read stdin as UTF-8 without touching the console's code page (works with no console too).
     $reader = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Object Text.UTF8Encoding $false)
     $in = $reader.ReadToEnd() | ConvertFrom-Json
-    if ([string]$in.hook_event_name -cnotin 'Stop', 'UserPromptSubmit', 'SessionEnd') { exit 0 }
+    $hookEvent = [string]$in.hook_event_name
+    if ($hookEvent -cnotin 'Stop', 'UserPromptSubmit', 'SessionEnd', 'PostToolUse', 'PostToolUseFailure') { exit 0 }
     $session = Get-Str $in.session_id; $file = Get-Str $in.transcript_path
     if (-not $session -or $session -cnotmatch $reId -or -not $file -or -not $file.EndsWith('.jsonl')) { exit 0 }
+    $act = Get-Action $in $session $cfg
+    $withReport = $hookEvent -cnotin 'PostToolUse', 'PostToolUseFailure'
 
     if ($DryRun) {
-        Get-Reports $file $session '' $false $machine | ForEach-Object { [Console]::Out.WriteLine($_) }
+        if ($act) { [Console]::Out.WriteLine($act) }
+        if ($withReport) { Get-Reports $file $session '' $false $machine | ForEach-Object { [Console]::Out.WriteLine($_) } }
         exit 0
     }
     if (-not ($cfg.TW_URL -and $cfg.TW_TOKEN -and $cfg.TW_MACHINE)) { exit 0 }
 
-    # Claude Code writes the transcript a little after the hook fires: give it a moment.
-    Start-Sleep -Milliseconds 1500
-    $reports = @(Get-Reports $file $session '' $false $machine)
-    if ($reports.Count -eq 0) { exit 0 }
     Add-Type -AssemblyName System.Net.Http
     $client = New-Object System.Net.Http.HttpClient
     $client.Timeout = [TimeSpan]::FromSeconds(2)
-    $tasks = foreach ($r in $reports) {
-        $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + '/api/reports')
+    $post = { param([string]$path, [string]$body)
+        $req = New-Object System.Net.Http.HttpRequestMessage 'Post', ($cfg.TW_URL.TrimEnd('/') + $path)
         $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue 'Bearer', $cfg.TW_TOKEN
-        $req.Content = New-Object System.Net.Http.StringContent $r, ([Text.Encoding]::UTF8), 'application/json'
-        $client.SendAsync($req)
+        $req.Content = New-Object System.Net.Http.StringContent $body, ([Text.Encoding]::UTF8), 'application/json'
+        $client.SendAsync($req) }
+    $tasks = New-Object Collections.Generic.List[object]
+    # The action goes at once (the guild plays it live).
+    if ($act) { $tasks.Add((& $post '/api/guild/event' $act)) }
+    if ($withReport) {
+        # Claude Code writes the transcript a little after the hook fires: give it a moment.
+        Start-Sleep -Milliseconds 1500
+        foreach ($r in @(Get-Reports $file $session '' $false $machine)) { $tasks.Add((& $post '/api/reports' $r)) }
     }
-    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($tasks), 2000) } catch {}
+    if ($tasks.Count -eq 0) { exit 0 }
+    try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$tasks.ToArray(), 2000) } catch {}
 } catch {}
 exit 0

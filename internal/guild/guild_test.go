@@ -269,3 +269,37 @@ func TestGuildForgets(t *testing.T) {
 		t.Errorf("%d after a month", n)
 	}
 }
+
+// Silence before an action is played as quiet beats: one after 12 s, two after 24 s, three after
+// 48 s, never more than 8; none before a prompt (no push is open) and none without a gap.
+func TestGuildQuietFromGaps(t *testing.T) {
+	s := newServer(t, 7)
+	at := day
+	quiets := func(k string, gap time.Duration) int {
+		at = at.Add(gap)
+		n := 0
+		if err := s.change(func(st *State, world func() (*World, error)) error {
+			o, err := st.Event("a", k, true, at, world)
+			for _, b := range o.Beats {
+				if b.B == Quiet {
+					n++
+				}
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := quiets(Prompt, time.Hour); n != 0 {
+		t.Errorf("prompt after an hour: %d quiet", n)
+	}
+	for _, c := range []struct {
+		gap  time.Duration
+		want int
+	}{{time.Second, 0}, {13 * time.Second, 1}, {25 * time.Second, 2}, {49 * time.Second, 3}, {time.Hour, 8}} {
+		if n := quiets(Look, c.gap); n != c.want {
+			t.Errorf("look after %v: %d quiet, want %d", c.gap, n, c.want)
+		}
+	}
+}

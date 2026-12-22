@@ -26,6 +26,11 @@ const (
 	forgetAfter    = 30 * 24 * time.Hour
 	minTier        = 0.9
 	tierPerStep    = 0.05
+	// Silence is thinking: before an action, the time since the adventurer's last one is played
+	// as quiet beats, the first after 12 s, then slower and slower, at most 8 (as in the live
+	// test). No hook can send silence, so the server reads it from the gaps.
+	quietAfter = 12 * time.Second
+	quietMax   = 8
 )
 
 // XPNeeded is the XP from level n to n+1: it grows, so points slow down without stopping.
@@ -140,10 +145,16 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		st.Adventurers[adv] = a
 		out.New = true
 	}
+	f := st.Place.Fight
+	if f.Open[adv] != nil && kind != Prompt {
+		gap := now.Sub(a.Last)
+		for q := 0; q < quietMax && gap > quietAfter*time.Duration(1+q*(q+1)/2); q++ {
+			out.Beats = append(out.Beats, f.Play(adv, Quiet, true)...)
+		}
+	}
 	a.Last = now
 	st.Tally.Events++
-	f := st.Place.Fight
-	out.Beats = f.Play(adv, kind, ok)
+	out.Beats = append(out.Beats, f.Play(adv, kind, ok)...)
 	for _, b := range out.Beats {
 		switch b.B {
 		case "fall":

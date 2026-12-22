@@ -4,11 +4,15 @@
 # Sends one work report per finished agent turn: counts and kinds only (schema:
 # docs/design/work-report.md). Never prompts, answers, paths, commands, tool names or output.
 # The report is built from the session's transcript, the file Claude Code keeps on this disk.
+# Guild mode (TW_GUILD=1, set by the installer's --guild): each action's kind, whether it worked
+# and the session hashed with TW_SALT also go out, as they happen (work-report.md, "Guild mode").
 #
 # Config: ~/.config/tokenworks/hook.env (or $TW_CONFIG), lines of KEY=VALUE:
 #   TW_URL=http://192.168.0.20:8088
 #   TW_TOKEN=tw_...
 #   TW_MACHINE=laptop
+#   TW_GUILD=1                      guild mode (only with --guild)
+#   TW_SALT=<32+ hex>               the key the session is hashed with; never sent
 #
 # Usage:
 #   tw-hook.sh                      hook mode: Claude Code's hook JSON on stdin; silent, sends
@@ -21,7 +25,7 @@
 command -v jq >/dev/null || exit 0
 
 # Parse the config without executing it.
-TW_URL= TW_TOKEN= TW_MACHINE=
+TW_URL= TW_TOKEN= TW_MACHINE= TW_GUILD= TW_SALT=
 conf="${TW_CONFIG:-$HOME/.config/tokenworks/hook.env}"
 if [ -r "$conf" ]; then
 	while IFS='=' read -r key value; do
@@ -30,19 +34,15 @@ if [ -r "$conf" ]; then
 		TW_URL) TW_URL="$value" ;;
 		TW_TOKEN) TW_TOKEN="$value" ;;
 		TW_MACHINE) TW_MACHINE="$value" ;;
+		TW_GUILD) TW_GUILD="$value" ;;
+		TW_SALT) TW_SALT="$value" ;;
 		esac
 	done <"$conf"
 fi
 
-# BUILD turns transcript records ($recs) into reports, one per turn (promptId), in order.
-# $subs holds the records of the session's subagents, each tagged with _tu, the id of the
-# Agent call that started it. Every value in a report is a count, a time or a checked id.
-# A record of an unexpected shape never stops the others: each turn is built on its own, and
-# odd token values leave that turn's tokens out.
-BUILD='
-def ok($re): select(type == "string" and test($re));
-def tidy: map(objects | .message |= (objects // {}));
-def int: . == null or (type == "number" and . == floor and . >= 0);
+# DEFS: what both the report and the guild event need: a tool's group, and whether a shell
+# command only looks.
+DEFS='
 def group:
 	if . == "Read" or . == "NotebookRead" then "read"
 	elif . == "Grep" or . == "Glob" or . == "LS" then "search"
@@ -64,6 +64,17 @@ def looks:
 			| ($c | test("^(cat|head|tail|less|more|grep|egrep|rg|find|fd|ls|tree|wc|jq|yq|awk|diff|file|stat|du|df|ps|pwd|which|type|echo|printf|sort|uniq|cut|tr|column|nl|date|sleep|basename|dirname|realpath|test|md5sum|sha256sum|xxd|od|Get-Content|Get-ChildItem|Select-String|Test-Path|gc|gci|dir|type)$"))
 			or ($c == "sed" and ($w | index(["-i"]) | not) and ($w | map(select(startswith("-i"))) | length == 0))
 			or ($c == "git" and (($w[1] // "") | test("^(log|status|diff|show|blame|branch|remote|rev-parse|ls-files|grep)$")))));
+'
+
+# BUILD turns transcript records ($recs) into reports, one per turn (promptId), in order.
+# $subs holds the records of the session's subagents, each tagged with _tu, the id of the
+# Agent call that started it. Every value in a report is a count, a time or a checked id.
+# A record of an unexpected shape never stops the others: each turn is built on its own, and
+# odd token values leave that turn's tokens out.
+BUILD="$DEFS"'
+def ok($re): select(type == "string" and test($re));
+def tidy: map(objects | .message |= (objects // {}));
+def int: . == null or (type == "number" and . == floor and . >= 0);
 def uses: [.[] | select(.type == "assistant") | .message.content | arrays | .[]
 	| select(type == "object" and .type == "tool_use")];
 def count_calls:
@@ -112,6 +123,40 @@ select(any($t[]; .type == "assistant"))
 | select($since == "" or .start >= $since)
 ) catch empty
 '
+
+# GUILD turns a hook input into one guild action, "KIND OK", or nothing. Only the tool's group
+# and whether it failed are read (and a shell command, here, to tell a look from a strike).
+GUILD="$DEFS"'
+(.tool_name | if type == "string" then group else "other" end) as $g
+| (if $g == "read" or $g == "search" or $g == "web" then "look"
+	elif $g == "edit" then "strike"
+	elif $g == "shell" then (if ((.tool_input | objects | .command) // "" | if type == "string" then looks else true end)
+		then "look" else "strike" end)
+	elif $g == "agent" then "ally"
+	else "other" end) as $k
+| if .hook_event_name == "UserPromptSubmit" then "prompt true"
+	elif .hook_event_name == "Stop" then "end true"
+	elif .hook_event_name == "PostToolUse" then "\($k) true"
+	elif .hook_event_name == "PostToolUseFailure" and .is_interrupt != true then "\($k) false"
+	else empty end
+'
+
+# action INPUT: the guild action for a hook input as JSON, or nothing (guild mode off, no key,
+# or an event that isn't an action). The session id is hashed here and never sent.
+action() {
+	[ "$TW_GUILD" = 1 ] && [[ "$TW_SALT" =~ ^[0-9a-f]{32,64}$ ]] || return 0
+	local k ok s
+	read -r k ok < <(jq -r "$GUILD" <<<"$1" 2>/dev/null)
+	[ -n "$k" ] || return 0
+	if command -v sha256sum >/dev/null; then
+		s=$(printf '%s:%s' "$TW_SALT" "$2" | sha256sum)
+	else
+		s=$(printf '%s:%s' "$TW_SALT" "$2" | shasum -a 256)
+	fi
+	s="${s:0:32}"
+	[[ "$s" =~ ^[0-9a-f]{32}$ ]] || return 0
+	printf '{"k":"%s","ok":%s,"s":"%s"}\n' "$k" "$ok" "$s"
+}
 
 # reports TRANSCRIPT SESSION SINCE [all]: prints reports, one JSON per line. Without "all"
 # only the last two turns are read (the hook's case: the one that just ended, and the one
@@ -175,33 +220,44 @@ case "$1" in
 	;;
 esac
 
-# Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd.
+# Hook mode: a report for the last turns at Stop, UserPromptSubmit and SessionEnd; in guild
+# mode also the action, at UserPromptSubmit, PostToolUse, PostToolUseFailure and Stop.
 input=$(cat)
 read -r event session file < <(jq -r '[.hook_event_name, .session_id, .transcript_path]
 	| map(strings) | select(length == 3) | @tsv' <<<"$input" 2>/dev/null)
-case "$event" in Stop | UserPromptSubmit | SessionEnd) ;; *) exit 0 ;; esac
+case "$event" in Stop | UserPromptSubmit | SessionEnd | PostToolUse | PostToolUseFailure) ;; *) exit 0 ;; esac
 [[ "$session" =~ ^[A-Za-z0-9-]{1,64}$ ]] && [[ "$file" == *.jsonl ]] || exit 0
+act=$(action "$input" "$session")
+report=yes
+case "$event" in PostToolUse | PostToolUseFailure) report= ;; esac
 
 if [ "$1" = --dry-run ]; then
-	reports "$file" "$session" ""
+	[ -z "$act" ] || printf '%s\n' "$act"
+	[ -z "$report" ] || reports "$file" "$session" ""
 	exit 0
 fi
 
 [ -n "$TW_URL" ] && [ -n "$TW_TOKEN" ] && [ -n "$TW_MACHINE" ] || exit 0
 command -v curl >/dev/null || exit 0
 
-# Build and send in the background so Claude Code never waits; the token goes in a header
-# read from a file descriptor, so it never shows in `ps`.
-# Claude Code writes the transcript a little after the hook fires: give it a moment.
+# send PATH BODY: one POST; the token goes in a header read from a file descriptor, so it never
+# shows in `ps`.
+send() {
+	curl -s -o /dev/null --max-time 2 -X POST \
+		-H @<(printf 'Authorization: Bearer %s\n' "$TW_TOKEN") \
+		-H 'Content-Type: application/json' \
+		--data-binary "$2" \
+		"${TW_URL%/}$1"
+}
+
+# Everything runs in the background so Claude Code never waits. The action goes at once (the
+# guild plays it live); the report waits a moment, since Claude Code writes the transcript a
+# little after the hook fires.
 (
+	[ -z "$act" ] || send /api/guild/event "$act"
+	[ -n "$report" ] || exit 0
 	sleep 2
-	reports "$file" "$session" "" | while IFS= read -r report; do
-		curl -s -o /dev/null --max-time 2 -X POST \
-			-H @<(printf 'Authorization: Bearer %s\n' "$TW_TOKEN") \
-			-H 'Content-Type: application/json' \
-			--data-binary "$report" \
-			"${TW_URL%/}/api/reports"
-	done
+	reports "$file" "$session" "" | while IFS= read -r r; do send /api/reports "$r"; done
 ) </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null
 exit 0

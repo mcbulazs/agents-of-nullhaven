@@ -1,7 +1,7 @@
 # The work report (schema v1)
 
 What the hook sends to the Agents of Nullhaven server: **one small report per finished agent
-turn**, counts and kinds only. This page is meant for players and their security teams. The
+turn**, counts and kinds only, and, only for guild players, each action's kind (below). This page is meant for players and their security teams. The
 hook scripts (`hooks/tw-hook.sh`, `hooks/tw-hook.ps1`) are short and readable; check them
 against this page.
 
@@ -62,6 +62,32 @@ your machine. Commands that only read (`cat`, `grep`, `ls`, `find`, `git log`, `
 `sed` without `-i`, …, and none of the parts writing to a file with `>`) count as
 `shell_look`; anything else counts as `shell_do`. Only the two counts are sent, never the
 command.
+
+## Guild mode (opt-in)
+
+Players who join the guild (the installer's `--guild` switch, `-Guild` on Windows) send one more
+thing: **each action as it happens**, so the guild's adventurers can act it out live. It is off
+unless you install with the switch; a hook installed without it never sends these.
+
+```json
+{"k": "look", "ok": true, "s": "3f9c2a81d07b44e6a5c19f0e2b7d8a64"}
+```
+
+| Field | What it is |
+|---|---|
+| `k` | the action's kind: `prompt` (you sent a prompt), `look` (Read, Grep, Glob, WebFetch, WebSearch, or a shell command that only reads, judged as above), `strike` (Edit, Write, NotebookEdit, or any other shell command), `ally` (Agent), `other` (any other tool, MCP tools included), `end` (the agent finished its turn) |
+| `ok` | whether the tool call worked (`false` when it returned an error; a call you interrupted sends nothing) |
+| `s` | the session, hashed on your machine with a random key that never leaves it (`TW_SALT` in the hook's config): the server can tell your sessions apart, but can't match one to a report's `session` |
+
+It is sent at Claude Code's `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure` and `Stop`
+events, which the installer adds to `settings.json` only with the switch. The server learns when
+each action happened by when it arrives. Everything under "Never sent" holds here too: the tool's
+name, input and output stay on your machine. `--dry-run` prints the action the hook would send
+for a hook input.
+
+The server keeps no list of these: it plays each one into your guild's current fight and keeps
+only the fight (its last few hundred beats, without times) and daily totals (places, pushes,
+falls, actions) for 60 days.
 
 ## Never sent
 

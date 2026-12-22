@@ -27,6 +27,7 @@ running untouched until the user ends it.
 - **Two halves** (the user, 2026-12-22): 1a the engine, then the user's review, then 1b.
 - **Run mode: Native** for 1a (the user's pick): Claude builds each task, then one final review on
   the most capable model.
+- **Run mode: Native** for 1b too (the user, 2026-12-22).
 - **Laptop and Windows** both drive the guild (the user): `tw-hook.sh` and `tw-hook.ps1` get the
   guild mode in 1b.
 
@@ -131,3 +132,21 @@ spends points, and has played a few days.
     score), so it's a trap in the tree's shape, not in the numbers: early Infirmary nodes need a
     road onward, or less pull. To fix in the real, bigger trees; a real player also sees the tree,
     unlike the greedy search.
+
+## Phase 1b results (2026-12-22)
+
+- **G6** (hook guild mode): `TW_GUILD=1` and `TW_SALT` (a random key made by the installer,
+  kept across installs) in `hook.env`; `install.sh --guild` / `install.ps1 -Guild` also hook
+  `PostToolUse` and `PostToolUseFailure`. Each action goes out at once, before the report's
+  2 s wait; a tool call sends no report. Choices made while building:
+  - *A shell command that only reads is a look*, judged the way the report judges it (the live
+    test counted every shell command as a strike). Closer to the design table in guild.md 4.
+  - *The session is hashed with a key that never leaves the machine*, not plainly: reports still
+    carry the raw session id, and a plain hash of it could be matched on the server.
+  - *Quiet comes from the server:* no hook fires while Claude thinks, so before each action the
+    engine plays the silence since that adventurer's last one as quiet beats (12 s, then slower,
+    at most 8, as in the live test). They arrive with the next action; the page can show a
+    gathering adventurer in the meantime.
+  - *An interrupted tool call sends nothing*, as in the live test.
+  - Golden file `hooks/testdata/golden/guild.jsonl`, the same for bash and PowerShell; the secret
+    planted in every input never shows up, and no action carries the session id.

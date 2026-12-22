@@ -67,7 +67,8 @@ type playerPage struct {
 	Install    string // a fresh install code, shown once; empty otherwise
 	Operator   string
 	ProtoURL   string
-	Retention  int // days
+	Retention  int  // days
+	GuildOn    bool // the player plays the guild (guild-p1): its data is listed too
 	// The game side (step 6): only on the owner's page, never on the public one (rule 7).
 	Class             string // "" before the first fight
 	ClassName         string
@@ -199,6 +200,10 @@ func (s *Server) renderHero(w http.ResponseWriter, r *http.Request, p store.Play
 	}
 	page := playerPage{Tab: tab, Name: p.Name, Login: p.GitHubLogin, Operator: s.Operator, ProtoURL: s.ProtoURL, Position: hv.pos,
 		Machines: machines, Public: p.Public, Base: s.base(r), Retention: int(store.ReportRetention.Hours() / 24), Waiting: readyIn(st)}
+	if page.GuildOn, err = s.store.GuildOn(ctx, p.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
 	page.Corner, page.Tendencies = describe(page.Position, len(hv.reports))
 	gameSide(h, &page)
 	if tab == "map" {
