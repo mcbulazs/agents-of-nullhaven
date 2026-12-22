@@ -1,13 +1,17 @@
 # tokenworks
 
-> **Now: Agents of Nullhaven** (the hero game, `docs/design/game-loop.md`), phase A. The game
-> server serves the installers (`/install.sh`, `/install.ps1`), GitHub sign-in (open
-> sign-up), install-code joins (`/api/join`), each player's hero page (`/hero`, public
-> heroes at `/h/<name>`), the map and its fights (`/hero`, `/hero/fight/<place>`, engine and art at
-> `/fight/`) and the old battle prototype (`/proto/`). Admin:
-> `tokenworks bind <player> <github-login>`, `players`. The debug page, the old event log and
-> the factory below run only with `DEV=1` (the dev compose sets it). Colleague test and
-> deploy: `docs/design/colleague-test.md`. What follows is the shelved factory game.
+> **Now: Agents of Nullhaven, the guild** (`docs/design/guild.md`, `docs/plans/guild-p1.md`).
+> Your Claude Code sessions are your guild's adventurers: the hook (`hooks/`) sends each action's
+> kind live (`docs/design/work-report.md`), the server plays it in Go (`internal/guild`) and
+> the owner watches and steers it at `/guild` (the lane, the map) and `/guild/buildings` (the
+> trees); the pages' scripts are in `internal/guildui`. The server also serves the installers
+> (`/install.sh`, `/install.ps1`), GitHub sign-in, install-code joins (`/api/join`) and the
+> account page (`/account`). Admin: `tokenworks players`, `tokenworks guild <player> on|off`.
+> Try the guild locally: `tools/guilddemo` (made-up sessions; smoke test `tools/shot/guild.mjs`).
+> The hero game that came before is gone (`docs/plans/hero-removal.md`); `proto/` keeps the
+> prototypes the guild grew from. The debug page, the old event log and the factory below run
+> only with `DEV=1`. Deploy: `docs/design/colleague-test.md`. What follows is the shelved factory
+> game.
 
 A factory game you play while Claude Code works. Claude Code hooks send event metadata (tool
 name, success, session id; never prompts, paths or file contents) to a Go server, which turns

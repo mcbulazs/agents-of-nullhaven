@@ -27,3 +27,10 @@ Tasks, one commit each, tests green:
 - **H4 CLI, tools, docs:** `bind`, `cards`, `fightlog` go; `tools/fightdemo` and the hero smoke
   tests go; README and `game-loop.md` say what's left.
 - Then the final review on the most capable model.
+
+## Results (2026-12-22)
+
+- H1 (f18e97c), H2 (bf06ce8), H3 (9242e68), H4 (this commit): done as planned. Also went: the old
+  battle prototype the live site served at `/proto/` (hero material), the installer's "send your
+  last turns" question, the debug page's report table. A computer's "last heard from" now comes
+  from guild actions, kept to the day only.

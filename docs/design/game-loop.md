@@ -1,3 +1,6 @@
+> **Superseded (2026-12-22):** the hero game described here is gone (`docs/plans/hero-removal.md`);
+> the game is now the guild (`docs/design/guild.md`). Kept as history.
+
 # Agents of Nullhaven (AoN) · game loop (draft 2, 2026-12-19)
 
 > **2026-12-22:** a new core is being designed in `guild.md` (sessions are adventurers, the player is

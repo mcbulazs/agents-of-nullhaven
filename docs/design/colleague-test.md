@@ -1,3 +1,6 @@
+> **2026-12-22:** the hero game this test was about is gone (`docs/plans/hero-removal.md`); the
+> colleague left the test. The Deploy section below still holds; the rest is history.
+
 # Colleague test (phase A, step 4)
 
 The last part of phase A (`docs/plans/phase-a.md`, game-loop.md 10): 3 to 5 colleagues install
@@ -164,11 +167,10 @@ The image runs as distroless `nonroot` (uid 65532), so `data/` belongs to that u
 (`sudo install -d -o 65532 -g 65532 /srv/stacks/web/aon/data` before the first start).
 Watchtower pulls `:latest`, so every push to main reaches the colleagues within a day: keep
 main working during the test. Admin
-commands run in the container: `docker exec aon /tokenworks bind <player> <github-login>`
-(keeps a hero made before sign-in for that account) and `... players` (name, GitHub login,
-public or private, the date the player was made, number of computers; never report
-counts or times). `token list` leaves out the last report time and `cards -db` refuses to run
-unless `DEV=1` (never set there).
+commands run in the container: `docker exec aon /tokenworks players` (name, GitHub login,
+guild on or off, the date the player was made, number of computers; never counts or times)
+and `... guild <player> on|off` (puts a player in the guild test or takes them out).
+`token list` leaves out the last-seen time unless `DEV=1` (never set there).
 
 The homelab dashboard picks it up by itself: the `web` group from the folder, the link and
 the uptime check from the Traefik Host rule, the name from `dashboard.name`, and the image
