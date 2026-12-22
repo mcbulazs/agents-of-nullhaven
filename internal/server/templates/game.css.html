@@ -69,7 +69,7 @@
     body { grid-template: "who foot" auto "scene scene" minmax(0, 1fr) "nav nav" auto / 1fr auto; background: #0d2c36 url({{ui "g-panel.png"}}) 0 0 / 100% 100%; }
     .side { display: contents; } .rule { display: none; }
     .who { grid-area: who; grid-template-columns: auto minmax(0, 170px) auto; padding: 6px 0 6px 8px; align-items: center; }
-    .crest { --p: 1.5px; } .crest b { font-size: 18px; } .crest { grid-row: 1; } .purse { grid-column: 3; margin: 0; }
+    .crest { --p: 1.5px; } .crest b { font-size: 18px; } .crest { grid-row: 1; justify-self: start; } .purse { grid-column: 3; margin: 0; }
     .foot { grid-area: foot; margin: 0; padding: 6px 8px; align-self: center; } #link { display: none; }
     .drop { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); }
     .side nav { grid-area: nav; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }

@@ -1,14 +1,15 @@
-// The town page (docs/plans/guild-p1.md G8), from the trees test page (proto/battle/js/
-// treepage.js). Like PoE2: a click plans the chain from your tree to a node (as far as your points
+// The town page: the map (townmap.js) with the buildings on the plots the player picked, and their
+// trees in a window over it (docs/plans/guild-p1.md G8, from the trees test page). Like PoE2: a click plans the chain from your tree to a node (as far as your points
 // reach), or plans giving a node back; Undo and Cancel work on the plan; Save sends it to the
 // server, which checks it and keeps it. Hover shows a node.
 import { TREES, ORDER, NODES, FX, held, frontier, canRefund, stats, describe } from "./trees.js";
-import { side } from "./side.js";
+import { side, many } from "./side.js";
+import { townMap, KINDS, NAMES, ROOM, pic, spent, stage } from "./townmap.js";
 
 const $ = (id) => document.getElementById(id);
 const S = 62; // pixels per tree unit
 let GOLD = 2; // a point given back (the server's, from its view)
-const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false };
+const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {} };
 window.trees = st;
 
 const budget = () => st.level - 1;
@@ -181,14 +182,14 @@ function drawSide() {
   $("stats").innerHTML = list.length ? list.map(([k, v]) => `<li>${describe({ [k]: Math.round(v * 10) / 10 })}</li>`).join("") : "<li>Nothing yet.</li>";
 }
 
-function draw() { drawTabs(); drawTree(); drawSide(); if (st.hover) { const g = $("tree").querySelector(`g[data-id="${st.hover}"]`); if (g) tip(st.hover, g); else $("tip").hidden = true; } }
+function draw() { drawSpend(); drawTabs(); drawTree(); drawSide(); if (st.hover) { const g = $("tree").querySelector(`g[data-id="${st.hover}"]`); if (g) tip(st.hover, g); else $("tip").hidden = true; } }
 
 function note(text, bad) { $("note").textContent = text; $("note").className = bad ? "bad" : ""; }
 
 function take(v) {
   const g = v.state;
   side(v);
-  st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
+  st.town = g.town || {}; st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
 }
 
 async function save() {
@@ -198,10 +199,82 @@ async function save() {
   if (!r) { note("That didn't reach the server. Try again.", true); drawSide(); return; }
   if (!r.ok) { const e = await r.json().catch(() => ({})); note(`Not saved: ${e.error || r.status}.`, true); drawSide(); return; }
   take(await r.json());
+  const opened = KINDS.filter((k) => TREES[k] && k !== "hall" && !locked(k, st.taken) && !st.town[k]);
   st.add = []; st.drop = []; st.undo = [];
-  note("Saved. It counts from the next place.");
-  draw();
+  note("Saved. It counts from the next place." + (opened.length ? ` The ${NAMES[opened[0]]} needs a plot: go back to the town and pick one.` : ""));
+  draw(); redraw();
 }
+
+// --- the town ---
+let map = null, placing = null, chosen = null;
+function say(text, bad) { $("say").textContent = text; $("say").className = bad ? "bad" : ""; }
+const opened = (k) => !TREES[k] || !locked(k, st.taken);
+const purpose = (k) => (TREES[k] ? TREES[k].text : "It has no use yet.");
+
+function drawSpend() {
+  const n = Math.max(0, budget() - st.taken.length), plan = st.add.length || st.drop.length;
+  $("spend").textContent = plan ? "Upgrades: plan not saved" : n ? `Upgrades: ${many(n, "point", "points")} to spend` : "Upgrades";
+}
+/** Draws the map, the list and the sign from the saved guild. */
+function redraw() {
+  if (!map) return;
+  drawSpend();
+  const done = map.set({ level: st.level, taken: st.taken, built: st.town });
+  words();
+  return done.catch(() => say("Some of the town's pictures didn't load. Reload the page to try again.", true));
+}
+function words() {
+  const free = map.free(), room = placing ? free.filter((p) => map.fits(placing, p)).length : 0, next = map.next();
+  if (placing) say(room ? `Pick a plot for the ${NAMES[placing]}: ${many(room, "one has", "have")} room for it.` : `No free plot has room for the ${NAMES[placing]}. It needs a ${ROOM[map.need(placing)]} one.`);
+  else say(`${many(free.length, "free plot", "free plots")}. ${next ? `The next opens at level ${next}.` : "The whole town is open."}`);
+  const scroll = [$("list").scrollLeft, $("list").scrollTop];
+  $("list").replaceChildren(...KINDS.map((k) => {
+    const b = document.createElement("button"), i = document.createElement("img"), t = document.createElement("span"), m = document.createElement("small"), here = !!map.plotOf(k), can = opened(k);
+    b.type = "button"; b.dataset.kind = k; i.src = pic(k + (here ? stage(k, st.taken, st.level) : 1)); i.alt = "";
+    m.textContent = placing === k ? "Click again to stop" : here ? (TREES[k] ? many(spent(k, st.taken), "point in it", "points in it") : "No use yet") : !can ? "Opens in the Town hall" : TREES[k] ? "Pick its plot" : `No use yet, ${ROOM[map.need(k)]} plot`;
+    b.className = (placing === k ? "on" : "") + (can ? "" : " shut") + (can && !here && TREES[k] ? " wait" : ""); b.setAttribute("aria-pressed", placing === k);
+    t.append(NAMES[k], m); b.append(i, t);
+    b.onclick = () => { if (placing === k) place(null); else if (here) { place(null); map.look(k); choose(k); } else if (can) place(k); else { place(null); trees("hall"); } };
+    return b;
+  }));
+  $("list").scrollTo(...scroll);
+}
+/** Starts picking a plot for a building (null: stops). */
+function place(k) { if (!k && !placing) return; placing = k; if (k) choose(null); map.place(k).catch(() => {}); words(); }
+
+/** The card of a building on the map. */
+function choose(k) {
+  chosen = k; $("card").hidden = !k; map?.choose(k);
+  if (!k) return;
+  const h = document.createElement("h3"), p = document.createElement("p"), d = document.createElement("div"), here = st.town[k] || { plot: map.plotOf(k).id, turned: false };
+  h.textContent = NAMES[k]; p.textContent = purpose(k);
+  const add = (text, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = f; d.append(b); };
+  if (TREES[k]) add("Upgrades", () => trees(k));
+  add("Turn", () => send(k, here.plot, !here.turned));
+  if (k !== "hall") add("Move", () => place(k));
+  if (!TREES[k]) add("Take down", () => send(k, "", false));
+  add("Close", () => choose(null));
+  $("card").replaceChildren(h, p, d); map.show();
+}
+const build = (plot) => send(placing, plot, false);
+/** Asks the server to put a building somewhere, then shows what it kept. */
+async function send(kind, plot, turned) {
+  if (st.saving) return;
+  st.saving = true;
+  const r = await fetch("/guild/town", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, plot, turned }) }).catch(() => null);
+  st.saving = false; drawSide();
+  if (!r?.ok) { const e = await r?.json().catch(() => null); say(r ? `That didn't work: ${e?.error || r.status}.` : "That didn't reach the server. Try again.", true); return; }
+  st.town = (await r.json()).town;
+  if (placing) { placing = null; map.place(null).catch(() => {}); }
+  redraw(); choose(plot ? kind : null);
+}
+/** The window with the trees, open at a building (null: closes it; a plan stays). */
+function trees(k) {
+  $("upgrades").hidden = !k;
+  if (k) { st.tab = k; choose(null); draw(); $("shut").focus(); } else { drawSpend(); $("spend").focus(); }
+}
+$("spend").onclick = () => trees(st.tab); $("shut").onclick = () => trees(null);
+addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("upgrades").hidden) trees(null); else { place(null); choose(null); } });
 
 $("undo").onclick = () => { const u = st.undo.pop(); if (u) { st.add = u.add; st.drop = u.drop; } note(""); draw(); };
 $("cancel").onclick = () => { remember(); st.add = []; st.drop = []; note(""); draw(); };
@@ -212,5 +285,8 @@ try {
   const r = await fetch("/guild/state", { cache: "no-store" });
   if (!r.ok) throw new Error(r.status);
   take(await r.json());
-} catch { note("Couldn't load your guild. Reload the page to try again.", true); }
-draw();
+  draw();
+  map = await townMap({ onPick: choose, onPlot: build });
+  await redraw();
+  if (location.hash === "#upgrades") trees("hall");
+} catch { say("Couldn't load your town. Reload the page to try again.", true); }

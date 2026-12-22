@@ -387,6 +387,58 @@ func TestGuildTrees(t *testing.T) {
 	save(cross, `{"taken":[]}`, 403)
 }
 
+// The town map: a building stands where the player puts it, checked on the server, and stays there.
+func TestGuildTown(t *testing.T) {
+	e := newEnv(t)
+	gh := e.github()
+	anna, bob := e.signedUp(gh, "anna", 11, "anna-gh"), e.signedUp(gh, "bob", 12, "bob-gh")
+	p, _ := e.st.PlayerByName(context.Background(), "anna")
+	e.st.SetGuildOn(context.Background(), p.ID, true)
+	plot := ""
+	for _, q := range guild.TheTown.Plots {
+		if !q.Hall && q.Level == 1 && guild.TheTown.Fits("library", &q) {
+			plot = q.ID
+		}
+	}
+	body := `{"kind":"library","plot":"` + plot + `","turned":true}`
+	if rr := bob.do("POST", "/guild/town", body); rr.Code != 404 {
+		t.Errorf("bob has no guild: %d", rr.Code)
+	}
+	if rr := e.browser().do("POST", "/guild/town", body); rr.Code != 401 {
+		t.Errorf("signed out: %d", rr.Code)
+	}
+	cross := e.browser()
+	cross.cookies, cross.origin = anna.cookies, "https://evil.example"
+	if rr := cross.do("POST", "/guild/town", body); rr.Code != 403 {
+		t.Errorf("another site: %d", rr.Code)
+	}
+	if rr := anna.do("POST", "/guild/town", `{"kind":"smithy","plot":"`+plot+`"}`); rr.Code != 400 || !strings.Contains(rr.Body.String(), `"open it in the town hall first"`) {
+		t.Errorf("a closed building: %d %s", rr.Code, rr.Body)
+	}
+	if rr := anna.do("POST", "/guild/town", `{"kind":"library","plot":"`+plot+`","level":5}`); rr.Code != 400 {
+		t.Errorf("an unknown field: %d", rr.Code)
+	}
+	if rr := anna.do("POST", "/guild/town", body); rr.Code != 200 {
+		t.Fatalf("building: %d %s", rr.Code, rr.Body)
+	}
+	town := func() map[string]guild.Standing {
+		var v struct {
+			State struct{ Town map[string]guild.Standing }
+		}
+		json.Unmarshal(anna.do("GET", "/guild/state", "").Body.Bytes(), &v)
+		return v.State.Town
+	}
+	if s := town()["library"]; s.Plot != plot || !s.Turned {
+		t.Errorf("it doesn't stand there: %+v", town())
+	}
+	if rr := anna.do("POST", "/guild/town", `{"kind":"library","plot":""}`); rr.Code != 200 || len(town()) != 0 {
+		t.Errorf("taking down: %d %+v", rr.Code, town())
+	}
+	if rr := anna.do("GET", "/guild/v/"+guildui.Version()+"/art/town/dirt.webp", ""); rr.Code != 200 || rr.Header().Get("Content-Type") != "image/webp" {
+		t.Errorf("the ground's picture: %d %s", rr.Code, rr.Header().Get("Content-Type"))
+	}
+}
+
 // G9: a guild player's old hero addresses lead to the guild, and the account page shows the guild's tabs.
 func TestGuildPlayerPages(t *testing.T) {
 	e := newEnv(t)

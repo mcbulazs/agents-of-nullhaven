@@ -1,6 +1,7 @@
 """The town's kit of parts. Everything is laid piece by piece (stones, boards, shingles), each a little off,
 and the finished building is bent slightly as a whole, so nothing is straight. Metres; the front faces -y."""
-import math, random
+import math, os, random
+import numpy as np
 from mathutils import Vector as V
 import bpy
 
@@ -13,9 +14,21 @@ OLDROOF = [(.62, .50, .35), (.56, .45, .32), (.66, .54, .38), (.52, .43, .31), (
 STONE = [(.74, .70, .66), (.63, .61, .61), (.80, .73, .64), (.55, .55, .57), (.70, .62, .53), (.60, .58, .49)]
 
 
+# Poly Haven's materials (polyhaven.py), with MAT=ph: metres one picture covers, depth of its relief in metres, the part of its height used
+PH = os.environ.get("MAT") == "ph"
+TINT = {"reed_roof_04": (1.0, .88, .62), "roof_slates_02": (.98, .76, .58)}; RIDGE = {"reed_roof_04": (.72, .58, .36), "roof_slates_02": (.50, .37, .28), "clay_roof_tiles_03": (.60, .34, .26), "roof_slates_03": (.34, .38, .46)}
+SKIN = {"reed_roof_04": (1.7, .13, (.06, .90)), "roof_slates_02": (5.0, .10, (0, 1)), "clay_roof_tiles_03": (2.9, .11, (0, 1)), "roof_slates_03": (5.0, .06, (.04, .96)), "medieval_blocks_05": (2.9, .09, (0, 1)), "castle_wall_slates": (3.4, .11, (0, 1))}
+_high = {}
+def height(name, u, v):
+    if name not in _high:
+        im = bpy.data.images.load(f"/work/tex/ph/{name}-high.jpg", check_existing=True); im.colorspace_settings.name = "Non-Color"; w, h = im.size; a = np.empty(w * h * 4, "f"); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., 0]
+        lo, hi = np.percentile(a, (3, 97)); _high[name] = ((a - lo) / (hi - lo)).clip(0, 1)
+    a = _high[name]; return float(a[int(v * a.shape[0]) % a.shape[0], int(u * a.shape[1]) % a.shape[1]])
+
+
 class Kit:
-    def __init__(self, seed=1):
-        self.r = random.Random(seed); self.m = {}; self.lights = []
+    def __init__(self, seed=1, roof="clay_roof_tiles_03", wall="medieval_blocks_05"):
+        self.skin, self.wall, self.dye = roof, wall, (1, 1, 1); self.r = random.Random(seed); self.m = {}; self.lights = []
 
     # --- the basics -------------------------------------------------------------------------------------------
     def j(self, a): return self.r.uniform(-a, a)
@@ -48,6 +61,29 @@ class Kit:
                 y0, y1 = v0 + L * i / n / 2.5, v0 + L * (i + 1) / n / 2.5; us.append([(u0, y0), (u1, y0), (u1, y1), (u0, y1)])
         e = n * 4; fs += [[3, 2, 1, 0], [e, e + 1, e + 2, e + 3]]; us += [[(u0, v0), (u1, v0), (u1, v0 + .03), (u0, v0 + .03)]] * 2
         self.mesh(mat, vs, fs, us, self.tint(col))
+
+    def sheet(self, P, nrm, L, H, name, step=.035, lip=0., holes=(), rag=0.):
+        """A surface P(u, v), L metres wide and H high, with a Poly Haven material and its relief standing out along nrm."""
+        # straw is drawn out down the slope (pull)
+        size, deep, (b0, b1) = SKIN[name]; nu, nv = max(2, round(L / step)), max(2, round(H / step)); ou = self.r.random(); ov = 0 if b1 - b0 < 1 else round(self.r.random() * 8) / 8
+        fold = lambda y: b0 + (lambda t, s: t if t < s else 2 * s - t)(y % (2 * (b1 - b0)), b1 - b0) if b1 - b0 < 1 else y     # a strip is mirrored rather than repeated
+        pull = 2.4 if "reed" in name else 1; uv = lambda i, j: (ou + i / nu * L / size, fold(j / nv * H / size / pull + ov)); vs = []; ph = self.r.random() * 6; N = nrm if callable(nrm) else (lambda u: nrm)      # a round wall gives its own direction at every u
+        for j in range(nv + 1):
+            for i in range(nu + 1):
+                a = uv(i, j); low = rag * (.5 + .5 * math.sin(i / nu * L * 5 + ph) * math.sin(i / nu * L * 2.1)) * max(0, 1 - j / nv * H / .3)
+                vs.append(V(P(i / nu, j / nv - low / H)) + N(i / nu) * (.02 + deep * height(name, *a)))
+        fs, us = [], []; q = lambda i, j: j * (nu + 1) + i
+        for j in range(nv):
+            for i in range(nu):
+                x, z = (i + .5) / nu * L, (j + .5) / nv * H
+                if any(f < x < t and lo < z < hi for f, t, lo, hi in holes): continue
+                c = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); e = [uv(*k) for k in c]
+                fs.append([q(*k) for k in c]); us.append(e if abs(e[0][1] - e[2][1]) < .3 else [e[0]] * 4)
+        if lip:                                                     # the thickness one sees at the edges
+            for run in ([(i, 0) for i in range(nu + 1)], [(0, j) for j in range(nv + 1)], [(nu, j) for j in range(nv + 1)]):
+                n0 = len(vs); vs += [V(vs[q(*k)]) - N(k[0] / nu) * lip for k in run]
+                for x in range(len(run) - 1): a, b = uv(*run[x]), uv(*run[x + 1]); fs.append([q(*run[x]), q(*run[x + 1]), n0 + x + 1, n0 + x]); us.append([a, b, (b[0], b[1] + .04), (a[0], a[1] + .04)])
+        n = len(vs); us = [list(u) for u in us]; self.mesh("ph:" + name, vs, fs, us, tuple(a * b for a, b in zip(TINT.get(name, (1, 1, 1)), self.dye if name == self.skin else (1, 1, 1))))
 
     def stone(self, c, right, out, w, h, d, cols=STONE):
         """One rough stone, its back at c, pillowed towards `out`."""
@@ -96,6 +132,12 @@ class Kit:
                 if hi - lo < .02 or e - s < .02: continue
                 p = [a + d * s, a + d * e]; q = [x - out * thick for x in p]
                 self.block([min(v[k] for v in p + q) for k in (0, 1)] + [lo], [max(v[k] for v in p + q) for k in (0, 1)] + [hi])
+        if PH:
+            o = out * .0; self.sheet(lambda u, v: a + d * (L * u) + V((0, 0, z0 + (z1 - z0) * v)) + o, out, L, z1 - z0, self.wall, holes=[(f, t, lo - z0, hi - z0) for f, t, lo, hi in holes])
+            for x, sg in ((0, 1), (L, -1)):                         # bigger cut stones hold the corners
+                q, i = z0, 0
+                while q < z1 - .1: h = min(self.r.uniform(.24, .32), z1 - q); w = (.46, .28)[i % 2]; self.stone(a + d * (x + sg * (w / 2 - .06)) + V((0, 0, q + h / 2)) + out * .02, d, out, w, h, .085, [(.80, .70, .56), (.74, .64, .52), (.84, .75, .62)]); q += h; i += 1
+            return
         while z < z1 - .06:
             h = min(self.r.uniform(.2, .34) * size, z1 - z); h = z1 - z if z1 - z - h < .12 else h; x = -.03
             while x < L:
@@ -129,8 +171,11 @@ class Kit:
         N = 8
         for i in range(N):
             q = [P(i / N, 0), P((i + 1) / N, 0), P((i + 1) / N, 1), P(i / N, 1)]
-            self.poly([p - nrm * .03 for p in q], "wood", (.13, .09, .07)); self.poly([p - nrm * .06 for p in q], "wood", (.2, .14, .1))
+            self.poly([p - nrm * (.13 if PH else .03) for p in q], "wood", (.13, .09, .07)); self.poly([p - nrm * (.15 if PH else .06) for p in q], "wood", (.2, .14, .1))
         SL = (r0 - e0).length; L = (e1 - e0).length; n = max(3, round(SL / row))
+        if PH:
+            reed = "reed" in self.skin; flip = (e1 - e0).cross(r0 - e0).z < 0
+            self.sheet((lambda u, v: P(1 - u, v)) if flip else P, nrm, L, SL, self.skin, lip=.2 if reed else .09, rag=.10 if reed else .03); return P
         for i in range(n):
             u = -.012 - self.r.random() * .5 * width / L; v0, v1 = i / n, min(1.0, (i + 1.7) / n)
             while u < 1.0:
@@ -142,6 +187,7 @@ class Kit:
         return P
 
     def ridge(self, P, col, n=9, w=.2):
+        if PH: col = RIDGE.get(self.skin, col); w = .3 if "reed" in self.skin else w
         for i in range(n):
             a, b = P(i / n - .015, 1), P((i + 1) / n + .02, 1)
             for s in (-1, 1):

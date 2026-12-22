@@ -61,6 +61,19 @@ def stand(bg, W0, x, y, s=1.):                                     # a figure's 
 def put(c, sp, j, x, y): c.alpha_composite(sp, (max(0, round(x - j["ox"]) - 1), max(0, round(y - j["oy"]) - 1)))
 
 
+def above(pre, out):                                                # three levels from high above, as the town map would show them
+    W, H = 640, 360
+    A, E = math.radians(30), math.radians(45); see = lambda x, y, z: (x * math.cos(A) + y * math.sin(A), z * math.cos(E) + (-x * math.sin(A) + y * math.cos(A)) * math.sin(E))
+    bg = painting(W, H, .2, src="ground") if os.path.exists("tex/ground.png") else painting(W, H, .585, .73, .0, src="../../painted/battle2")   # stand-in: the orchard's meadow
+    S = [(pre + "1", 34, 262, None), (pre + "3", 262, 262, (.42, 2.25, 5.75)), (pre + "5", 480, 262, (.62, 2.35, 7.95))]; L = [(load(n), x, y, p) for n, x, y, p in S]
+    for (sp, sh, j), x, y, p in L: ground(bg, sh, j, x, y, .85, 2.9, .9)
+    c = finish(bg)
+    for (sp, sh, j), x, y, p in L:
+        put(c, sp, j, x, y)
+        if p: m = j["ppm"]; q = see(*p); c.alpha_composite(smoke(W, H, x + q[0] * m, y - q[1] * m, m, 2.6))
+    c.convert("RGB").resize((W * 3, H * 3), Image.NEAREST).save(out)
+
+
 if __name__ == "__main__":
     # 1. three levels side by side
     W, H = 640, 360; bg = painting(W, H, .27); S = [("l1", 34, 292), ("l3", 262, 292), ("l5", 480, 292)]; L = [(load(n), x, y) for n, x, y in S]
@@ -71,16 +84,7 @@ if __name__ == "__main__":
     for ((sp, sh, j), x, y), (n, *_ ) in zip(L, S):
         if n in pots: m = j["ppm"]; c.alpha_composite(smoke(W, H, x + pots[n][0] * m, y - pots[n][1] * m, m))
     c.convert("RGB").resize((W * 3, H * 3), Image.NEAREST).save("out/levels.png")
-    # the same three from high above, as the town map would show them
-    A, E = math.radians(30), math.radians(45); see = lambda x, y, z: (x * math.cos(A) + y * math.sin(A), z * math.cos(E) + (-x * math.sin(A) + y * math.cos(A)) * math.sin(E))
-    bg = painting(W, H, .2, src="ground") if os.path.exists("tex/ground.png") else painting(W, H, .585, .73, .0, src="../../painted/battle2")   # stand-in: the orchard's meadow
-    S = [("t1", 34, 262, None), ("t3", 262, 262, (.42, 2.25, 5.75)), ("t5", 480, 262, (.62, 2.35, 7.95))]; L = [(load(n), x, y, p) for n, x, y, p in S]
-    for (sp, sh, j), x, y, p in L: ground(bg, sh, j, x, y, .85, 2.9, .9)
-    c = finish(bg)
-    for (sp, sh, j), x, y, p in L:
-        put(c, sp, j, x, y)
-        if p: m = j["ppm"]; q = see(*p); c.alpha_composite(smoke(W, H, x + q[0] * m, y - q[1] * m, m, 2.6))
-    c.convert("RGB").resize((W * 3, H * 3), Image.NEAREST).save("out/town-view.png")
+    above("t", "out/town-view.png")
     # 2. an adventurer beside the smithy: at true size next to level 5, and at the battle's size in front of level 3
     if len(sys.argv) > 1:
         for name, r, ppm, (x, y), n, h, (fx, fy) in (("adventurer", "true", 36, (330, 298), "l5", 66, (286, 326)), ("adventurer-front", "close", 41, (330, 272), "l3", 126, (98, 346))):

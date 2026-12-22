@@ -11,7 +11,7 @@ import (
 	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
 
-// The guild page's debug panel: start the guild over, and play made-up Claude actions on it
+// The guild page's debug panel: start the guild over, give it levels, and play made-up Claude actions on it
 // through the same code as the hook's. Only for the players in DebugPlayers (everyone on a dev
 // server), and only on their own guild.
 
@@ -44,6 +44,27 @@ func (s *Server) postGuildDebugReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.ResetGuild(r.Context(), p.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.guildHub.publish(p.ID, map[string]bool{"reset": true})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+const debugLevels = 5
+
+// postGuildDebugLevels gives the guild five levels at once (to see the town grow and its trees
+// fill); open pages load again.
+func (s *Server) postGuildDebugLevels(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.debugPlayer(w, r)
+	if !ok {
+		return
+	}
+	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, _ func() (*guild.World, error)) error {
+		st.Level += debugLevels
+		return nil
+	})
+	if err != nil {
 		s.internal(w, err)
 		return
 	}

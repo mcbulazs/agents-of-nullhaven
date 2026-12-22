@@ -396,6 +396,49 @@ func (s *Server) postGuildTrees(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
+// postGuildTown puts a building on a plot, moves or turns it ({"kind": "smithy", "plot": id,
+// "turned": false}); plot "" takes it down. The rules are guild.State.Build's.
+func (s *Server) postGuildTown(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	if !s.allowPage() {
+		w.Header().Set("Retry-After", "1")
+		httpError(w, http.StatusTooManyRequests, "rate limited")
+		return
+	}
+	p, ok := s.guildPlayer(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Kind   string `json:"kind"`
+		Plot   string `json:"plot"`
+		Turned bool   `json:"turned"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	var town map[string]guild.Standing
+	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, _ func() (*guild.World, error)) error {
+		err := st.Build(in.Kind, in.Plot, in.Turned)
+		town = st.Town
+		return err
+	})
+	if errors.Is(err, guild.ErrTown) {
+		httpError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), guild.ErrTown.Error()+": "))
+		return
+	} else if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if town == nil {
+		town = map[string]guild.Standing{}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"town": town})
+}
+
 // readJSON reads a small, strict JSON body (unknown fields refused) into v.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
@@ -461,7 +504,7 @@ func serveGuildFiles() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ver, file, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/guild/v/"), "/")
 		ext := path.Ext(file)
-		if !ok || file == "" || strings.HasSuffix(file, "/") || (ext != ".js" && ext != ".json" && ext != ".png") {
+		if !ok || file == "" || strings.HasSuffix(file, "/") || (ext != ".js" && ext != ".json" && ext != ".png" && ext != ".webp") {
 			http.NotFound(w, r)
 			return
 		}

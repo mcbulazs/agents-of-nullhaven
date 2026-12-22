@@ -7,7 +7,21 @@
 <meta name="robots" content="noindex">
 <title>Town · {{.Name}}'s guild · Agents of Nullhaven</title>
 <style>{{template "gamecss"}}
-  .scenes { background: linear-gradient(#0b2027b0, #0b2027b0), url({{ui "g-hall-scene.png"}}) 30% 78% / cover; image-rendering: pixelated; }
+  /* the map fills the scene; everything else lies on it */
+  .scenes { background: #3b3a1a; }
+  #tmap { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: pixelated; } #tmap.over { cursor: pointer; } #tmap.drag { cursor: grabbing; }
+  #marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } #marks button { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; white-space: nowrap; min-height: 40px; }
+  #top h2 { font: 400 calc(var(--f) * 1.7)/1.1 var(--fell); color: var(--gold); margin: 0; } #say { margin: 2px 0 6px; } #say.bad { color: #f0907a; }
+  #zoom { position: absolute; right: calc(4 * var(--p)); top: calc(4 * var(--p)); display: grid; gap: 6px; } #zoom button { width: 46px; min-height: 44px; padding: 0; font-size: 22px; }
+  /* the buildings: a list under the sign, on phones a row along the bottom */
+  #side { position: absolute; left: calc(4 * var(--p)); top: calc(4 * var(--p)); bottom: calc(4 * var(--p)); width: min(calc(112 * var(--p)), calc(100% - 78px)); display: flex; flex-direction: column; gap: calc(3 * var(--p)); pointer-events: none; }
+  #side > * { pointer-events: auto; }
+  #list { min-height: 0; overflow-y: auto; display: grid; gap: 3px; align-content: start; scrollbar-width: thin; scrollbar-color: #c4923a transparent; }
+  #list button { display: flex; gap: 8px; align-items: center; text-align: left; border-width: calc(2 * var(--p)); padding: 2px 6px; min-height: 52px; font-size: calc(var(--f) * 1.02); }
+  #list img { flex: none; width: 42px; height: 42px; object-fit: contain; image-rendering: auto; } #list small { display: block; font-weight: 500; font-size: calc(var(--f) * .86); color: var(--dim); } #list .shut img { filter: grayscale(1) brightness(.6); } #list .wait small { color: #ffe9a0; }
+  #card { position: absolute; transform: translate(-50%, -100%); width: 290px; z-index: 3; } #card h3 { margin: 0; } #card p { margin: 2px 0 8px; font-size: calc(var(--f) * .95); } #card div { display: flex; flex-wrap: wrap; gap: 5px; } #card button { flex: 1 0 auto; min-height: 38px; }
+  /* the trees, in a window over the town */
+  #upgrades { position: absolute; inset: 0; z-index: 8; background: #0b2027d8; }
   .grid { position: absolute; inset: 0; padding: calc(7 * var(--p)); display: grid; grid-template-columns: minmax(0, 1fr) calc(100 * var(--p) + 40px); gap: calc(5 * var(--p)); }
   .treebox { position: relative; display: flex; flex-direction: column; min-height: 0; }
   .treetabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; } .treetabs button.locked { opacity: .6; } .treetabs b { color: #fff; margin-left: 5px; }
@@ -18,22 +32,34 @@
   #pts { font: 400 calc(var(--f) * 2)/1.1 var(--fell); color: #fff0c0; }
   #tip { position: absolute; pointer-events: none; width: 270px; z-index: 5; } #tip .kind { color: var(--ink-dim); font-size: 14px; }
   #tip b { display: block; font: 400 calc(var(--f) * 1.35)/1.2 var(--fell); } #tip .how { color: #1f5a78; font-weight: 700; font-size: 15px; margin-top: 4px; } #tip .no { color: #8a1f1a; }
-  #note { min-height: 1.35em; } #note.bad { color: #f0907a; }
+  #note:empty { display: none; } #note.bad { color: #f0907a; }
+  @media (max-width: 760px) {
+    #side { right: calc(4 * var(--p)); width: auto; justify-content: space-between; } #side #top { width: calc(100% - 58px); }
+    #list { display: flex; overflow: auto hidden; } #list button { flex: none; }
+  }
   @media (max-width: 1000px) { .grid { display: block; overflow: auto; padding: 8px; } .treebox { margin-bottom: 8px; } #tree { height: 62vh; flex: none; } .col { overflow: visible; } }
 </style>
 </head>
 <body>
 {{template "gameside" .}}
-<main class="scenes">
+<main class="scenes" id="town">
 <h1 class="sr">Town</h1>
-<div class="grid" id="town">
+<canvas id="tmap" tabindex="0" aria-label="Map of the town. Drag it, or use the arrow keys. The buildings are in the list beside it."></canvas>
+<div id="marks"></div>
+<div id="side">
+  <section class="box" id="top"><h2>Town</h2><p id="say" role="status">Loading the town…</p><button id="spend" type="button">Upgrades</button></section>
+  <section class="box" id="list" aria-label="Buildings"></section>
+</div>
+<div id="zoom"><button id="in" type="button" aria-label="Closer">+</button><button id="out" type="button" aria-label="Farther">−</button><button id="home" type="button" aria-label="Back to the square">⌂</button></div>
+<section class="box" id="card" hidden></section>
+<div id="upgrades" role="dialog" aria-label="Upgrades" hidden><div class="grid">
   <section class="box treebox">
     <div class="treetabs" id="tabs" role="tablist"></div>
     <svg id="tree" viewBox="-260 -340 520 460" aria-label="The building's tree"></svg>
     <div class="paper" id="tip" hidden></div>
     <div class="tools2">
       <span class="plan" id="plan"></span>
-      <button id="undo" type="button">Undo</button><button id="cancel" type="button">Cancel</button><button class="save" id="save" type="button">Save</button>
+      <button id="undo" type="button">Undo</button><button id="cancel" type="button">Cancel</button><button class="save" id="save" type="button">Save</button><button id="shut" type="button">Back to the town</button>
     </div>
     <p class="hint dim" id="treehint"></p>
     <p id="note" role="status"></p>
@@ -50,7 +76,7 @@
       <ul id="stats"></ul>
     </section>
   </div>
-</div>
+</div></div>
 <script type="module" src="/guild/v/{{.Version}}/town.js"></script>
 </main>
 </body>

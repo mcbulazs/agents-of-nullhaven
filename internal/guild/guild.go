@@ -62,6 +62,7 @@ type State struct {
 	Adventurers map[string]*Adventurer `json:"adventurers"`
 	Recent      []Decided              `json:"recent"`
 	Tally       Tally                  `json:"tally"`
+	Town        map[string]Standing    `json:"town,omitempty"` // building → where it stands (town.go)
 }
 
 // AtPlace is the place being fought.
@@ -336,6 +337,7 @@ func (st *State) SaveTrees(taken []string) error {
 	}
 	st.Gold -= cost
 	st.Taken = slices.Clone(taken)
+	st.tidyTown()
 	return nil
 }
 

@@ -91,6 +91,8 @@ $("dreset").onclick = async () => {
   try { await post("reset", {}); location.reload(); } catch (e) { say(e.message); }
 };
 
+$("dlevels").onclick = async () => { try { await post("levels", {}); location.reload(); } catch (e) { say(e.message); } };
+
 // stay open over the reload after a reset
 const OPEN = "aon-guild-debug";
 try { $("debug").open = sessionStorage.getItem(OPEN) === "1"; } catch { /* private window */ }

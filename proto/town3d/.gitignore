@@ -3,3 +3,9 @@ __pycache__/
 # copies of the game's (build.py)
 gen/look.js
 gen/parts/
+# fetched again by polyhaven.py
+tex/ph/
+# made by grow.py
+grow/art/
+grow/town.js
+grow/art.js

@@ -77,7 +77,8 @@ for (const [tag, width, height, mobile] of [["d", 1600, 900, false], ["s", 1280,
   // the town: plan the first node the guild can take, save it
   await page.click('[data-scene="town"]');
   await page.waitForURL("**/guild/town");
-  await page.waitForFunction(() => window.trees?.ready);
+  await page.waitForSelector('#town[data-ready="1"]');
+  await page.click("#spend");
   const wide2 = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wide2 > 1) errors.push(`${tag} town: the page is ${wide2}px too wide`);
   if (tag === "s") { await ctx.close(); continue; } // the demo guild has points for two saves

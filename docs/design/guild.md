@@ -59,6 +59,20 @@ mechanics (marks, chains, grit, gathering, allies) and keystones can live on as 
 - **Level-ups give skill points** to spend in any tree (the guild's level is its rank, 9.1).
 - **You start with one building, the town hall,** with its own tree. Going through it unlocks the
   other buildings.
+- **The town grows and holds many buildings, and you pick the plot** for each new one (the user,
+  2026-12-22). One big map seen from above that you drag around; the forest gives way to streets
+  and plots as the guild levels. Plots come in sizes; the streets are laid out for you, so it isn't
+  free placement (Claude's proposal). Try-out: `proto/town3d/grow/`.
+  The town must **not look like a grid**, and it needs more buildings (the user, 2026-12-22): streets
+  wind, plots sit at uneven spots and face different ways, and a building can be turned. Ten more are
+  modelled as a proposal, with no buffs decided yet: tavern, trading post, windmill, stables,
+  carpenter, chapel, library, alchemist, treasury, observatory.
+  **In the game since 2026-12-22** (`/guild/town`; `internal/guild/town.go`, `townmap.js`, art from
+  `proto/town3d/to_game.py`). The user will find the ten buildings' purposes; until then they are free
+  to place and say "no use yet". Claude's choices, to be judged: a building with a tree still opens in
+  the Town hall's tree and then gets a plot; moving and turning are free; a building's picture grows
+  with the points in its tree (hall 5 and 10, houses 3 and 6), the ten others' with the guild's level
+  (10 and 20); 48 plots, all open by level 30.
 - **Nothing is exclusive.** An all-Smithy guild is allowed; its cost is having nothing in the other
   houses. Scarce points are the trade.
 - **Most places give only XP, no loot,** so loot never piles up; only some places carry a reward.

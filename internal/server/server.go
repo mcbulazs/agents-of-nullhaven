@@ -67,10 +67,12 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /guild/town", s.guildPageOf(townTmpl, "town"))
 	s.mux.Handle("GET /guild/buildings", http.RedirectHandler("/guild/town", http.StatusMovedPermanently)) // its name until 2026-12-22
 	s.mux.HandleFunc("POST /guild/trees", s.postGuildTrees)
+	s.mux.HandleFunc("POST /guild/town", s.postGuildTown)
 	s.mux.HandleFunc("GET /guild/v/", serveGuildFiles())
 	s.mux.HandleFunc("POST /guild/target", s.postGuildTarget)
 	s.mux.HandleFunc("POST /guild/debug/reset", s.postGuildDebugReset)
 	s.mux.HandleFunc("POST /guild/debug/event", s.postGuildDebugEvent)
+	s.mux.HandleFunc("POST /guild/debug/levels", s.postGuildDebugLevels)
 	for _, name := range []string{"install.sh", "install.ps1"} {
 		s.mux.HandleFunc("GET /"+name, s.getScript(name))
 	}

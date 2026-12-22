@@ -30,7 +30,7 @@ def yard(k, level):
 
 
 def level1():
-    k = Kit(11); shelter(k, True); k.forge(1.55, 1.15, 1.35, 1.); yard(k, 1)
+    k = Kit(11, "reed_roof_04"); shelter(k, True); k.forge(1.55, 1.15, 1.35, 1.); yard(k, 1)
     k.beam((-.55, .35, .02), (-.1, .5, 1.3), .25, .04, GREY, .01); k.beam((-.6, .75, .02), (-.1, .8, 1.5), .22, .04, GREY, .01)
     k.warp((.03, 0), .09); return k
 
@@ -49,7 +49,7 @@ def house_roof(k, y0, y1, xl, xr, eave, top, o=.42, sag=.14):
 
 
 def level3():
-    k = Kit(23); H, T = 2.35, 4.15; shelter(k, False)
+    k = Kit(23, "roof_slates_02"); H, T = 2.35, 4.15; shelter(k, False)
     k.stonewall((-W, Y0), (0, Y0), 0, H, (0, -1), [(.55, 1.55, 0, 2.0), (2.25, 2.95, 1.0, 1.75)])
     k.stonewall((0, Y0), (0, D), 0, H, (1, 0)); k.stonewall((-W, D), (-W, Y0), 0, H, (-1, 0))
     k.door((-W + 1.05, Y0, 0), (1, 0, 0), (0, -1, 0)); k.window((-W + 2.6, Y0, 1.38), (1, 0, 0), (0, -1, 0), shutters=False)

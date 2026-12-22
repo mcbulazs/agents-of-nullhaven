@@ -79,6 +79,18 @@ func TestGuildDebug(t *testing.T) {
 			}
 		}
 	}
+	level := func() int {
+		var v struct{ State struct{ Level int } }
+		json.Unmarshal(anna.do("GET", "/guild/state", "").Body.Bytes(), &v)
+		return v.State.Level
+	}
+	was := level()
+	if rr := bob.do("POST", "/guild/debug/levels", "{}"); rr.Code != 404 {
+		t.Errorf("bob levels up: %d", rr.Code)
+	}
+	if rr := anna.do("POST", "/guild/debug/levels", "{}"); rr.Code != 200 || level() != was+debugLevels {
+		t.Errorf("levels: %d, %d → %d", rr.Code, was, level())
+	}
 	bobs, before := look(bob), look(anna)
 	if len(before.State.Recent) != 1 || len(before.State.Adventurers) != 1 || before.State.XP == 0 {
 		t.Errorf("five turns: %+v", before.State)

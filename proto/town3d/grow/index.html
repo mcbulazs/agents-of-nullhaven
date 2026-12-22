@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The growing town</title>
+<meta name="claude:search" content="A try-out of a growing pixel art town for a fantasy guild game. Drag the map, move a slider to raise the guild's level and watch the forest give way to streets, plots and cottages. Pick one of sixteen buildings and choose the plot it stands on, then upgrade, turn, move or remove it.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;600&family=IM+Fell+English+SC&display=swap">
+<style>
+:root{color-scheme:dark;--panel:#123a45;--gold:#e0b050;--dim:#8a6428;--ink:#f3e6c6;--soft:#b9cdc6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#3b3a1a;color:var(--ink);font:17px/1.4 Alegreya,Georgia,serif}
+h1,h2,button,b{font-family:"IM Fell English SC",Alegreya,Georgia,serif;font-weight:400}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;image-rendering:pixelated}
+#map.drag{cursor:grabbing}
+#marks{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+button{font-size:18px;color:var(--gold);background:var(--panel);border:2px solid var(--dim);min-height:44px;padding:4px 14px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#1f7389;color:#ffe9a8;border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe9a8;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.plate{position:fixed;background:#0f323cf2;border:2px solid var(--gold);padding:10px 14px}
+#top{left:16px;top:16px;width:min(330px,calc(100% - 100px))}
+h1{margin:0;font-size:30px;line-height:1.05;color:var(--gold)}
+#say{margin:4px 0 0}
+#zoom{position:fixed;right:16px;top:16px;display:grid;gap:8px}
+#zoom button{width:46px;padding:0;font-size:24px}
+#grow{left:16px;right:16px;bottom:16px;display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+#grow label{display:flex;gap:10px;align-items:center}
+#grow label:first-of-type{flex:1 1 300px}
+#level{flex:1;accent-color:var(--gold);height:44px}
+#n{min-width:5.6em;color:var(--gold);font-size:20px}
+#fill{width:22px;height:22px;accent-color:var(--gold)}
+#list{left:16px;top:150px;width:230px;padding:6px;display:grid;gap:4px;max-height:calc(100% - 262px);overflow-y:auto;scrollbar-color:var(--dim) transparent}
+#list button{display:flex;gap:10px;align-items:center;text-align:left;padding:2px 8px;min-height:56px;line-height:1.1}
+#list i{flex:none;width:46px;height:48px;background:center/contain no-repeat;image-rendering:auto}
+#list small{display:block;font:15px/1.2 Alegreya,serif;color:var(--soft)}
+#marks button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:#0f323ce6;border-color:var(--gold);white-space:nowrap}
+#card{display:none;width:250px;transform:translate(-50%,-100%)}
+#card h2{margin:0 0 6px;font-size:24px;line-height:1.1;color:var(--gold)}
+#card div{display:flex;flex-wrap:wrap;gap:6px}#card button{padding:2px 10px;flex:1 0 auto}
+@media(max-width:760px){
+#top{left:8px;top:8px;padding:6px 10px}h1{font-size:23px}#say{font-size:16px;line-height:1.25}
+#zoom{right:8px;top:8px}#grow{left:8px;right:8px;bottom:8px;padding:4px 10px;gap:0 14px}#grow label:first-of-type{flex-basis:100%}#play{flex:1;white-space:nowrap}
+#list{top:auto;left:8px;right:8px;bottom:124px;width:auto;display:flex;overflow-x:auto}#list button{flex:none}}
+</style></head><body>
+<canvas id="map" aria-label="Map of the town. Drag it, or use the arrow keys." tabindex="0"></canvas><div id="marks"></div>
+<div class="plate" id="top"><h1>The growing town</h1><p id="say" aria-live="polite">Loading the town…</p></div>
+<div id="zoom"><button id="in" aria-label="Closer">+</button><button id="out" aria-label="Farther">−</button><button id="home" aria-label="Back to the square">⌂</button></div>
+<div class="plate" id="list"></div>
+<div class="plate" id="card"></div>
+<div class="plate" id="grow"><label><span id="n">Guild level 7</span><input type="range" id="level" min="1" max="30" value="7" aria-label="Guild level"></label><button id="play">Watch it grow</button><label><input type="checkbox" id="fill"> Fill plots with stand-ins</label></div>
+<script src="art.js"></script><script src="town.js"></script><script src="grow.js"></script></body></html>
