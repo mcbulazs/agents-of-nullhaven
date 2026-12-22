@@ -112,3 +112,11 @@ spends points, and has played a few days.
   must look like a hash, so a raw session id is refused), the machine's existing token and rate
   limit, only for players with the guild on. `GET /guild/state` (the owner only) and
   `GET /guild/stream` (server-sent events; a slow page misses news, never stalls a hook).
+- **Final review (Opus), fixed in ae9e2cd:** thorns stood a beaten enemy up again in the answer to
+  the last blow, turning wins into losses (in the JS too; the tree tests had been run with it);
+  the stream was cut every 10 s by the server's write timeout; the state could grow without end
+  (now: adventurers gone a month give way, at most 200; at most 16 pushes open); "nowhere to go"
+  froze the guild; a failed prompt or end is refused; a ninth stream is refused instead of bumping
+  another. Left as known: news can reach the page out of order when two events land at once (the
+  page reloads the state after a decided place); the guild page rebuilds the map's sight on every
+  load (rate limited; cache it if a big guild makes it slow).
