@@ -45,8 +45,79 @@ Five houses, each about something Claude really does:
 - **The ledger** is the page for tuning: over your last places, what hurt your adventurers most, and
   how much each discovery really helped. This is where the micromanagement gets its feedback.
 
+### 3.1 Builds (being explored, 2026-12-22)
+
+The user's worry: a few houses with a few fixed upgrades give everyone the same guild, only a
+level apart. **The user's ideas:** each house has its own passive tree like PoE2's, with points
+from place rewards; a reward is simply given, never picked from three; and maybe a small city
+builder with about 20 buildings, each a different buff. Claude's earlier suggestion (a big pool of
+random offers, guild-wide slots, combo builds, keystones) is replaced by this direction; its combo
+mechanics (marks, chains, grit, gathering, allies) and keystones can live on as the trees' big nodes.
+
+**Decided (the user, 2026-12-22):**
+
+- **Level-ups give skill points** to spend in any tree (the guild's level is its rank, 9.1).
+- **You start with one building, the town hall,** with its own tree. Going through it unlocks the
+  other buildings.
+- **Nothing is exclusive.** An all-Smithy guild is allowed; its cost is having nothing in the other
+  houses. Scarce points are the trade.
+- **Most places give only XP, no loot,** so loot never piles up; only some places carry a reward.
+  Because of that the daily place limit can be **higher than the 8** of the draft (phase 1 has no
+  limit; set it from measured days).
+- **Loot:** rare nodes (keystones and notables a landmark or a loot place opens up) and buildings
+  found on the map are in. The user feels something else is needed besides them; not found yet.
+- **No hard cap on points; XP per level grows** as the guild levels, so points slow down without
+  stopping (the user). The retiring of `game-loop.md` (a new run) doesn't fit a guild; open whether
+  something else gives a fresh start. **Seasons refused** (the user: they only work because of
+  temporary content that is later removed).
+- **Respec is cheap, not free,** and costs **gold**, so the guild has a gold currency. Where gold
+  comes from is open (suggestion: a little from every won place, more from loot places).
+- **XP** comes mostly from won places, more further out; a lost place gives half.
+- **Next: a paper test** of the trees (a throwaway tree page and the balance check with made-up
+  Claudes) before planning phase 1.
+
 The best guild is the one that fits *your* Claude. Someone whose Claude mostly talks things through
 needs the tower; someone whose Claude edits all day doesn't.
+
+### 3.2 Trees test (2026-12-22; the user: keep the concept)
+
+A throwaway page, `proto/battle/trees.html` (http://192.168.0.20:8089/trees.html): the town hall and
+five houses, each a small tree (about 10 nodes, two or three notables, one keystone); a node is one
+point; the hall opens the houses. Pick nodes, give them back for gold, and play 300 places with a
+made-up Claude. Rules in `js/guildfight.js` (the live test's fight read from the trees), check
+`treecheck.js`; how to run them is in `proto/battle/README.md`.
+
+Claude's choices while building, to be judged: the node names and numbers; six made-up Claudes
+(measured days, reads a lot, edits and runs, mostly talks, fails and recovers, sends subagents);
+an enemy that grows with the guild so the measured days' best build wins about 80%.
+
+What the check found:
+
+- **The live test's fight was decided almost only by surviving:** the enemy can't fall before the
+  last blow, so damage barely counted and defence won every build, with a cliff (92% → 0% for 30%
+  more enemy). Fixed for the test: a wounded enemy hits weaker, and further out its health grows
+  faster than its blows. The real game needs this too.
+- **Builds do differ by Claude** once tuned: at 16 to 24 points the reader goes Scouts and Infirmary
+  (Patient hunter), the editor the Weapon hall (Berserker, Momentum), the talker the Quiet tower
+  (Gathered strength, Storm), the subagent user the Weapon hall with Mercenaries and Shield-brothers.
+  A Claude's own build mostly suits it better than the others' builds.
+- **Cheap survival creeps into every build:** first the Smithy, after tuning the Infirmary (Hot
+  broth, Last stand). Strong small nodes near the start pull everyone the same way.
+- **The fight itself isn't fair to every Claude yet:** with no points, a Claude that fails often
+  wins 29% and one that mostly talks 38%, against about 52% for the rest. That breaks "never reward
+  working differently" before any tree is involved, and has to be fixed in the rules first.
+- **The page, after the user's first look:** PoE2-style planning (a click plans the chain to a node,
+  as far as the points reach; Undo, Cancel, Save; giving back is planned the same way), hover shows
+  a node, click only plans. Layout on orbits like PoE2 (the user: curves need a natural flow, not
+  random bends): a house is a ring with the keystone in the middle, arcs along an orbit, straight
+  spokes between orbits. Then (the user: not everything a circle, only the curves should follow each
+  other): nodes placed by hand, each link a curve that leaves a node the way its road already ran,
+  circles only now and then (one camp in the Scouts' lodge).
+- **In the full game the trees are much bigger** (several hundred nodes in all against about 100
+  points a year in), each house several rings and clusters joined by spokes.
+- **One house only is weak** in trees this small (best one-house builds are 15 to 60 points behind).
+- Hand tuning is slow (a run takes 9 minutes); the real trees need an automatic tuner like the
+  battle prototype's `check.js tune`.
 
 ## 4 · Out there
 
@@ -210,9 +281,13 @@ The Waves balance problem disappears with Waves.
 
 ## 9 · Open
 
-1. Is the daily limit per guild right, and how high?
+1. Is the daily limit per guild right, and how high? **Phase 1 (the user, 2026-12-22): no limit yet;**
+   measure how many places a real day takes, then set it with real numbers.
 2. Can the player lose a head of house, or are they there for good?
 3. Existing players: what does an old hero become? Suggestion: the guild's first head of house.
+   **Phase 1 (the user, 2026-12-22): only the user's account, side by side.** A per-player switch;
+   the colleague keeps the hero game and their hook until the core is proven. Old heroes are kept as
+   they are; the guild takes them over later (with staff).
 
 ### 9.1 Older plans to rethink (from `game-loop.md`)
 

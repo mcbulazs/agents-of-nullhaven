@@ -110,3 +110,20 @@ stop the receiver:
 cd ~/.claude && cp settings.json settings.json.bak-live-end && jq '.hooks |= (map_values(map(select(any(.hooks[]; .command | endswith("/live-hook.sh")) | not))) | with_entries(select(.value != [])))' settings.json.bak-live-end > settings.json
 cd ~/Projects/agents-of-nullhaven && docker compose --profile proto rm -sf live
 ```
+
+## The trees test (2026-12-22)
+
+`trees.html`, `js/trees.js` (the trees: town hall plus five houses, a node is one point),
+`js/guildfight.js` (the live test's fight driven by the trees' stats, an enemy strength, made-up
+Claudes) and `js/treepage.js` (the page): does a passive tree per building give different builds
+for different Claudes? Design in `docs/design/guild.md` 3.1. Nothing is saved; `pushes.js` and the
+live test are untouched.
+
+```bash
+docker compose run --rm -e N=80 -e BUDGETS=8,16,24 protocheck node treecheck.js   # ~9 min
+```
+
+`treecheck.js` grows a guild for each made-up Claude one node (or a short path to a big node) at a
+time, against an enemy that grows with it, and checks that the Claudes lean on different houses,
+that each Claude's build suits it better than the others' do, and that their best builds are about
+as strong. `../../tools/shot/proto-trees.mjs` is the page's smoke test.
