@@ -86,3 +86,29 @@ spends points, and has played a few days.
 - **G9 Switch on, deploy, measure:** the user's account switched, the public page hidden for guild
   players, deployed; a few real days; numbers (places a day, pushes, falls, picked nodes) into
   guild.md for the limit and loot design of phase 2.
+
+## Phase 1a results (2026-12-22)
+
+- **G1** (0702d9f): the fight in Go, matched beat for beat against 90 places the JS played; a fight
+  stored between any two events plays on the same.
+- **Gathering strength changed** (e4fcc0c): it used to grow only a quiet spell's own share (8% of a
+  push), so the Quiet tower's main nodes were worth about 1% of a push. Now "the blow after a quiet
+  spell X% harder". With no points nothing changes (every Claude still 51–56%).
+- **G3** (4e85096): the map in Go, matched against three seeds of 60 places taken each (every
+  choice, every reveal, every chunk in the order made). Stored and loaded again it goes on the same.
+- **G4** (ab09868), choices made while building:
+  - *Sessions at once:* each fights its own push (its own share left, gathered strength, marks,
+    fall) against the shared enemy and health. A place is decided when the fifth push **ends**; the
+    enemy falls only to that push's last blow. A push still open then is cut, and the rest of that
+    turn is a push at the next place (every finished turn is still one push).
+  - *Moving on* happens right after a decision, so the page always shows where the guild is going.
+    Pointing at a place turns the guild at once if no push has begun at the current one.
+  - *The map is loaded only when the guild moves on;* fighting reads only the stored state.
+  - *Kept small:* the last 600 beats of the open place, the last 20 decided places, 60 days of the
+    tally (places a day, pushes, falls, events: the numbers G9 measures).
+  - *Enemy strength:* 0.9 next to the hall, +0.05 per danger step (one step per 260 out). A
+    placeholder until real days are measured.
+- **G5** (988d11c): `POST /api/guild/event` takes `{"k","ok","s"}` only (unknown fields refused; `s`
+  must look like a hash, so a raw session id is refused), the machine's existing token and rate
+  limit, only for players with the guild on. `GET /guild/state` (the owner only) and
+  `GET /guild/stream` (server-sent events; a slow page misses news, never stalls a hook).
