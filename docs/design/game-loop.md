@@ -1,5 +1,8 @@
 # Agents of Nullhaven (AoN) · game loop (draft 2, 2026-12-19)
 
+> **2026-12-22:** a new core is being designed in `guild.md` (sessions are adventurers, the player is
+> the guild master, an endless map). This document describes the live game until that is built.
+
 **Name (user's pick, 2026-12-19): Agents of Nullhaven, AoN** (read as "eon": a game that never
 ends). Nullhaven is the realm: a haven built on *null*, a fantasy place with a quiet developer
 joke. The guilds' territories (3.4) lie in Nullhaven. The repo and code still say `tokenworks`

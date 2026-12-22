@@ -1,0 +1,244 @@
+# The guild: a new core (draft 1, 2026-12-22, being explored, nothing built)
+
+**The user's idea:** Claude sessions are adventurers, the player is the guild master, and loot isn't
+worn. It teaches the guild something: "an item is not a helmet, but your blacksmith learns to make
+better armour and every agent gets +8% health".
+
+**The test it has to pass (the user's):** if we removed Claude, the game would be different.
+
+If this is agreed it replaces, in `game-loop.md`: the single hero, classes, abilities, potions,
+worn items, the four encounter kinds and the personality (3.1, 3.2, 4.1, 5.1, 5.2).
+
+## 1 · In one line
+
+Your Claude sessions go out and fight with what they really do; what they bring home makes the guild
+better; you decide what kind of guild it is.
+
+## 2 · Adventurers
+
+- **A session is an adventurer**, with a name and a look. Its first prompt brings it to the guild.
+- No class, no buttons, no gear of its own. Its strength is the guild's strength, so a new session is
+  as strong as an old one, and opening more sessions gains nothing.
+- What really happens to it is remembered as **deeds**: "got back up after three failures", "went
+  through a hundred actions in one go". Deeds are its story, not power.
+- **Staff:** when a session ends, or any time you like, you can give its adventurer a post as head of
+  a house (3). Its best-known deed picks its trait. All traits are equally strong. Everyone else gets
+  a line in the guild book.
+
+## 3 · The guild: what you manage
+
+Five houses, each about something Claude really does:
+
+| House | Helps when Claude | Example discoveries |
+|---|---|---|
+| **Smithy** | does anything (enemies always hit back) | Better plate: +8% health for everyone |
+| **Weapon hall** | edits and runs things | Heavier heads: strikes +10% |
+| **Scouts' lodge** | reads and searches | Marked weak spots: the strike after a look hits harder |
+| **Infirmary** | fails, then recovers | Field bandages: getting back up heals |
+| **Quiet tower** | thinks or answers without tools | Gathered strength: the big blow hits harder |
+
+- **Discoveries** are the loot. Finding one again raises its rank.
+- **Slots** make it a choice: a house can only practise two discoveries at first, so you'll always
+  know more than you can use. Changing them is free, between places.
+- **Gold** comes from places and from selling discoveries you don't want. It buys house levels
+  (another slot, higher ranks).
+- **The ledger** is the page for tuning: over your last places, what hurt your adventurers most, and
+  how much each discovery really helped. This is where the micromanagement gets its feedback.
+
+The best guild is the one that fits *your* Claude. Someone whose Claude mostly talks things through
+needs the tower; someone whose Claude edits all day doesn't.
+
+## 4 · Out there
+
+- You set a route on the map (4.1), and each place shows which house its reward is for.
+- **A turn is one push** at that place. **Five pushes** from any of your sessions decide it, so one
+  long session and five short ones get there equally fast.
+- **Live:** the hook sends each action as it happens, and the adventurer does it on the lane.
+
+| Claude | The adventurer |
+|---|---|
+| gets a prompt | sets out |
+| reads, searches | looks for a weak spot |
+| edits, runs something | strikes |
+| fails a call | is hit hard |
+| succeeds after a failure | gets back up |
+| starts a subagent | is joined by an ally |
+| goes quiet | gathers strength |
+| finishes | lands the last blow and comes home |
+
+- **Size doesn't matter:** every push has the same total weight. In a long turn each action counts for
+  less than the one before, and the last blow makes up whatever a short turn is missing.
+- **Winning** a place gives gold and a pick of one of three discoveries. **Losing** gives half the
+  gold and the place stays; nothing else is lost.
+- **Nobody has to watch.** A won place shows a recap of a few seconds. Watching pays nothing extra.
+- **Limit:** 8 places a day for the whole guild; unused ones carry over a little. Turns past that
+  still show live, without loot.
+- **Claude idle:** you can tune houses, choose staff, spend gold and pick rewards. Nobody goes out.
+  That is on purpose: without Claude there is no adventure.
+
+### 4.1 The map: one big, endless land (the user, 2026-12-22: "big like the PoE2 endgame map")
+
+- **Endless and generated,** one per guild, from the guild's own seed. The guild hall is in the middle
+  and paths lead out in every direction. You drag and zoom. New land is made as you get near it.
+- **Further out is harder and pays better.** This replaces the three regions as a ladder.
+- **Lands:** the ground changes as you travel (green margin, old roads, marsh, ash, the null's edge).
+  A land sets the look, the enemies and which house's rewards are common there, so a direction is a choice.
+- **Fog (the user's picks):** you see **two steps** ahead of your land (one felt too small in the map
+  test): the place, its enemy and its reward. Land closed in by paths whose places you all see has no
+  fog inside. Everything is always there and the fog only covers it: paths run on into it, and at its
+  rim you can tell that a place stands there, not what it is. Landmarks further out show only as a silhouette, so there is always something to head for.
+- **Landmarks:**
+  - *Watchtower:* taking it clears a real circle around it, whether paths lead there or not (the user,
+    after counting steps looked wrong: one long road used up a step). About 30 places at the default
+    size. Towers stand about 6–8 steps apart.
+  - *Shrine:* a bonus for every place near it.
+  - *Stronghold:* rare and far out, ten pushes, a gatekeeper, the best discoveries.
+- **Enemy traits** are visible before you go: *Thick hide* (needs a weak spot found first),
+  *Relentless* (hits more often), *Cruel* (being knocked down hurts more). You change what the houses
+  practise, or go around.
+- **The route:** you line up places you can see, or point at a silhouette or into the fog, and the
+  adventurers work their way there place by place (Claude works while you're away). With no route,
+  they take the nearest open place. All sessions work on the same place.
+- **Won** land lights up for good. **Lost** places stay with the enemy.
+- **Pace:** at 8 places a day a guild takes about 40 in a work week, so landmarks must be close
+  enough to reach: the first watchtower within a day, the first stronghold in about a week.
+
+### 4.2 Generating and storing the map
+
+- **It must look scattered, never like a grid** (the user: "somewhat random", like PoE2). Chunks are
+  only invisible squares for making and storing land; nothing in them lines up.
+- **Places:** random points with a minimum distance between them, denser in some spots and thin in
+  others, about 30 to a chunk and usually one watchtower. New points also keep their distance from
+  places already made next door.
+- **Paths:** each place joins a few of its nearest neighbours, paths never cross, some are dropped so
+  there are loops, dead ends and detours. Everything in a chunk stays connected.
+- **Across borders (the user's rule):** when a chunk is made, join the nearest places on both sides.
+  Two or three pairs per border, not one, or every border becomes a visible bottleneck.
+- **When:** the server makes a chunk once held land is in it or in a chunk next to it (the 8 around),
+  so a watchtower never clears land that doesn't exist yet. Chunks must be wider than its radius
+  (now 800 against 450).
+- **Stored once made, never regenerated.** The generator will change with updates, and a stored chunk
+  keeps land the player has seen from changing. New rules apply to new land only.
+- **Three kinds of data, kept apart:**
+
+| What | Stored | Why |
+|---|---|---|
+| the land: places with their positions, paths, land type, enemy and trait, reward house | one row per guild and chunk, with the generator version | written once, only read after that |
+| progress: pushes, taken | one row per place that was touched | small, changes often |
+| fog, enemy strength | not stored | worked out from the taken places, the towers and the distance, so both can be tuned later |
+
+- **The browser gets only what the player may see:** places in sight, plus silhouettes without
+  details, plus the bare position and paths of the places right at the fog's rim. What stands there
+  never leaves the server. It loads the part on screen, chunk by chunk.
+
+### 4.3 Map test (2026-12-22, done; the user: "insane, it's good, I like it very much")
+
+A throwaway page: `proto/battle/worldmap.html` (generator `js/worldgen.js`, page `js/worldmap.js`), at
+http://192.168.0.20:8089/worldmap.html. No fights, no Claude, nothing saved. Checks: `docker compose run
+--rm protocheck node worldcheck.js` and `tools/shot/proto-worldmap.mjs`.
+
+Over 40 worlds of 81 chunks made in random order: every place can be reached and no paths cross. A
+chunk has about 30 places (6–64), 7% of places are dead ends, towers are about 7 steps apart and clear
+about 22 places, the first tower is 1–6 steps from the hall, the first stronghold 13–30.
+
+Added while building (Claude's choices, to be judged): holes in the ground where the null has eaten
+it, with nothing in them; one stronghold always placed about 2–3 days' march out.
+
+After the first look the user asked for: no fog inside closed-in land, two steps of sight, places that
+are always there under the fog, a round watchtower view (all done), and later more kinds of scenery
+than one tree. **Drawing it fast** (it lagged with 300 places taken, 11 frames a second): the fog is
+painted once and moved, not repainted every frame; zoomed out, scenery and emblems go, places become
+dots in their house's colour, and each chunk's
+roads and dots are one cached picture, like the tiles of an online map.
+
+**Lands by distance:** the user found that far out only one land existed (Null's Edge grew with
+distance without a limit). Now it levels off at about a third of the land and the other four share the
+rest evenly at any distance; `worldcheck.js` checks it.
+
+## 5 · A busy day, played through
+
+Modelled on a real day of one player (the exact numbers are left out here on purpose).
+
+**What Claude did:** one long session did most of the turns, a handful of others only a few each. Most
+turns were tiny (a few actions), a few were very long. Some used no tools at all. Failures were rare,
+and almost every time Claude got going again before the turn ended.
+
+**How it would play:**
+
+1. **Morning.** The first adventurer, call them Maren, heads for the Old Mill (reward: Smithy). One
+   short push, one without tools (a single gathered blow), one long one, two small ones. Five pushes:
+   the mill is taken. You pick *Better plate*: everyone +8% health.
+2. **Mid-morning.** Maren goes out for a very long push and is knocked down early, more than once, and
+   gets up every time. New deed: "wouldn't stay down". The ledger says most of the damage came from
+   ordinary blows, not from those falls.
+3. **Noon.** You own three Smithy discoveries and have two slots. Following the ledger, you pick two.
+4. **Afternoon.** The guild reaches the limit of 8 places. Later turns still show live, but bring
+   nothing.
+5. **Evening.** A few more adventurers came by; one went out once and left: a line in the guild book.
+
+## 6 · What real days teach
+
+- **Failures are rare** (a few percent of actions). They can't be the main danger. Enemies have to hit
+  back all the time, and a failure is the dramatic moment on top.
+- **Most turns are tiny.** One turn as a whole adventure would be over in seconds. That's why five
+  pushes make one place.
+- **One session can do most of the work,** so on many days there's one star and a few passers-by.
+  Opening many sessions must never be the better way to play.
+- **The limit needs tuning:** a very busy day passes it by far, a quiet one never reaches it.
+
+## 7 · Rule check
+
+- **Never a reason to work differently:** turn size, number of sessions and session age give nothing.
+  *Strain:* a turn that suits the houses goes a little better. Places are tuned against the player's
+  own usual mix, and a failure must cost on average what getting back up gives.
+- **Zero agent tokens:** background hooks only, nothing in Claude's context.
+- **Never a tracker:** the live view, the ledger and the guild book are on the owner's page only.
+  Colleagues see houses and staff.
+- **More data leaves the machine:** the type, time and success of each action, live. Still never
+  prompts, code, file names or commands. The privacy page changes and players are told first.
+
+## 8 · What stays and what goes
+
+| Stays | Changes | Goes |
+|---|---|---|
+| accounts, server, installer, deploy | hook: live events again (existed before step 1) | classes, ability, Nova, potions |
+| paths, fog and taken land as ideas | map: endless and generated, five pushes per place | worn items, passives |
+| lane art, region backdrops, hero and enemy sprites, tavern | fight engine: driven by events | the four kinds and their tuning |
+| the balance check as a method | item page becomes the houses | personality as a fight modifier, the handmade maps |
+
+The Waves balance problem disappears with Waves.
+
+## 9 · Open
+
+1. Is the daily limit per guild right, and how high?
+2. Can the player lose a head of house, or are they there for good?
+3. Existing players: what does an old hero become? Suggestion: the guild's first head of house.
+
+### 9.1 Older plans to rethink (from `game-loop.md`)
+
+**Decided** = the user's OK on 2026-12-22; the other rows are Claude's suggestions.
+
+| Plan | Problem now | Suggestion |
+|---|---|---|
+| Team guild, weekly world, raids (3.4) | the player is the guild now | **Decided:** an alliance of guilds; the raid is a stronghold attacked together |
+| Goals and pacing: levels 1-50, regions, paragon (5.0) | no hero to level | **Decided:** guild rank from land held, distance reached and house levels |
+| Retiring with a notice period (5.2) | no single hero to retire | **Decided:** abandoned for now (no retiring, farewells or reset) |
+| First session (4.2) | first cards from past turns, class pick | the last sessions arrive as the first adventurers; their turns take the first place |
+| Personality (3.2) | was a fight modifier | per adventurer, from its deeds; only for its look, story and staff trait |
+| Work report and trust (2) | one report per turn, counts only | **Decided:** live events; new privacy text; every player agrees again before their hook changes |
+| Fairness between agents (3.1, 8.6) | was calibrated on four shares | calibrate on the mix of live actions, per agent type |
+| Base (6) | the houses are the base | drop as a separate mode |
+| Dungeons, companion, PvP (6) | built around one hero | dungeons as map landmarks; drop the companion; PvP later or never |
+| Public hero page | shows a hero | shows the guild: houses, staff, taken land; no activity |
+| Colleague test and stop rule (10) | tests a game that will be replaced | prove the new core on the user first, then restart the test |
+| Heroes already made | nothing to carry over directly | the old hero becomes the first head of house |
+
+Unchanged: the setting (hired agents and a guild master fit even better), art style, tone, accounts,
+one central server, zero agent tokens, never a tracker.
+
+## 10 · Prove it first
+
+Before the refactor: a throwaway live page on the laptop. One adventurer driven by the real session,
+one place of five pushes, two houses with a few discoveries, a recap. A day or two beside normal work,
+then three questions: did you look at it without reminding yourself, did a failure feel like it
+happened to *your* Claude, and did you want to change the guild afterwards?

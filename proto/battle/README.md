@@ -80,3 +80,9 @@ Lessons from tuning (they apply to the real game):
   openings; quick heroes waste the single Nova). Parity per class × personality needs a small
   calibration table per kind. The real game will need the same, refit whenever content
   changes.
+
+## The endless map test (2026-12-22)
+
+`worldmap.html`, `js/worldgen.js` (the generator, pure), `js/worldmap.js` (the page): the map of
+`docs/design/guild.md` 4.1 and 4.2. Check: `docker compose run --rm protocheck node worldcheck.js`.
+Fonts in `art/ui/` are OFL (`fonts-OFL.txt`).
