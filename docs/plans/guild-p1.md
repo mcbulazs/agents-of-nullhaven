@@ -14,7 +14,8 @@ running untouched until the user ends it.
 ## Decided before planning (the user, 2026-12-22)
 
 - Only the user's account, by a per-player switch; the hero game, the colleague and their hook are
-  untouched. Old heroes are kept.
+  untouched. ~~Old heroes are kept.~~ Changed (the user, 2026-12-22, before G9): switching a
+  player to the guild deletes their hero (class, XP, region, items, passives, map); reports stay.
 - No daily place limit yet (measure first). Seasons refused. No retiring.
 - Trees: one per building, PoE2-like; guild level-ups give points (XP per level grows, no cap); you
   start with the town hall, whose tree unlocks the houses; nothing exclusive; respec costs gold.

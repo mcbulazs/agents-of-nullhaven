@@ -19,9 +19,27 @@ func (s *Store) GuildOn(ctx context.Context, playerID int64) (bool, error) {
 	return on, err
 }
 
-// SetGuildOn switches a player to the guild (or back; the guild is kept).
+// SetGuildOn switches a player to the guild (or back; the guild is kept). Switching on deletes
+// the hero (the user, 2026-12-22: the guild replaces it): class, XP, region, items, passives,
+// the map and its finds; and the public page goes. The hook's reports stay (they expire as ever).
 func (s *Store) SetGuildOn(ctx context.Context, playerID int64, on bool) error {
-	return s.expectOne(s.db.ExecContext(ctx, "UPDATE players SET guild = ? WHERE id = ?", on, playerID))
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := s.expectOne(tx.ExecContext(ctx, "UPDATE players SET guild = ? WHERE id = ?", on, playerID)); err != nil {
+			return err
+		}
+		if !on {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE players SET class = NULL, xp = 0, region = 0, public = 0 WHERE id = ?", playerID); err != nil {
+			return err
+		}
+		for _, t := range []string{"hero_items", "hero_passives", "card_results", "maps"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE player_id = ?", playerID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // GuildChunk is one stored chunk of a guild's map: its places as JSON.

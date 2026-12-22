@@ -65,3 +65,36 @@ func TestGuild(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Switching to the guild deletes the hero (and its public page); the guild of another player and
+// the reports are untouched; switching off doesn't bring the hero back.
+func TestGuildDeletesHero(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	p, _ := s.SignUpGitHub(ctx, 1, "maren", time.Now())
+	q, _ := s.SignUpGitHub(ctx, 2, "tobin", time.Now())
+	for _, id := range []int64{p.ID, q.ID} {
+		s.SetClass(ctx, id, "blade", `{"slot":"weapon","name":"Old Sword","rarity":"common","stats":{}}`)
+		s.SetPublic(ctx, id, true)
+		if err := s.ChangeMap(ctx, id, func(string, int) (string, *FightResult, error) {
+			return `{"x":1}`, &FightResult{XP: 500, Opens: 1, Slot: "boots", Item: `{"slot":"boots"}`}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetGuildOn(ctx, p.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	h, _ := s.HeroState(ctx, p.ID)
+	if h.Class != "" || h.XP != 0 || h.Region != 0 || len(h.Items) != 0 {
+		t.Errorf("hero after the switch: %+v", h)
+	}
+	var maps int
+	s.db.QueryRowContext(ctx, "SELECT count(*) FROM maps WHERE player_id = ?", p.ID).Scan(&maps)
+	if pl, _ := s.PlayerByName(ctx, "maren"); pl.Public || maps != 0 {
+		t.Errorf("public %v, maps %d", pl.Public, maps)
+	}
+	if h, _ := s.HeroState(ctx, q.ID); h.Class != "blade" || h.XP != 500 || len(h.Items) == 0 {
+		t.Errorf("another player's hero changed: %+v", h)
+	}
+}

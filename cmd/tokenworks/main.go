@@ -22,8 +22,9 @@ commands:
                          sign-in gets it); everyone else just signs in with GitHub
   players                list players: GitHub login, public or private hero, computers
   guild <player> [on|off]
-                         show or switch whether a player plays the guild instead of the hero
-                         (docs/plans/guild-p1.md; their hook needs the installer's --guild too)
+                         show or switch whether a player plays the guild instead of the hero;
+                         on DELETES the player's hero (class, XP, items, map). Their hook needs
+                         the installer's --guild too (docs/plans/guild-p1.md)
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only;
                          -db only with DEV=1: it lists every player's turns)
