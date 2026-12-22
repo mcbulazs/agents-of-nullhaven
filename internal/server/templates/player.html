@@ -125,7 +125,7 @@ It changes what you play, never how well you do.</p>
 
 {{else}}
 <h1>Account</h1>
-<nav class="sub"><a href="#computers">My computers</a><a href="#public">Public or private</a><a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
+<nav class="sub"><a href="#computers">My computers</a>{{if not .GuildOn}}<a href="#public">Public or private</a>{{end}}<a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
 <p class="warn"><b>Early test.</b> The game is changing fast: heroes, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
 <p class="dim">Signed in as @{{.Login}}.</p>
 <div class="stack">
@@ -135,9 +135,10 @@ It changes what you play, never how well you do.</p>
 <p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
 shows it only now (reload and it's gone: add another computer for a new one).</p>
 <p>Linux / macOS (needs jq and curl):</p>
-<pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}</pre>
+<pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}{{if .GuildOn}} --guild{{end}}</pre>
 <p>Windows (PowerShell):</p>
-<pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}</pre>
+<pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}{{if .GuildOn}} -Guild{{end}}</pre>
+{{if .GuildOn}}<p class="dim">With the guild switch the hook also sends each action as it happens: its kind, whether it worked and the session hashed on your computer (<a href="#data">My data</a>). Installing again on a computer that has the hook replaces it.</p>{{end}}
 </div>
 {{end}}
 {{if .Machines}}
@@ -156,7 +157,7 @@ hook there too, delete the three <code>tw-hook</code> entries from <code>~/.clau
 <form method="post" action="/hero/machines/new"><button class="primary">Add a computer</button></form>
 </div>
 
-<div class="note" id="public"><h2>Public or private</h2>
+{{if not .GuildOn}}<div class="note" id="public"><h2>Public or private</h2>
 <form method="post" action="/hero/public">
 <p><label><input type="checkbox" name="public" value="on"{{if .Public}} checked{{end}}> Show my hero to everyone</label>
 <button class="plain">Save</button></p>
@@ -166,7 +167,7 @@ and at <code>/h/{{.Name}}</code>. Never your map, counts, dates or computers. It
 moves once a week (on Mondays, from your turns before then), so it can't show when you work; after
 two weeks or more without turns it starts to fade as old reports are deleted. Off by default; off,
 that page is a 404.</p>
-</div>
+</div>{{end}}
 
 <div class="note" id="data"><h2>My data</h2>
 <p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), your hero's class, XP,

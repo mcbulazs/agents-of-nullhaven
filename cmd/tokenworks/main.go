@@ -21,6 +21,9 @@ commands:
                          keep a hero made before sign-in for a GitHub account (its first
                          sign-in gets it); everyone else just signs in with GitHub
   players                list players: GitHub login, public or private hero, computers
+  guild <player> [on|off]
+                         show or switch whether a player plays the guild instead of the hero
+                         (docs/plans/guild-p1.md; their hook needs the installer's --guild too)
   cards [-since DAY] [-db PATH] [-reports FILE]...
                          print encounter cards, kind shares and personality (db read-only;
                          -db only with DEV=1: it lists every player's turns)
@@ -53,6 +56,8 @@ func main() {
 		err = bindCmd(os.Args[2:])
 	case "players":
 		err = playersCmd(os.Args[2:])
+	case "guild":
+		err = guildCmd(os.Args[2:])
 	case "cards":
 		err = cardsCmd(os.Args[2:])
 	case "grant":

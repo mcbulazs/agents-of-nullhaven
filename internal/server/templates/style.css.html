@@ -232,7 +232,7 @@
 </nav>{{end}}
 <details class="menu"><summary>☰ {{.Name}}</summary><div class="drop">
   <a href="/hero/account">My computers</a>
-  <a href="/hero/account#public">Public or private</a>
+  {{if not .GuildOn}}<a href="/hero/account#public">Public or private</a>{{end}}
   <a href="/hero/account#data">My data</a>
   <a href="/hero/account#leave">Delete or leave</a>
   <a href="/hero/account#about">Who runs this</a>

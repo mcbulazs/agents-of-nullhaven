@@ -177,3 +177,9 @@ spends points, and has played a few days.
   slider and "Play 300 places" (real places decide now). Seen: gold piles up (36 after 60 made-up
   turns) with only giving back to spend it on; its use is still open (guild.md 3.1). On a phone
   the tree's labels are small.
+- **G9, the code** : `tokenworks guild <player> [on|off]` switches a player; a guild player's
+  `/hero` and `/hero/me` lead to `/guild` (the hero is kept, the account page stays), their public
+  page is a 404 and they're left off the start page's list, the account page drops "Public or
+  private", and its install commands carry `--guild` / `-Guild` with a line on what that sends.
+  Still to do by the user: deploy, switch the account on, install the hook with the switch on the
+  laptop and the PC, then a few real days measured.

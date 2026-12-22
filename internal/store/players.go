@@ -345,7 +345,7 @@ func (s *Store) SetPublic(ctx context.Context, playerID int64, public bool) erro
 
 // PublicPlayers lists the players whose hero is public, by name.
 func (s *Store) PublicPlayers(ctx context.Context) ([]Player, error) {
-	return s.queryPlayers(ctx, "WHERE public = 1 ORDER BY name")
+	return s.queryPlayers(ctx, "WHERE public = 1 AND guild = 0 ORDER BY name")
 }
 
 func (s *Store) expectOne(res sql.Result, err error) error {

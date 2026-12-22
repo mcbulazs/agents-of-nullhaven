@@ -149,6 +149,16 @@ func (s *Server) heroTab(tab string) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		// a guild player's game is the guild; the hero is kept, but only the account is shown
+		if tab != "account" {
+			if on, err := s.store.GuildOn(r.Context(), p.ID); err != nil {
+				s.internal(w, err)
+				return
+			} else if on {
+				http.Redirect(w, r, "/guild", http.StatusSeeOther)
+				return
+			}
+		}
 		s.renderHero(w, r, p, tab, func(pg *playerPage) { pg.Notice = doneNotice(r.URL.Query().Get("done")) })
 	}
 }
@@ -342,6 +352,13 @@ func (s *Server) getPublicHero(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := s.store.PlayerByName(r.Context(), name)
+	if err == nil && p.Public {
+		// a guild player has no public page (guild-p1: never a tracker)
+		var on bool
+		if on, err = s.store.GuildOn(r.Context(), p.ID); err == nil && on {
+			err = store.ErrNotFound
+		}
+	}
 	if err != nil || !p.Public {
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			slog.Error("public hero lookup failed", "err", err)
