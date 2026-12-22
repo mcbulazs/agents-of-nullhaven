@@ -598,7 +598,7 @@
    "kind": "s",
    "name": "Whetstones",
    "fx": {
-    "strike": 7
+    "strike": 9
    },
    "x": -0.8,
    "y": -0.9,
@@ -614,7 +614,7 @@
    "kind": "s",
    "name": "Balanced hafts",
    "fx": {
-    "strike": 7
+    "strike": 9
    },
    "x": -0.8,
    "y": -2,
@@ -631,7 +631,7 @@
    "kind": "n",
    "name": "Keen edges",
    "fx": {
-    "strike": 18
+    "strike": 23
    },
    "x": -2.1,
    "y": -2.4,
@@ -646,7 +646,7 @@
    "kind": "s",
    "name": "Drills",
    "fx": {
-    "chain": 3
+    "chain": 4
    },
    "x": -0.2,
    "y": -2.9,
@@ -663,7 +663,7 @@
    "kind": "n",
    "name": "Momentum",
    "fx": {
-    "chain": 6
+    "chain": 8
    },
    "x": -1.2,
    "y": -3.9,
@@ -678,7 +678,7 @@
    "kind": "s",
    "name": "Sparring",
    "fx": {
-    "strike": 4
+    "strike": 5
    },
    "x": 0.7,
    "y": -3.6,
@@ -694,7 +694,7 @@
    "kind": "k",
    "name": "Berserker",
    "fx": {
-    "strike": 40,
+    "strike": 52,
     "berserk": 1
    },
    "x": 1.2,
@@ -710,7 +710,7 @@
    "kind": "s",
    "name": "Opening cut",
    "fx": {
-    "first": 20
+    "first": 26
    },
    "x": 0.9,
    "y": -0.6,
@@ -727,8 +727,8 @@
    "kind": "n",
    "name": "Heavier heads",
    "fx": {
-    "first": 40,
-    "strike": 8
+    "first": 52,
+    "strike": 10
    },
    "x": 1,
    "y": -1.9,
@@ -743,7 +743,7 @@
    "kind": "s",
    "name": "Hired blades",
    "fx": {
-    "ally": 15
+    "ally": 20
    },
    "x": 2,
    "y": -0.8,
@@ -759,7 +759,7 @@
    "kind": "s",
    "name": "Bannermen",
    "fx": {
-    "ally": 10
+    "ally": 13
    },
    "x": 2.8,
    "y": -1.7,
@@ -775,8 +775,8 @@
    "kind": "n",
    "name": "Shield-brothers",
    "fx": {
-    "ally": 40,
-    "allyGuard": 50
+    "ally": 52,
+    "allyGuard": 65
    },
    "x": 2.9,
    "y": -3,
@@ -1015,7 +1015,7 @@
    "kind": "s",
    "name": "Warm stew",
    "fx": {
-    "regen": 1
+    "regen": 0.9
    },
    "x": -1.1,
    "y": -0.5,
@@ -1032,7 +1032,7 @@
    "kind": "n",
    "name": "Hot broth",
    "fx": {
-    "regen": 2
+    "regen": 1.8
    },
    "x": -2.2,
    "y": 0.1,
@@ -1047,7 +1047,7 @@
    "kind": "s",
    "name": "Herb garden",
    "fx": {
-    "low": 8
+    "low": 7
    },
    "x": -1.7,
    "y": -1.5,
@@ -1064,7 +1064,7 @@
    "kind": "n",
    "name": "Bitter tonic",
    "fx": {
-    "low": 20
+    "low": 18
    },
    "x": -3,
    "y": -1.6,
@@ -1096,7 +1096,7 @@
    "kind": "n",
    "name": "Last stand",
    "fx": {
-    "second": 15
+    "second": 13
    },
    "x": -2.8,
    "y": -3.3,
@@ -1111,7 +1111,7 @@
    "kind": "s",
    "name": "Grit",
    "fx": {
-    "grit": 10
+    "grit": 9
    },
    "x": -1,
    "y": -3.7,
@@ -1127,8 +1127,8 @@
    "kind": "k",
    "name": "Iron will",
    "fx": {
-    "fallGuard": 100,
-    "grit": 40,
+    "fallGuard": 89,
+    "grit": 36,
     "ironWill": 1
    },
    "x": -0.4,
@@ -1144,7 +1144,7 @@
    "kind": "s",
    "name": "Clean water",
    "fx": {
-    "regen": 0.5
+    "regen": 0.4
    },
    "x": 1,
    "y": -0.7,
@@ -1160,8 +1160,8 @@
    "kind": "s",
    "name": "Splints",
    "fx": {
-    "rise": 2,
-    "regen": 0.5
+    "rise": 1.8,
+    "regen": 0.4
    },
    "x": 1.5,
    "y": -1.7,
@@ -1178,8 +1178,8 @@
    "kind": "n",
    "name": "Field bandages",
    "fx": {
-    "regen": 1,
-    "rise": 6
+    "regen": 0.9,
+    "rise": 5
    },
    "x": 2.8,
    "y": -1.5,
@@ -1194,8 +1194,8 @@
    "kind": "s",
    "name": "Stretchers",
    "fx": {
-    "fallGuard": 20,
-    "armour": 1
+    "fallGuard": 18,
+    "armour": 0.9
    },
    "x": 1.7,
    "y": -2.9,
@@ -1211,7 +1211,7 @@
    "kind": "n",
    "name": "Smelling salts",
    "fx": {
-    "fallGuard": 60,
+    "fallGuard": 54,
     "armour": 3
    },
    "x": 2.2,

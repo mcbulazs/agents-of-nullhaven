@@ -120,3 +120,14 @@ spends points, and has played a few days.
   another. Left as known: news can reach the page out of order when two events land at once (the
   page reloads the state after a decided place); the guild page rebuilds the map's sight on every
   load (rate limited; cache it if a big guild makes it slow).
+- **G2 tuned** (time-boxed): `treetune.mjs` scaled the Weapon hall ×1.3 and the Infirmary ×0.89
+  (written into `js/trees.js`, rounded; `trees.json` regenerated). `treecheck.js` after it:
+  - no points: every Claude 48–53%;
+  - 24 points: all checks pass (every best build 80–90%, Claudes lean on different houses, a
+    Claude's own build suits it best, Better plate in 2 of 6);
+  - 8 and 16 points: **still off.** The measured days and the failer, growing node by node, walk
+    into the Infirmary (Hot broth, Bitter tonic: good per point early, nothing after) and win only
+    32–43% where the others win 76–90%. With the best build anyone found they'd be fine (the tuner's
+    score), so it's a trap in the tree's shape, not in the numbers: early Infirmary nodes need a
+    road onward, or less pull. To fix in the real, bigger trees; a real player also sees the tree,
+    unlike the greedy search.
