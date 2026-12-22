@@ -26,29 +26,3 @@ func TestTokenListHidesLastSeen(t *testing.T) {
 		t.Errorf("token list on a dev server:\n%s", s)
 	}
 }
-
-func TestCardsDBOnlyInDev(t *testing.T) {
-	t.Setenv("DEV", "")
-	err := cardsCmd([]string{"-db", t.TempDir() + "/x.db"})
-	if err == nil || !strings.Contains(err.Error(), "DEV=1") {
-		t.Errorf("cards -db without DEV: %v", err)
-	}
-}
-
-func TestFightlogSummary(t *testing.T) {
-	var out bytes.Buffer
-	err := summarize(&out, []string{
-		`{"kind":"waves","place":"top","cls":"bow","level":6,"win":true,"hpEnd":0.5,"t":60,"resolved":null}`,
-		`{"kind":"waves","place":"top","cls":"bow","level":7,"win":false,"t":40,"resolved":{"room":2}}`,
-		`not json`,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := out.String()
-	for _, want := range []string{"waves", "top", "L5-8", "50%", "class bow"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("summary lacks %q:\n%s", want, s)
-		}
-	}
-}

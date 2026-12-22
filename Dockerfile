@@ -16,10 +16,6 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tokenworks ./cmd/t
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/tokenworks /tokenworks
-# The battle prototype (phase A, throwaway), served at /proto/ (dev files left out).
-COPY --from=build /src/proto/battle/index.html /src/proto/battle/lane.html /src/proto/battle/gallery.html /src/proto/battle/painted.html /src/proto/battle/style.css /proto/
-COPY --from=build /src/proto/battle/js /proto/js
-COPY --from=build /src/proto/battle/art /proto/art
 VOLUME /data
 EXPOSE 8080
 ENTRYPOINT ["/tokenworks"]

@@ -200,7 +200,7 @@ func TestGuildPage(t *testing.T) {
 	e := newEnv(t)
 	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
 	p, _ := e.st.PlayerByName(context.Background(), "anna")
-	if rr := anna.do("GET", "/guild", ""); rr.Code != 303 || rr.Header().Get("Location") != "/hero" {
+	if rr := anna.do("GET", "/guild", ""); rr.Code != 303 || rr.Header().Get("Location") != "/account" {
 		t.Errorf("guild off: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	if rr := e.browser().do("GET", "/guild", ""); rr.Code != 303 || rr.Header().Get("Location") != "/" {
@@ -373,36 +373,23 @@ func TestGuildTrees(t *testing.T) {
 	save(cross, `{"taken":[]}`, 403)
 }
 
-// G9: a guild player's hero pages lead to the guild, its public page is gone, and the install
-// command switches the hook's guild mode on.
+// G9: a guild player's old hero addresses lead to the guild, and the account page shows the guild's tabs.
 func TestGuildPlayerPages(t *testing.T) {
 	e := newEnv(t)
 	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
 	p, _ := e.st.PlayerByName(context.Background(), "anna")
-	if err := e.st.SetPublic(context.Background(), p.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	if rr := e.browser().do("GET", "/h/anna", ""); rr.Code != 200 {
-		t.Fatalf("public hero before the guild: %d", rr.Code)
-	}
 	e.st.SetGuildOn(context.Background(), p.ID, true)
 	for _, path := range []string{"/hero", "/hero/me"} {
 		if rr := anna.do("GET", path, ""); rr.Code != 303 || rr.Header().Get("Location") != "/guild" {
 			t.Errorf("%s: %d %s", path, rr.Code, rr.Header().Get("Location"))
 		}
 	}
-	if rr := e.browser().do("GET", "/h/anna", ""); rr.Code != 404 {
-		t.Errorf("a guild player's public page: %d", rr.Code)
-	}
-	if ps, _ := e.st.PublicPlayers(context.Background()); len(ps) != 0 {
-		t.Errorf("a guild player listed as public: %v", ps)
-	}
-	rr := anna.do("GET", "/hero/account", "")
-	if rr.Code != 200 || strings.Contains(rr.Body.String(), `id="public"`) || !strings.Contains(rr.Body.String(), "Guild mode is on") {
+	rr := anna.do("GET", "/account", "")
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `href="/guild/buildings"`) {
 		t.Errorf("account page: %d", rr.Code)
 	}
-	rr = anna.do("POST", "/hero/machines/new", "")
-	if !strings.Contains(rr.Body.String(), " --guild</pre>") || !strings.Contains(rr.Body.String(), " -Guild</pre>") {
-		t.Errorf("install commands without the guild switch:\n%s", rr.Body)
+	rr = anna.do("POST", "/account/machines/new", "")
+	if !strings.Contains(rr.Body.String(), "install.sh | bash -s -- aoc_") {
+		t.Errorf("no install command:\n%s", rr.Body)
 	}
 }

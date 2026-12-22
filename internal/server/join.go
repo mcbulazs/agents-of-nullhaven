@@ -45,7 +45,7 @@ func (s *Server) base(r *http.Request) string {
 	return "http://localhost"
 }
 
-// postJoin trades a one-time install code (aoc_..., from the hero page) for a machine token
+// postJoin trades a one-time install code (aoc_..., from the account page) for a machine token
 // (shown once; only its hash is kept). Invite codes (aon_...) are for signing up in a
 // browser and are refused here with a pointer.
 func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +70,7 @@ func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !reInstall.MatchString(in.Code) {
 		if reCode.MatchString(in.Code) {
-			httpError(w, http.StatusBadRequest, "that's an invite: open it in a browser to sign in, then use Add a computer on your hero page")
+			httpError(w, http.StatusBadRequest, "that's an invite: open it in a browser to sign in, then use Add a computer on your account page")
 		} else {
 			httpError(w, http.StatusBadRequest, "bad code")
 		}
@@ -83,10 +83,10 @@ func (s *Server) postJoin(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusNotFound, "unknown install code")
 		return
 	case errors.Is(err, store.ErrInviteUsed):
-		httpError(w, http.StatusGone, "this install code was already used: make a new one on your hero page")
+		httpError(w, http.StatusGone, "this install code was already used: make a new one on your account page")
 		return
 	case errors.Is(err, store.ErrInviteExpired):
-		httpError(w, http.StatusGone, "this install code has expired: make a new one on your hero page")
+		httpError(w, http.StatusGone, "this install code has expired: make a new one on your account page")
 		return
 	case err != nil:
 		s.internal(w, err)

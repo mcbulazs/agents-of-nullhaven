@@ -399,9 +399,9 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 // guildPageCSP: the guild page runs its own scripts, fetches its state and listens to its stream.
 const guildPageCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
-var guildTmpl = template.Must(template.New("guild.html").Funcs(heroFuncs).
+var guildTmpl = template.Must(template.New("guild.html").Funcs(pageFuncs).
 	ParseFS(templates, "templates/guild.html", "templates/style.css.html"))
-var buildingsTmpl = template.Must(template.New("buildings.html").Funcs(heroFuncs).
+var buildingsTmpl = template.Must(template.New("buildings.html").Funcs(pageFuncs).
 	ParseFS(templates, "templates/buildings.html", "templates/style.css.html"))
 
 type guildPage struct {
@@ -431,7 +431,7 @@ func (s *Server) guildPageOf(tmpl *template.Template, tab string) http.HandlerFu
 			return
 		}
 		if !on {
-			http.Redirect(w, r, "/hero", http.StatusSeeOther)
+			http.Redirect(w, r, "/account", http.StatusSeeOther)
 			return
 		}
 		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)

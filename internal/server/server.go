@@ -37,13 +37,8 @@ type Server struct {
 	// Operator names who runs the server, on the public pages.
 	Operator string
 	// GitHub, if set and configured, is the sign-in; without it /login answers 503.
-	GitHub *ghauth.Client
-	// ProtoURL, if set, links the battle prototype from the player page.
-	ProtoURL string
-
+	GitHub                *ghauth.Client
 	joins, signins, pages *rate.Limiter // routes without a token, all clients together
-
-	mapMu sync.Mutex // changeMap
 
 	guildHub guildHub
 
@@ -61,7 +56,6 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
-	s.mux.HandleFunc("POST /api/reports", s.postReport)
 	s.mux.HandleFunc("POST /api/join", s.postJoin)
 	s.mux.HandleFunc("POST /api/guild/event", s.postGuildEvent)
 	s.mux.HandleFunc("GET /guild/state", s.getGuildState)
@@ -80,25 +74,14 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /login", s.getLogin)
 	s.mux.HandleFunc("GET /auth/github/callback", s.getCallback)
 	s.mux.HandleFunc("POST /logout", s.postLogout)
-	s.mux.HandleFunc("GET /hero", s.heroTab("map"))
-	s.mux.HandleFunc("GET /hero/me", s.heroTab("hero"))
-	s.mux.HandleFunc("GET /hero/world", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/hero", http.StatusSeeOther) // the map since step 10
-	})
-	s.mux.HandleFunc("POST /hero/scout", s.postScout)
-	s.mux.HandleFunc("GET /hero/account", s.heroTab("account"))
-	s.mux.HandleFunc("POST /hero/machines/new", s.postNewMachine)
-	s.mux.HandleFunc("POST /hero/machines/{id}/remove", s.postRemoveMachine)
-	s.mux.HandleFunc("POST /hero/public", s.postPublic)
-	s.mux.HandleFunc("GET /h/{name}", s.getPublicHero)
-	s.mux.HandleFunc("POST /hero/class", s.postClass)
-	s.mux.HandleFunc("POST /hero/passive", s.postPassive)
-	s.mux.HandleFunc("GET /hero/fight/{place}", s.getFight)
-	s.mux.HandleFunc("POST /hero/fight/{place}/result", s.postFightResult)
-	s.mux.HandleFunc("GET /fight/", s.serveFightFiles())
+	s.mux.HandleFunc("GET /account", s.getAccount)
+	s.mux.HandleFunc("POST /account/machines/new", s.postNewMachine)
+	s.mux.HandleFunc("POST /account/machines/{id}/remove", s.postRemoveMachine)
+	s.mux.HandleFunc("POST /account/leave", s.postLeave)
+	// the hero game's old addresses (gone, docs/plans/hero-removal.md) lead to the guild or the account
+	s.mux.HandleFunc("GET /hero", s.getOld)
+	s.mux.HandleFunc("GET /hero/", s.getOld)
 	s.mux.HandleFunc("GET /ui/v/", serveUI())
-	s.mux.HandleFunc("POST /hero/reports/delete", s.postDeleteReports)
-	s.mux.HandleFunc("POST /hero/leave", s.postLeave)
 	s.mux.HandleFunc("POST /api/events", s.dev(s.postEvent))
 	s.mux.HandleFunc("GET /debug", s.dev(s.getDebug))
 	s.mux.HandleFunc("GET /ws", s.dev(func(w http.ResponseWriter, r *http.Request) {

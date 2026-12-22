@@ -8,7 +8,7 @@ import (
 func TestServeUI(t *testing.T) {
 	h := serveUI()
 	for path, want := range map[string]int{
-		uiURL("wood.jpg"): 200, uiURL("portrait-bow.png"): 200, "/ui/v/old/wood.jpg": 200,
+		uiURL("wood.jpg"): 200, uiURL("parchment.jpg"): 200, "/ui/v/old/wood.jpg": 200,
 		"/ui/v/x/nope.png": 404, "/ui/v/x/": 404, "/ui/v/x/a/b.png": 404, "/ui/v/x/ui.go": 404,
 		uiURL("font-cinzel.woff2"): 200, uiURL("fonts-OFL.txt"): 404,
 	} {

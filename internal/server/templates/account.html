@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Account · {{.Name}} · Agents of Nullhaven</title>
+<style>{{template "css" .}}</style>
+</head>
+<body>
+{{template "top" .}}
+<main>
+{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
+<nav class="sub"><a href="#computers">My computers</a><a href="#data">My data</a><a href="#leave">Delete or leave</a><a href="#about">Who runs this</a></nav>
+<p class="warn"><b>Early test.</b> The game is changing fast: guilds, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
+{{if not .GuildOn}}<div class="note"><p style="margin:0"><b>The game is being rebuilt.</b> The hero game is gone, and you aren't in the
+test of the new one (the guild) yet. Your account and computers stay; nothing is played, and the server keeps nothing your hook
+sends. The server's operator will let you know when you can join.</p></div>{{end}}
+<p class="dim">Signed in as @{{.Login}}.</p>
+<div class="stack">
+<div class="note" id="computers"><h2>My computers</h2>
+{{if .Install}}
+<div id="install">
+<p><b>Run one of these on the computer you code on.</b> The code works once and for 1 hour; this page
+shows it only now (reload and it's gone: add another computer for a new one). Installing again on a
+computer that has the hook replaces it.</p>
+<p>Linux / macOS (needs jq and curl):</p>
+<pre>curl -fsSL {{.Base}}/install.sh | bash -s -- {{.Install}}</pre>
+<p>Windows (PowerShell):</p>
+<pre>&amp; ([scriptblock]::Create((irm {{.Base}}/install.ps1))) {{.Install}}</pre>
+<p class="dim">The hook sends each action of your Claude Code sessions as it happens: its kind, whether it worked and the
+session hashed on your computer (<a href="#data">My data</a>).</p>
+</div>
+{{end}}
+{{if .Machines}}
+<table>
+<tr><th>computer</th><th>joined</th><th>last heard from</th><th></th></tr>
+{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{when .LastSeen}}{{end}}</td>
+<td><form method="post" action="/account/machines/{{.ID}}/remove"><button class="plain">Remove</button></form></td></tr>
+{{end}}
+</table>
+<p class="dim">Remove stops a computer's token at once. To uninstall the hook there too, delete the <code>tw-hook</code>
+entries from <code>~/.claude/settings.json</code> (<code>%USERPROFILE%\.claude\settings.json</code> on Windows).</p>
+{{else if not .Install}}
+<p>Your Claude sessions are your guild's adventurers: add the computer you code on.</p>
+{{end}}
+<form method="post" action="/account/machines/new"><button class="primary">Add a computer</button></form>
+</div>
+
+<div class="note" id="data"><h2>My data</h2>
+<p>Everything the server holds about you: your name, your GitHub id and login, your computers (above), and your guild.</p>
+<p>Your hook sends each action as it happens (its kind, whether it worked and the session hashed on your computer;
+<a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">what exactly</a>).
+None of them is stored as such: each is played into your guild's fight. The server keeps your guild (buildings, map, the open
+place's last beats without times, the last 20 places and when they were decided), for each session a name, a count and when
+it was first and last seen, and daily totals of places, pushes, falls and actions for 60 days. Nobody else sees any of it.</p>
+</div>
+
+<div class="note" id="leave"><h2>Delete or leave</h2>
+<form method="post" action="/account/leave">
+<p><label><input type="checkbox" name="confirm" value="yes" required> I want to leave</label>
+<button class="danger">Leave and delete everything</button></p>
+<p class="dim" style="margin-bottom:0">Deletes your guild, computers, your GitHub id and login, and your sign-ins; your tokens stop working.</p>
+</form>
+</div>
+
+<div class="note" id="about"><h2>Who runs this</h2>
+<p style="margin-bottom:0">{{if .Operator}}This server is run by {{.Operator}}.{{else}}This server is run by a colleague.{{end}}
+It is a test among colleagues. The game has no page, list or command that shows anyone how much
+or when you work, and never will. Like any server owner, the operator could open the database
+itself; your guild (as above) is all it would find. Deleted data is overwritten in the
+database at once and is gone from its nightly backup copy within a day.</p>
+</div>
+</div>
+</main>
+</body>
+</html>

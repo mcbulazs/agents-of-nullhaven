@@ -59,9 +59,9 @@ func TestJoin(t *testing.T) {
 	if out.Machine != "anna-1" || !strings.HasPrefix(out.Token, "tw_") {
 		t.Fatalf("join answer = %+v", out)
 	}
-	// The token works for reports.
-	if rr := e.postReport(out.Token, with("machine", `"anna-1"`)); rr.Code != 200 {
-		t.Fatalf("report with the new token: %d %s", rr.Code, rr.Body)
+	// The token is known (the guild isn't on for anna: 403, not 401).
+	if rr := e.guildEvent(out.Token, gev("prompt", true)); rr.Code != 403 {
+		t.Fatalf("an action with the new token: %d %s", rr.Code, rr.Body)
 	}
 
 	expired := e.installCode("anna", -time.Minute)
@@ -74,7 +74,7 @@ func TestJoin(t *testing.T) {
 		{"used", `{"code":"` + code + `"}`, http.StatusGone, "already used"},
 		{"expired", `{"code":"` + expired + `"}`, http.StatusGone, "expired"},
 		{"unknown", `{"code":"aoc_zzzzzzzzzzzzzzzzzzzzzzzzzz"}`, 404, "unknown"},
-		{"invite", `{"code":"` + invite + `"}`, 400, "that's an invite: open it in a browser to sign in, then use Add a computer on your hero page"},
+		{"invite", `{"code":"` + invite + `"}`, 400, "that's an invite: open it in a browser to sign in, then use Add a computer on your account page"},
 		{"nonsense", `{"code":"nope"}`, 400, "bad code"},
 		{"extra field", `{"code":"` + code + `","x":1}`, 400, "bad code"},
 		{"too big", `{"code":` + strings.Repeat(" ", 2000) + `""}`, 413, ""},

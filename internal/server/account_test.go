@@ -97,7 +97,7 @@ func (b *browser) signIn() *httptest.ResponseRecorder {
 }
 
 // signedUp signs a GitHub account in for the player name (made first if new, then kept for
-// the login with ReserveForGitHub, as `tokenworks bind` does) and returns the browser.
+// the login with ReserveForGitHub) and returns the browser.
 func (e *env) signedUp(gh *fakeGitHub, name string, id int64, login string) *browser {
 	e.t.Helper()
 	if _, err := e.st.PlayerByName(context.Background(), name); err != nil {
@@ -109,7 +109,7 @@ func (e *env) signedUp(gh *fakeGitHub, name string, id int64, login string) *bro
 	gh.id, gh.login = id, login
 	b := e.browser()
 	rec := b.signIn()
-	if rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+	if rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		e.t.Fatalf("sign up %s: %d %s", name, rec.Code, rec.Body)
 	}
 	return b
@@ -161,73 +161,62 @@ func (e *env) inviteCode(name, code string, ttl time.Duration) {
 	}
 }
 
-func TestSignUpAndHero(t *testing.T) {
+func TestSignUpAndAccount(t *testing.T) {
 	e := newEnv(t)
 	e.srv.Dev = false
 	e.srv.Operator = "Op Erator"
-	e.srv.ProtoURL = "/proto/"
 	gh := e.github()
-	annaTok := e.join("anna") // her computer exists first; the invite later binds the hero
-	bobTok := e.join("bob")
+	annaTok := e.join("anna") // her computer exists first; signing up binds it
+	e.join("bob")
 	anna := e.signedUp(gh, "anna", 11, "anna-gh")
 	bob := e.signedUp(gh, "bob", 22, "bob-gh")
 
-	rec := anna.do("GET", "/hero", "")
-	body := rec.Body.String() + anna.do("GET", "/hero/account", "").Body.String()
-	if rec.Code != 200 || !strings.Contains(body, "The Ford") || !strings.Contains(body, "@anna-gh") || !strings.Contains(body, `action="/logout"`) {
-		t.Fatalf("empty hero page: %d\n%s", rec.Code, body)
-	}
-	if strings.Contains(body, "/p/") || strings.Contains(body, "pl_") {
-		t.Error("hero page still prints a page link")
-	}
-
-	for _, turn := range []string{"p-1", "p-2"} {
-		if rr := e.postReport(annaTok, strings.Replace(with("machine", `"anna-1"`), `"p-1"`, `"`+turn+`"`, 1)); rr.Code != 200 {
-			t.Fatalf("anna report: %d %s", rr.Code, rr.Body)
+	// not in the guild test: everything leads to the account page
+	for _, path := range []string{"/", "/hero", "/hero/me", "/hero/account", "/hero/fight/0.mill"} {
+		if rec := anna.do("GET", path, ""); rec.Code != 303 || rec.Header().Get("Location") != "/account" {
+			t.Errorf("GET %s: %d %s", path, rec.Code, rec.Header().Get("Location"))
 		}
 	}
-	if rr := e.postReport(bobTok, strings.Replace(with("machine", `"bob-1"`), `"a50df38e-1111"`, `"b0b5e55"`, 1)); rr.Code != 200 {
-		t.Fatalf("bob report: %d %s", rr.Code, rr.Body)
-	}
-
-	body = anna.do("GET", "/hero", "").Body.String() + anna.do("GET", "/hero/me", "").Body.String() + anna.do("GET", "/hero/account", "").Body.String()
-	for _, want := range []string{"anna's hero", "class=\"note pin quest k-Boss", "Op Erator", "/hero/fight/", "2 reports", `&#34;turn&#34;:&#34;p-2&#34;`, "anna-1"} {
+	rec := anna.do("GET", "/account", "")
+	body := rec.Body.String()
+	for _, want := range []string{"@anna-gh", `action="/logout"`, "Op Erator", "anna-1", "The game is being rebuilt"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("anna's page lacks %q", want)
+			t.Errorf("anna's account page lacks %q", want)
 		}
 	}
-	if strings.Contains(body, "b0b5e55") || strings.Contains(body, "bob") {
-		t.Error("anna's cookie shows bob's data")
+	if rec.Code != 200 || strings.Contains(body, "bob") || strings.Contains(body, `href="/hero`) {
+		t.Errorf("account page: %d\n%s", rec.Code, body)
 	}
-	if b := bob.do("GET", "/hero/me", "").Body.String() + bob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(b, "bob's hero") || !strings.Contains(b, "1 reports") || strings.Contains(b, "anna") {
+	if b := bob.do("GET", "/account", "").Body.String(); !strings.Contains(b, "bob-1") || strings.Contains(b, "anna") {
 		t.Error("bob's page is wrong")
 	}
-
-	// Old page links are gone.
-	for _, p := range []string{"/p/pl_nope", "/p/x", "/p/"} {
-		if rec := e.do("GET", p, ""); rec.Code != 404 {
-			t.Errorf("GET %s: %d, want 404", p, rec.Code)
+	// the hero game's pages and posts are gone
+	for _, path := range []string{"/h/anna", "/p/pl_nope", "/proto/", "/fight/v/x/fight.js"} {
+		if rec := e.do("GET", path, ""); rec.Code != 404 {
+			t.Errorf("GET %s: %d, want 404", path, rec.Code)
 		}
 	}
-
-	// Delete my reports: anna's go, bob's stay, anna can still post.
-	rec = anna.do("POST", "/hero/reports/delete", "")
-	if rec.Code != 303 || rec.Header().Get("Location") != "/hero/account?done=reports" {
-		t.Fatalf("delete reports: %d %v", rec.Code, rec.Header())
+	for _, path := range []string{"/hero/scout", "/hero/class", "/hero/public", "/hero/reports/delete", "/api/reports"} {
+		if rec := anna.do("POST", path, ""); rec.Code == 200 || rec.Code == 303 {
+			t.Errorf("POST %s: %d", path, rec.Code)
+		}
 	}
-	if body := anna.do("GET", "/hero/account?done=reports", "").Body.String(); !strings.Contains(body, "0 reports") || !strings.Contains(body, "are deleted") {
-		t.Error("reports still listed after delete")
+	// in the test: the guild
+	p, _ := e.st.PlayerByName(context.Background(), "anna")
+	e.st.SetGuildOn(context.Background(), p.ID, true)
+	if rec := anna.do("GET", "/", ""); rec.Header().Get("Location") != "/guild" {
+		t.Errorf("guild player's landing: %s", rec.Header().Get("Location"))
 	}
-	if body := bob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "1 reports") {
-		t.Error("bob's report went with anna's")
+	if body := anna.do("GET", "/account", "").Body.String(); strings.Contains(body, "being rebuilt") || !strings.Contains(body, `href="/guild/buildings"`) {
+		t.Error("a guild player's account page")
 	}
 
 	// Leave: needs the box ticked; then everything, the cookie and the token are gone.
-	if rec := anna.do("POST", "/hero/leave", ""); rec.Code != 400 {
+	if rec := anna.do("POST", "/account/leave", ""); rec.Code != 400 {
 		t.Fatalf("leave without confirm: %d", rec.Code)
 	}
 	old := anna.cookies[cookieLogin].Value
-	if rec := anna.do("POST", "/hero/leave", "confirm=yes"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Everything is deleted") {
+	if rec := anna.do("POST", "/account/leave", "confirm=yes"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Everything is deleted") {
 		t.Fatalf("leave: %d %s", rec.Code, rec.Body)
 	}
 	if _, ok := anna.cookies[cookieLogin]; ok {
@@ -235,13 +224,13 @@ func TestSignUpAndHero(t *testing.T) {
 	}
 	stale := e.browser()
 	stale.cookies[cookieLogin] = &http.Cookie{Name: cookieLogin, Value: old}
-	if rec := stale.do("GET", "/hero", ""); rec.Code != 303 {
+	if rec := stale.do("GET", "/account", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		t.Errorf("old cookie after leave: %d", rec.Code)
 	}
 	if _, err := e.st.PlayerByGitHubID(context.Background(), 11); err == nil {
 		t.Error("github id kept after leave")
 	}
-	if rr := e.postReport(annaTok, with("machine", `"anna-1"`)); rr.Code != 401 {
+	if rr := e.guildEvent(annaTok, gev("prompt", true)); rr.Code != 401 {
 		t.Errorf("token after leave: %d", rr.Code)
 	}
 }
@@ -253,11 +242,11 @@ func TestReturnVisitAndRename(t *testing.T) {
 	e.signedUp(gh, "anna", 11, "anna-old")
 	gh.login = "anna-new"
 	again := e.browser() // another browser
-	if rec := again.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+	if rec := again.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		t.Fatalf("return visit: %d %s", rec.Code, rec.Body)
 	}
-	if body := again.do("GET", "/hero/me", "").Body.String() + again.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "@anna-new") || !strings.Contains(body, "anna's hero") {
-		t.Errorf("hero after rename:\n%s", body)
+	if body := again.do("GET", "/account", "").Body.String(); !strings.Contains(body, "@anna-new") {
+		t.Errorf("account after rename:\n%s", body)
 	}
 	p, _ := e.st.PlayerByGitHubID(context.Background(), 11)
 	if p.GitHubLogin != "anna-new" {
@@ -271,20 +260,20 @@ func TestOpenSignUp(t *testing.T) {
 	gh := e.github()
 	ctx := context.Background()
 
-	// A new GitHub account gets a hero named after its login.
+	// A new GitHub account gets a player named after its login.
 	gh.id, gh.login = 99, "Stranger-Dev"
 	b := e.browser()
-	if rec := b.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+	if rec := b.signIn(); rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		t.Fatalf("new account: %d %s", rec.Code, rec.Body)
 	}
 	p, err := e.st.PlayerByGitHubID(ctx, 99)
-	if err != nil || p.Name != "stranger-dev" || p.GitHubLogin != "Stranger-Dev" || p.Public {
+	if err != nil || p.Name != "stranger-dev" || p.GitHubLogin != "Stranger-Dev" {
 		t.Fatalf("new player %+v %v", p, err)
 	}
-	if body := b.do("GET", "/hero/me", "").Body.String(); !strings.Contains(body, "stranger-dev's hero") {
-		t.Errorf("hero page:\n%s", body)
+	if body := b.do("GET", "/account", "").Body.String(); !strings.Contains(body, "@Stranger-Dev") {
+		t.Errorf("account page:\n%s", body)
 	}
-	// Signing in again keeps the same hero.
+	// Signing in again keeps the same player.
 	if rec := e.browser().signIn(); rec.Code != 303 {
 		t.Fatalf("again: %d", rec.Code)
 	}
@@ -302,8 +291,8 @@ func TestOpenSignUp(t *testing.T) {
 		t.Errorf("taken name: %q", p.Name)
 	}
 
-	// A hero kept for a login (tokenworks bind) is that account's, with its computers.
-	tok := e.join("bulazs")
+	// A player kept for a login (from before sign-in) is that account's, with its computers.
+	e.join("bulazs")
 	if err := e.st.ReserveForGitHub(ctx, "bulazs", "McBulazs"); err != nil {
 		t.Fatal(err)
 	}
@@ -313,16 +302,13 @@ func TestOpenSignUp(t *testing.T) {
 		t.Fatalf("bound: %d", rec.Code)
 	}
 	if p, _ := e.st.PlayerByGitHubID(ctx, 101); p.Name != "bulazs" || p.GitHubLogin != "mcbulazs" {
-		t.Errorf("kept hero: %+v", p)
+		t.Errorf("kept player: %+v", p)
 	}
-	if body := ob.do("GET", "/hero/account", "").Body.String(); !strings.Contains(body, "bulazs-1") {
-		t.Errorf("kept hero lost its computer:\n%s", body)
-	}
-	if rec := e.postReport(tok, with("machine", `"bulazs-1"`)); rec.Code != 200 {
-		t.Errorf("old machine after bind: %d", rec.Code)
+	if body := ob.do("GET", "/account", "").Body.String(); !strings.Contains(body, "bulazs-1") {
+		t.Errorf("kept player lost its computer:\n%s", body)
 	}
 	if err := e.st.ReserveForGitHub(ctx, "bulazs", "someone"); err != store.ErrAlreadyBound {
-		t.Errorf("reserve a bound hero: %v", err)
+		t.Errorf("reserve a bound player: %v", err)
 	}
 
 	// Invite links are gone.
@@ -407,14 +393,14 @@ func TestLogoutAndExpiry(t *testing.T) {
 	anna := e.signedUp(gh, "anna", 11, "anna-gh")
 	old := anna.cookies[cookieLogin].Value
 
-	if rec := e.do("GET", "/hero", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
-		t.Errorf("/hero without cookie: %d %v", rec.Code, rec.Header())
+	if rec := e.do("GET", "/account", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
+		t.Errorf("/account without cookie: %d %v", rec.Code, rec.Header())
 	}
-	// Signed in: / goes to the hero (non-dev).
-	if rec := anna.do("GET", "/", ""); rec.Code != 303 || rec.Header().Get("Location") != "/hero" {
+	// Signed in: / goes to the account (not in the guild test).
+	if rec := anna.do("GET", "/", ""); rec.Code != 303 || rec.Header().Get("Location") != "/account" {
 		t.Errorf("/ signed in: %d %v", rec.Code, rec.Header())
 	}
-	if rec := e.do("GET", "/", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `href="/login"`) || !strings.Contains(rec.Body.String(), "Signing in with GitHub makes your hero") {
+	if rec := e.do("GET", "/", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `href="/login"`) || !strings.Contains(rec.Body.String(), "Signing in with GitHub makes your account") {
 		t.Errorf("/ signed out: %d\n%s", rec.Code, rec.Body)
 	}
 
@@ -426,18 +412,18 @@ func TestLogoutAndExpiry(t *testing.T) {
 	}
 	stale := e.browser()
 	stale.cookies[cookieLogin] = &http.Cookie{Name: cookieLogin, Value: old}
-	if rec := stale.do("GET", "/hero", ""); rec.Code != 303 {
+	if rec := stale.do("GET", "/account", ""); rec.Code != 303 {
 		t.Errorf("old cookie after logout: %d", rec.Code)
 	}
 
 	// Expiry.
 	anna = e.browser()
 	anna.signIn() // known id, new login
-	if rec := anna.do("GET", "/hero", ""); rec.Code != 200 {
-		t.Fatalf("hero: %d", rec.Code)
+	if rec := anna.do("GET", "/account", ""); rec.Code != 200 {
+		t.Fatalf("account: %d", rec.Code)
 	}
 	e.now = e.now.Add(store.LoginTTL + time.Hour)
-	if rec := anna.do("GET", "/hero", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
+	if rec := anna.do("GET", "/account", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
 		t.Errorf("expired login: %d %v", rec.Code, rec.Header())
 	}
 }
@@ -446,7 +432,7 @@ func TestSameOrigin(t *testing.T) {
 	e := newEnv(t)
 	gh := e.github()
 	anna := e.signedUp(gh, "anna", 11, "anna-gh")
-	for _, path := range []string{"/logout", "/hero/reports/delete", "/hero/leave"} {
+	for _, path := range []string{"/logout", "/account/machines/new", "/account/leave"} {
 		body := "confirm=yes"
 		anna.origin = "https://evil.example"
 		if rec := anna.do("POST", path, body); rec.Code != 403 {
@@ -468,16 +454,16 @@ func TestSameOrigin(t *testing.T) {
 			t.Errorf("sec-fetch cross-site %s: %d", path, rec.Code)
 		}
 	}
-	// Nothing happened: still signed in with the hero.
+	// Nothing happened: still signed in.
 	anna.origin = "http://example.com"
-	if rec := anna.do("GET", "/hero", ""); rec.Code != 200 {
-		t.Fatalf("hero after refused posts: %d", rec.Code)
+	if rec := anna.do("GET", "/account", ""); rec.Code != 200 {
+		t.Fatalf("account after refused posts: %d", rec.Code)
 	}
 	// Sec-Fetch-Site same-origin without Origin is accepted.
-	req := e.req("POST", "/hero/reports/delete", "")
+	req := e.req("POST", "/account/machines/new", "")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.AddCookie(anna.cookies[cookieLogin])
-	if rec := e.serve(req); rec.Code != 303 {
+	if rec := e.serve(req); rec.Code != 200 {
 		t.Errorf("same-origin fetch metadata: %d", rec.Code)
 	}
 	// "Origin: null" is what Chrome and Firefox send on a same-origin form post from a page
@@ -485,8 +471,8 @@ func TestSameOrigin(t *testing.T) {
 	for _, c := range []struct {
 		site string
 		want int
-	}{{"same-origin", 303}, {"cross-site", 403}, {"same-site", 403}, {"", 403}} {
-		req := e.req("POST", "/hero/public", "public=on")
+	}{{"same-origin", 200}, {"cross-site", 403}, {"same-site", 403}, {"", 403}} {
+		req := e.req("POST", "/account/machines/new", "")
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Origin", "null")
 		if c.site != "" {
@@ -498,7 +484,7 @@ func TestSameOrigin(t *testing.T) {
 		}
 	}
 	// A POST without a login does nothing.
-	if rec := e.browser().do("POST", "/hero/leave", "confirm=yes"); rec.Code != 303 {
+	if rec := e.browser().do("POST", "/account/leave", "confirm=yes"); rec.Code != 303 {
 		t.Errorf("leave without login: %d", rec.Code)
 	}
 }
@@ -549,7 +535,7 @@ func TestLoginCookieSlides(t *testing.T) {
 	tok := anna.cookies[cookieLogin].Value
 	for _, day := range []int{20, 40, 60} {
 		e.now = e.now.Add(20 * 24 * time.Hour)
-		rec := anna.do("GET", "/hero", "")
+		rec := anna.do("GET", "/account", "")
 		if rec.Code != 200 {
 			t.Fatalf("day %d: hero %d", day, rec.Code)
 		}
@@ -565,7 +551,7 @@ func TestLoginCookieSlides(t *testing.T) {
 		}
 	}
 	// A signed-out visit sets no login cookie.
-	for _, c := range e.do("GET", "/hero", "").Result().Cookies() {
+	for _, c := range e.do("GET", "/account", "").Result().Cookies() {
 		if c.Name == cookieLogin {
 			t.Error("login cookie set for a signed-out visitor")
 		}

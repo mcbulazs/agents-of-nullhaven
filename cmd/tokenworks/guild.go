@@ -30,9 +30,9 @@ func guildCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	state := "off (plays the hero)"
+	state := "off (not in the test: nothing is played)"
 	if on {
-		state = "on (plays the guild; the hero was deleted when it was switched on)"
+		state = "on (plays the guild)"
 	}
 	fmt.Printf("%s: guild %s\n", p.Name, state)
 	return nil

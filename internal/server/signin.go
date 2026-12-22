@@ -27,7 +27,7 @@ const (
 
 const shortCookieAge = 600 // seconds: the state cookie
 
-var msgTmpl = template.Must(template.New("msg").Funcs(heroFuncs).Parse(`<!DOCTYPE html>
+var msgTmpl = template.Must(template.New("msg").Funcs(pageFuncs).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -197,7 +197,7 @@ func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case errors.Is(err, store.ErrNotFound):
-		// Open sign-up: the first sign-in makes the hero.
+		// Open sign-up: the first sign-in makes the player.
 		p, err = s.store.SignUpGitHub(ctx, u.ID, u.Login, s.now().UTC())
 		if err != nil {
 			s.internalPage(w, err)
@@ -211,7 +211,7 @@ func (s *Server) getCallback(w http.ResponseWriter, r *http.Request) {
 		s.internalPage(w, err)
 		return
 	}
-	http.Redirect(w, r, "/hero", http.StatusSeeOther)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // startLogin makes a login for the player and sets its cookie.

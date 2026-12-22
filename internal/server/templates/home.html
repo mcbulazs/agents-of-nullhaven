@@ -5,39 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Agents of Nullhaven</title>
-<style>{{template "css"}}
-  .gate { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }
-  .gate .heroes { display: flex; align-items: flex-end; gap: 0; }
-  .gate .heroes img { height: 150px; margin-left: -18px; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); }
-  @media (max-width: 640px) { .gate { grid-template-columns: 1fr; } .gate .heroes { justify-content: center; } .gate .heroes img { height: 110px; } }
-</style>
+<style>{{template "css"}}</style>
 </head>
 <body>
 {{template "plaintop" .}}
 <main>
-<p class="warn"><b>Early test.</b> The game is changing fast: heroes, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
-<div class="note pin gate" style="margin-top: 22px">
-<div>
+<p class="warn"><b>Early test.</b> The game is changing fast: guilds, maps and all their data may be wiped at any time, without notice. Play for fun and feedback, not to keep anything.</p>
+<div class="note pin" style="margin-top: 22px">
 <h1 style="color: var(--ink); text-shadow: none">Agents of Nullhaven</h1>
-<p>A small game you play with your coding agent: each turn your agent finishes scouts
-a new place on your hero's map, and you decide where to go and what to fight.</p>
+<p>A small game you play with your coding agent: your Claude Code sessions are the adventurers
+of your guild. What they do, they do on the lane, live, while you build the guild and choose
+where it goes on an endless map.</p>
 <p><a href="/login" class="btn primary">Sign in with GitHub</a></p>
-<p class="dim" style="margin-bottom:0">New here? Signing in with GitHub makes your hero. The game keeps your GitHub
+<p class="dim" style="margin-bottom:0">New here? Signing in with GitHub makes your account. The game keeps your GitHub
 account's numeric id and user name, nothing else from GitHub (no email, no repositories, no
 access token). Leave and delete everything from your account page at any time.</p>
 </div>
-<div class="heroes"><img src="{{ui "portrait-blade.png"}}" alt=""><img src="{{ui "portrait-bow.png"}}" alt=""><img src="{{ui "portrait-spark.png"}}" alt=""></div>
-</div>
-{{if .Heroes}}<h2>Heroes</h2>
-<div class="note"><ul style="margin:0">{{range .Heroes}}<li><a href="/h/{{.}}">{{.}}</a></li>{{end}}</ul></div>
-{{end}}
 <h2>What it knows about you</h2>
 <div class="note">
-<p>The hook sends one small report per finished agent turn: counts and kinds of tool calls,
-failures, subagents and token counts. Never prompts, answers, file paths, commands, tool names
-or output. <a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">The
-report, field by field.</a> Reports are deleted 30 days after the turn; your account page lists every
-one and has a button to delete them. Nobody else sees your turns, ever.</p>
+<p>The hook sends each action of your Claude Code sessions as it happens: its kind (a look, a
+strike, a failure…), whether it worked, and the session hashed on your computer. Never prompts,
+answers, file paths, commands, tool names or output.
+<a href="https://github.com/mcbulazs/agents-of-nullhaven/blob/main/docs/design/work-report.md">What
+it sends, field by field.</a> Nobody else sees your guild, ever.</p>
 {{if .Operator}}<p class="dim" style="margin-bottom:0">This server is run by {{.Operator}}.</p>{{end}}
 </div>
 </main>
