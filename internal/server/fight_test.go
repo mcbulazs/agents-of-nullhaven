@@ -351,7 +351,8 @@ func TestUpgradeFromCards(t *testing.T) {
 	defer db.Close()
 	for _, q := range []string{
 		`INSERT INTO card_results SELECT p.id, r.session, r.turn, 1 FROM reports r, players p WHERE p.name = 'anna' AND r.turn IN ('u-13', 'u-14', 'u-15')`,
-		"DROP TABLE maps", "PRAGMA user_version = 9"} {
+		"DROP TABLE maps", "DROP TABLE guild_chunks", "DROP TABLE guilds", "ALTER TABLE players DROP COLUMN guild",
+		"PRAGMA user_version = 9"} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(q, err)
 		}

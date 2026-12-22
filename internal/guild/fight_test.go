@@ -60,7 +60,7 @@ func TestFightMatchesJS(t *testing.T) {
 		var got [][]any
 		for _, e := range fx.Events {
 			k, ok := event(e)
-			for _, b := range f.Play(k, ok) {
+			for _, b := range f.Play("", k, ok) {
 				got = append(got, row(b))
 			}
 		}
@@ -87,7 +87,7 @@ func TestFightSurvivesStoring(t *testing.T) {
 		b := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
 		for _, e := range fx.Events {
 			k, ok := event(e)
-			a.Play(k, ok)
+			a.Play("", k, ok)
 			raw, err := json.Marshal(b)
 			if err != nil {
 				t.Fatal(err)
@@ -97,7 +97,7 @@ func TestFightSurvivesStoring(t *testing.T) {
 				t.Fatal(err)
 			}
 			b = &c
-			b.Play(k, ok)
+			b.Play("", k, ok)
 		}
 		if a.Result != b.Result || a.HP != b.HP || a.Foe != b.Foe || a.N != b.N {
 			t.Errorf("place %d: stored %v/%v/%v, kept %v/%v/%v", i, b.Result, b.HP, b.Foe, a.Result, a.HP, a.Foe)
@@ -110,10 +110,51 @@ func TestFightDecided(t *testing.T) {
 	fx := loadFights(t)[0]
 	f := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
 	for _, e := range fx.Events {
-		f.Play(event(e))
+		k, ok := event(e)
+		f.Play("", k, ok)
 	}
 	hp := f.HP
-	if b := f.Play(Strike, true); len(b) != 0 || f.HP != hp {
+	if b := f.Play("", Strike, true); len(b) != 0 || f.HP != hp {
 		t.Error("a decided place still plays")
+	}
+}
+
+// Two sessions at once: each fights its own push against the same enemy with the same health,
+// and the place is decided when the fifth push ends, whoever ends it.
+func TestFightTogether(t *testing.T) {
+	f := NewFight(Stats{}, Cruel, 0.5, 7)
+	turn := []string{Prompt, Look, Strike, Strike, End}
+	var pushes []int
+	for round := 0; f.Result == ""; round++ {
+		// a and b interleave; a starts every turn, b only every other round
+		for i, k := range turn {
+			for _, b := range f.Play("a", k, true) {
+				if b.B == "out" {
+					pushes = append(pushes, b.Push)
+				}
+			}
+			if round%2 == 0 && f.Result == "" {
+				for _, b := range f.Play("b", turn[i], i != 2) {
+					if b.B == "out" {
+						pushes = append(pushes, b.Push)
+					}
+				}
+			}
+		}
+		if round > 10 {
+			t.Fatal("never decided")
+		}
+	}
+	if f.Ended != Pushes || len(f.Open) != 0 {
+		t.Errorf("decided with %d pushes ended, %d open", f.Ended, len(f.Open))
+	}
+	for i, n := range pushes {
+		if n != i+1 {
+			t.Errorf("push numbers %v", pushes)
+			break
+		}
+	}
+	if f.Result != "won" {
+		t.Errorf("a weak enemy: %s, foe %.1f", f.Result, f.Foe)
 	}
 }

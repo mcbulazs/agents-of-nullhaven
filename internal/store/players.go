@@ -155,7 +155,7 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 			return err
 		}
 		// Foreign keys are on, but delete explicitly rather than lean on CASCADE.
-		for _, t := range []string{"logins", "install_codes", "invites", "card_results", "hero_items", "hero_passives"} {
+		for _, t := range []string{"logins", "install_codes", "invites", "card_results", "hero_items", "hero_passives", "guilds", "guild_chunks"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE player_id = ?", playerID); err != nil {
 				return err
 			}

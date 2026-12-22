@@ -1,0 +1,248 @@
+package guild
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+)
+
+// server keeps a guild the way the real one will: the state as JSON, the map as stored chunks,
+// both loaded for every event and saved after it.
+type server struct {
+	t      *testing.T
+	state  []byte
+	chunks map[[2]int][]byte
+	loads  int
+}
+
+func newServer(t *testing.T, seed uint32) *server {
+	b, _ := json.Marshal(NewState(seed))
+	return &server{t: t, state: b, chunks: map[[2]int][]byte{}}
+}
+
+func (s *server) change(fn func(st *State, world func() (*World, error)) error) error {
+	var st State
+	if err := json.Unmarshal(s.state, &st); err != nil {
+		s.t.Fatal(err)
+	}
+	var w *World
+	world := func() (*World, error) {
+		if w == nil {
+			s.loads++
+			var stored []*Chunk
+			for _, b := range s.chunks {
+				var c Chunk
+				if err := json.Unmarshal(b, &c); err != nil {
+					return nil, err
+				}
+				stored = append(stored, &c)
+			}
+			w = NewWorld(st.Seed, DefaultWorld, stored)
+		}
+		return w, nil
+	}
+	if err := fn(&st, world); err != nil {
+		return err
+	}
+	if w != nil {
+		for k := range w.Touched {
+			b, _ := json.Marshal(w.GetChunk(k[0], k[1]))
+			s.chunks[k] = b
+		}
+	}
+	s.state, _ = json.Marshal(&st)
+	return nil
+}
+
+func (s *server) get() State {
+	var st State
+	json.Unmarshal(s.state, &st)
+	return st
+}
+
+var day = time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+
+// turn plays one turn of an adventurer and returns what was decided in it.
+func (s *server) turn(adv string, kinds ...string) []*Decided {
+	var out []*Decided
+	for _, k := range append(append([]string{Prompt}, kinds...), End) {
+		ok := true
+		if k == "fail" {
+			k, ok = Strike, false
+		}
+		if err := s.change(func(st *State, world func() (*World, error)) error {
+			o, err := st.Event(adv, k, ok, day, world)
+			if o.Decided != nil {
+				out = append(out, o.Decided)
+			}
+			return err
+		}); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	return out
+}
+
+func TestGuildPlays(t *testing.T) {
+	s := newServer(t, 20261222)
+	var decided []*Decided
+	for i := 0; i < 60; i++ {
+		decided = append(decided, s.turn("a", Look, Strike, Quiet, Strike, Other, Strike)...)
+	}
+	st := s.get()
+	if len(decided) != 12 || st.Tally.Pushes != 60 || st.Tally.Won+st.Tally.Lost != 12 {
+		t.Fatalf("60 turns: %d decided, tally %+v", len(decided), st.Tally)
+	}
+	if st.Tally.Won == 0 || len(st.Held) != st.Tally.Won {
+		t.Errorf("won %d, held %v", st.Tally.Won, st.Held)
+	}
+	xp := 0
+	for _, d := range decided {
+		xp += d.XP
+	}
+	got := st.XP
+	for l := 1; l < st.Level; l++ {
+		got += XPNeeded(l)
+	}
+	if got != xp || st.Level < 3 || st.Points() != st.Level-1 {
+		t.Errorf("xp %d in, level %d with %d xp: %d; points %d", xp, st.Level, st.XP, got, st.Points())
+	}
+	if st.Tally.Days["2026-12-22"] != 12 || len(st.Adventurers) != 1 || st.Adventurers["a"].Pushes != 60 {
+		t.Errorf("tally %+v, adventurers %+v", st.Tally, st.Adventurers)
+	}
+	if st.Place == nil || st.Place.Fight.Opened != 0 {
+		t.Error("the next place should be waiting, untouched")
+	}
+	// fights don't load the map; only moving on does
+	if s.loads > 13 {
+		t.Errorf("the map was loaded %d times for 12 places", s.loads)
+	}
+}
+
+func TestGuildLostPlaceStays(t *testing.T) {
+	s := newServer(t, 1)
+	s.change(func(st *State, world func() (*World, error)) error {
+		st.Event("a", Prompt, true, day, world)
+		st.Place.Fight.Tier, st.Place.Fight.HP = 5, 1 // hopeless
+		return nil
+	})
+	first := s.get().Place.ID
+	d := s.turn("a", "fail", Strike)
+	if len(d) != 1 || d[0].Won || d[0].XP != XPFor(1, false) || s.get().Place.ID != first {
+		t.Fatalf("%+v, now at %s (was %s)", d, s.get().Place.ID, first)
+	}
+}
+
+func TestGuildTarget(t *testing.T) {
+	s := newServer(t, 3735928559)
+	s.turn("a", Strike)
+	var far string
+	s.change(func(st *State, world func() (*World, error)) error {
+		w, _ := world()
+		r := st.Realm(w)
+		for _, id := range r.SeenIDs() {
+			if !r.Held[id] && !r.Open(w.Place(id)) {
+				far = id
+			}
+		}
+		if err := st.SetTarget("nowhere", w); err == nil {
+			t.Error("an unknown place can be aimed at")
+		}
+		// a push has begun here, so the guild stays until the place is decided
+		was := st.Place.ID
+		if err := st.SetTarget(far, w); err != nil || st.Place.ID != was {
+			t.Errorf("%v, moved to %s", err, st.Place.ID)
+		}
+		return nil
+	})
+	for i := 0; i < 4; i++ {
+		s.turn("a", Strike)
+	}
+	st := s.get()
+	s.change(func(st *State, world func() (*World, error)) error {
+		w, _ := world()
+		if want := st.Realm(w).Toward(w.Place(far)); want == nil || st.Place.ID != want.ID {
+			t.Errorf("moved to %s, not toward %s", st.Place.ID, far)
+		}
+		return nil
+	})
+	if st.Target != far {
+		t.Errorf("target %q", st.Target)
+	}
+}
+
+func TestGuildTrees(t *testing.T) {
+	st := NewState(1)
+	if err := st.SaveTrees([]string{"h1"}); !errors.Is(err, ErrTrees) {
+		t.Error("a node with no points")
+	}
+	st.Level, st.Gold = 4, 3
+	if err := st.SaveTrees([]string{"h1", "u_smithy", "s1"}); err != nil || st.Points() != 0 || st.Stats()["hp"] != 9 {
+		t.Fatalf("%v, points %d, stats %v", err, st.Points(), st.Stats())
+	}
+	if err := st.SaveTrees([]string{"h1", "s1"}); !errors.Is(err, ErrTrees) {
+		t.Error("a build that doesn't hang together")
+	}
+	if err := st.SaveTrees([]string{"h1"}); !errors.Is(err, ErrTrees) || st.Gold != 3 {
+		t.Errorf("giving back two costs 4 gold, there are 3: %v, gold %d", err, st.Gold)
+	}
+	if err := st.SaveTrees([]string{"h1", "u_smithy"}); err != nil || st.Gold != 1 {
+		t.Errorf("%v, gold %d", err, st.Gold)
+	}
+	// changes count from the next place
+	s := newServer(t, 1)
+	s.change(func(st *State, world func() (*World, error)) error {
+		st.Event("a", Prompt, true, day, world)
+		st.Level = 2
+		if err := st.SaveTrees([]string{"h1"}); err != nil || st.Place.Fight.S["hp"] != 0 {
+			t.Errorf("%v %v", err, st.Place.Fight.S)
+		}
+		return nil
+	})
+}
+
+func TestGuildTogether(t *testing.T) {
+	s := newServer(t, 7)
+	// two sessions interleave: every action of a is followed by one of b
+	a := []string{Prompt, Look, Strike, Strike, End}
+	for round := 0; round < 5; round++ {
+		for i := range a {
+			for _, adv := range []string{"a", "b"} {
+				if err := s.change(func(st *State, world func() (*World, error)) error {
+					_, err := st.Event(adv, a[i], true, day, world)
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	st := s.get()
+	// a's push ends the first place in round 3; b's push there is cut, and the rest of b's turn
+	// is a push at the next place: 6 pushes begun at the first, 5 at the second
+	if st.Tally.Pushes != 11 || st.Tally.Won+st.Tally.Lost != 2 || len(st.Adventurers) != 2 {
+		t.Fatalf("tally %+v, %d adventurers", st.Tally, len(st.Adventurers))
+	}
+	if st.Adventurers["a"].Name == st.Adventurers["b"].Name {
+		t.Error("two adventurers with one name")
+	}
+}
+
+func TestAdventurerNames(t *testing.T) {
+	taken := map[string]bool{}
+	for i := 0; i < 500; i++ {
+		n := AdventurerName(string(rune('a'+i%26))+string(rune(i)), taken)
+		if taken[n] {
+			t.Fatalf("%s twice", n)
+		}
+		taken[n] = true
+	}
+}
+
+func TestGuildBadEvent(t *testing.T) {
+	st := NewState(1)
+	if _, err := st.Event("a", "rm -rf", true, day, nil); err == nil {
+		t.Error("an unknown kind was played")
+	}
+}
