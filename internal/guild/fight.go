@@ -12,6 +12,8 @@ import "math"
 // Pushes is how many pushes (finished turns) decide a place.
 const Pushes = 5
 
+const maxOpen = 16 // pushes open at once
+
 // Tuning of the fight (guildfight.js T). A push always weighs 1: each action spends a share of
 // what's left, a quiet spell a smaller one, the last blow the rest; the enemy answers in the same
 // shares.
@@ -152,7 +154,8 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	hitFoe := func(n float64, last bool) {
 		f.FoeRaw -= n
 		floor := 2.0
-		if last && f.Ended == Pushes-1 { // the enemy falls only to the last blow of the deciding push
+		// once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
+		if last && f.Ended == Pushes-1 || f.Foe == 0 { // the enemy falls only to the last blow of the deciding push
 			floor = 0
 		}
 		f.Foe = math.Max(floor, f.FoeRaw)
@@ -249,6 +252,15 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	}
 
 	if p == nil {
+		if len(f.Open) >= maxOpen { // a session that never finished its turn gives way
+			oldest := ""
+			for a, q := range f.Open {
+				if oldest == "" || q.Num < f.Open[oldest].Num {
+					oldest = a
+				}
+			}
+			delete(f.Open, oldest)
+		}
 		f.Opened++
 		p = &Push{Num: f.Opened, Left: 1}
 		f.Open[adv] = p

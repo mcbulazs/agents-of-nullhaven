@@ -56,7 +56,8 @@ export function play(f, k, ok = true) {
     if (f.hp === 0) f.result = "lost";
     return n;
   };
-  const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max(last && f.push === PUSHES ? 0 : 2, f.foeRaw); };
+  // once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
+  const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max((last && f.push === PUSHES) || f.foe === 0 ? 0 : 2, f.foeRaw); };
   // the two sides trade at the same time: an answer to a blow meets the enemy halfway through it,
   // so one big blow and many small ones wound it the same (else a turn without tools is hit at full strength)
   let mid = null;

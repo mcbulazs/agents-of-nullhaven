@@ -2,6 +2,7 @@ package guild
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"strings"
@@ -156,5 +157,39 @@ func TestFightTogether(t *testing.T) {
 	}
 	if f.Result != "won" {
 		t.Errorf("a weak enemy: %s, foe %.1f", f.Result, f.Foe)
+	}
+}
+
+// Thorns in the answer to the last blow don't stand a beaten enemy up again (review, 2026-12-22):
+// with a guild that can't fall, thorns may only add wins.
+func TestFightThornsKeepAWin(t *testing.T) {
+	wins := func(th float64) int {
+		won := 0
+		for seed := int64(1); seed <= 200; seed++ {
+			f := NewFight(Stats{"thorns": th, "hp": 2000}, "", 1, seed)
+			for f.Result == "" {
+				for _, k := range []string{Prompt, Look, Strike, Quiet, End} {
+					f.Play("", k, true)
+				}
+			}
+			if f.Result == "won" {
+				won++
+			}
+		}
+		return won
+	}
+	if a, b := wins(0), wins(3); b < a || a < 50 {
+		t.Errorf("%d of 200 won without thorns, %d with", a, b)
+	}
+}
+
+// A session that never finishes its turn doesn't keep pushes open forever.
+func TestFightOpenCapped(t *testing.T) {
+	f := NewFight(Stats{}, "", 1, 1)
+	for i := 0; i < 50; i++ {
+		f.Play(fmt.Sprint(i), Prompt, true)
+	}
+	if len(f.Open) != maxOpen {
+		t.Errorf("%d open", len(f.Open))
 	}
 }

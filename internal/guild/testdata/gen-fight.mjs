@@ -13,7 +13,10 @@ for (let i = 0; i < 90; i++) {
   let taken = [];
   const pts = Math.floor(r() * 41);
   while (taken.length < pts) { const fr = frontier(taken); if (!fr.length) break; taken = [...taken, fr[Math.floor(r() * fr.length)]]; }
-  const s = stats(taken), trait = traits[i % 3], tier = 0.7 + r() * 1.2, seed = Math.floor(r() * 2 ** 31);
+  const s = stats(taken), trait = traits[i % 3], seed = Math.floor(r() * 2 ** 31);
+  let tier = 0.7 + r() * 1.2;
+  // every tenth place: thorns against a weak enemy, so the last blow often kills (review, 2026-12-22)
+  if (i % 10 === 0) { s.thorns = (s.thorns || 0) + 10; tier = 0.6; }
   const c = claudes[i % claudes.length], f = newFight(s, trait, tier, seed), events = [], beats = [];
   const tr = rng(seed ^ 0x5bd1e995);
   while (!f.result) for (const e of turn(c, tr)) {

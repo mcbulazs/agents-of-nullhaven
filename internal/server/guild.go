@@ -65,6 +65,10 @@ func (s *Server) postGuildEvent(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, "k (a known kind), ok and s (the hashed session) are required")
 		return
 	}
+	if !*in.OK && (in.K == guild.Prompt || in.K == guild.End) {
+		httpError(w, http.StatusBadRequest, "a prompt or an end can't fail")
+		return
+	}
 	pid, err := s.store.MachinePlayer(r.Context(), m.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		httpError(w, http.StatusUnauthorized, "unknown token")
@@ -208,6 +212,11 @@ type guildPlace struct {
 }
 
 func (s *Server) getGuildState(w http.ResponseWriter, r *http.Request) {
+	if !s.allowPage() {
+		w.Header().Set("Retry-After", "1")
+		httpError(w, http.StatusTooManyRequests, "rate limited")
+		return
+	}
 	p, ok := s.guildPlayer(w, r)
 	if !ok {
 		return
@@ -252,7 +261,14 @@ func (s *Server) getGuildStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch, stop := s.guildHub.subscribe(p.ID)
+	if ch == nil {
+		httpError(w, http.StatusTooManyRequests, "too many guild pages open")
+		return
+	}
 	defer stop()
+	// the server's write timeout would cut the stream: this one stays open
+	rc := http.NewResponseController(w)
+	rc.SetWriteDeadline(time.Time{})
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -265,10 +281,7 @@ func (s *Server) getGuildStream(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case b, open := <-ch:
-			if !open { // too many pages open: this one gave way
-				return
-			}
+		case b := <-ch:
 			fmt.Fprintf(w, "event: news\ndata: %s\n\n", b)
 			fl.Flush()
 		case <-beat.C:
@@ -295,20 +308,17 @@ func (h *guildHub) subscribe(pid int64) (chan []byte, func()) {
 	if h.subs[pid] == nil {
 		h.subs[pid] = map[chan []byte]bool{}
 	}
-	ch := make(chan []byte, 64)
-	if len(h.subs[pid]) >= maxGuildStreams { // drop the oldest-looking one: any will do
-		for c := range h.subs[pid] {
-			delete(h.subs[pid], c)
-			close(c)
-			break
-		}
+	if len(h.subs[pid]) >= maxGuildStreams {
+		return nil, nil
 	}
+	ch := make(chan []byte, 64)
 	h.subs[pid][ch] = true
 	return ch, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		if h.subs[pid][ch] {
-			delete(h.subs[pid], ch)
+		delete(h.subs[pid], ch)
+		if len(h.subs[pid]) == 0 {
+			delete(h.subs, pid)
 		}
 	}
 }

@@ -58,6 +58,7 @@ func TestGuildEvents(t *testing.T) {
 		`{"k":"strike","ok":true,"s":"a50df38e-1111-raw-session-id"}`, // the raw id must never come
 		`{"k":"strike","ok":true,"s":"` + adv + `","tool":"Bash"}`,
 		`{"k":"strike","ok":true,"s":"` + adv + `"} {}`,
+		`{"k":"end","ok":false,"s":"` + adv + `"}`,
 	} {
 		if rr := e.guildEvent(tok, body); rr.Code != 400 {
 			t.Errorf("%s: %d %s", body, rr.Code, rr.Body)
@@ -169,4 +170,22 @@ func TestGuildStream(t *testing.T) {
 		}
 	}
 	t.Fatal("no news on the stream", lines.Err())
+}
+
+// A ninth page is refused rather than bumping an open one (they would keep bumping each other).
+func TestGuildStreamLimit(t *testing.T) {
+	var h guildHub
+	for i := 0; i < maxGuildStreams; i++ {
+		if ch, _ := h.subscribe(1); ch == nil {
+			t.Fatal("refused too early")
+		}
+	}
+	if ch, _ := h.subscribe(1); ch != nil {
+		t.Error("a ninth stream")
+	}
+	ch, stop := h.subscribe(2)
+	stop()
+	if ch == nil || h.subs[2] != nil {
+		t.Error("an empty player stays in the hub")
+	}
 }

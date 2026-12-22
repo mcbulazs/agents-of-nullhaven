@@ -14,16 +14,18 @@ import (
 
 // Starting numbers (docs/plans/guild-p1.md), to be measured, not tuned up front.
 const (
-	Radius      = 450 // a watchtower's sight
-	Sight       = 2   // steps seen ahead of held land
-	GoldWon     = 3
-	GoldLost    = 1
-	RefundGold  = 2  // giving one node back
-	recentKept  = 20 // decided places kept for the page
-	beatsKept   = 600
-	daysKept    = 60
-	minTier     = 0.9
-	tierPerStep = 0.05
+	Radius         = 450 // a watchtower's sight
+	Sight          = 2   // steps seen ahead of held land
+	GoldWon        = 3
+	GoldLost       = 1
+	RefundGold     = 2  // giving one node back
+	recentKept     = 20 // decided places kept for the page
+	beatsKept      = 600
+	daysKept       = 60
+	maxAdventurers = 200
+	forgetAfter    = 30 * 24 * time.Hour
+	minTier        = 0.9
+	tierPerStep    = 0.05
 )
 
 // XPNeeded is the XP from level n to n+1: it grows, so points slow down without stopping.
@@ -128,11 +130,12 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 			return out, err
 		}
 		if out.Next = st.moveOn(w); out.Next == nil {
-			return out, errors.New("guild: nowhere to go")
+			return out, nil // nowhere to go: the action is played nowhere, the next one tries again
 		}
 	}
 	a := st.Adventurers[adv]
 	if a == nil {
+		st.forget(now)
 		a = &Adventurer{Name: AdventurerName(adv, st.names()), Since: now}
 		st.Adventurers[adv] = a
 		out.New = true
@@ -162,10 +165,27 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		return out, err
 	}
 	out.Decided = st.decide(w, now)
-	if out.Next = st.moveOn(w); out.Next == nil {
-		return out, errors.New("guild: nowhere to go")
-	}
+	out.Next = st.moveOn(w) // nil: nowhere to go yet; the next action tries again
 	return out, nil
+}
+
+// forget makes room for a new adventurer: the ones gone longest give way (until staff, phase 2,
+// an adventurer is only a name and a count).
+func (st *State) forget(now time.Time) {
+	for id, a := range st.Adventurers {
+		if now.Sub(a.Last) > forgetAfter {
+			delete(st.Adventurers, id)
+		}
+	}
+	for len(st.Adventurers) >= maxAdventurers {
+		oldest := ""
+		for id, a := range st.Adventurers {
+			if oldest == "" || a.Last.Before(st.Adventurers[oldest].Last) {
+				oldest = id
+			}
+		}
+		delete(st.Adventurers, oldest)
+	}
 }
 
 // ValidKind: a kind of event the hook sends.

@@ -626,7 +626,7 @@ func (r *Realm) Take(p *Place) []Seen {
 
 // Toward is the next place to take on the way to `to`: the server knows the paths under the fog.
 func (r *Realm) Toward(to *Place) *Place {
-	const limit = 6000
+	const limit = 1500 // places looked at; each may make chunks, which are stored
 	if r.Held[to.ID] {
 		return nil
 	}

@@ -3,6 +3,7 @@ package guild
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -244,5 +245,27 @@ func TestGuildBadEvent(t *testing.T) {
 	st := NewState(1)
 	if _, err := st.Event("a", "rm -rf", true, day, nil); err == nil {
 		t.Error("an unknown kind was played")
+	}
+}
+
+func TestGuildForgets(t *testing.T) {
+	s := newServer(t, 1)
+	for i := 0; i < maxAdventurers+30; i++ {
+		s.change(func(st *State, world func() (*World, error)) error {
+			_, err := st.Event(fmt.Sprintf("%032x", i), Prompt, true, day.Add(time.Duration(i)*time.Minute), world)
+			return err
+		})
+	}
+	st := s.get()
+	if len(st.Adventurers) != maxAdventurers || st.Adventurers[fmt.Sprintf("%032x", 0)] != nil {
+		t.Errorf("%d adventurers, the first kept: %v", len(st.Adventurers), st.Adventurers[fmt.Sprintf("%032x", 0)] != nil)
+	}
+	// a month later the old ones are gone
+	s.change(func(st *State, world func() (*World, error)) error {
+		_, err := st.Event("new", Prompt, true, day.Add(40*24*time.Hour), world)
+		return err
+	})
+	if n := len(s.get().Adventurers); n != 1 {
+		t.Errorf("%d after a month", n)
 	}
 }
