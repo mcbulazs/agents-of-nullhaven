@@ -21,9 +21,6 @@ var debugTmpl = template.Must(template.New("debug.html").Funcs(template.FuncMap{
 		}
 		return id
 	},
-	"minutes": func(start, end time.Time) string {
-		return fmt.Sprintf("%.1f", end.Sub(start).Minutes())
-	},
 	"ago": func(now, t time.Time) string {
 		d := now.Sub(t).Round(time.Second)
 		switch {
@@ -37,7 +34,7 @@ var debugTmpl = template.Must(template.New("debug.html").Funcs(template.FuncMap{
 	},
 }).ParseFS(templates, "templates/debug.html"))
 
-// getDebug lists machines, open intakes, the factory, recent work reports and events.
+// getDebug lists machines, open intakes, the factory and recent events.
 func (s *Server) getDebug(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := struct {
@@ -45,7 +42,6 @@ func (s *Server) getDebug(w http.ResponseWriter, r *http.Request) {
 		Machines []store.Machine
 		Open     []store.Session
 		Events   []store.Event
-		Reports  []store.Report
 		Factory  *factoryView
 	}{Now: s.now().UTC()}
 	if s.Factory != nil {
@@ -57,9 +53,7 @@ func (s *Server) getDebug(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if data.Machines, err = s.store.Machines(ctx); err == nil {
 		if data.Open, err = s.store.OpenSessions(ctx); err == nil {
-			if data.Events, err = s.store.RecentEvents(ctx, 200); err == nil {
-				data.Reports, err = s.store.RecentReports(ctx, 100)
-			}
+			data.Events, err = s.store.RecentEvents(ctx, 200)
 		}
 	}
 	if err != nil {

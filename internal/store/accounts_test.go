@@ -21,7 +21,7 @@ func TestSignUp(t *testing.T) {
 	s.AddInvite(ctx, "cy", []byte("i3"), t0, t0.Add(time.Hour))
 
 	p, err := s.SignUp(ctx, []byte("i1"), 42, "anna-gh", t0)
-	if err != nil || p.Name != "anna" || p.GitHubID != 42 || p.GitHubLogin != "anna-gh" || p.Public {
+	if err != nil || p.Name != "anna" || p.GitHubID != 42 || p.GitHubLogin != "anna-gh" {
 		t.Fatalf("SignUp = %+v, %v", p, err)
 	}
 	if q, err := s.PlayerByGitHubID(ctx, 42); err != nil || q.ID != p.ID {
@@ -83,13 +83,8 @@ func TestSignUpAlreadyBoundInvite(t *testing.T) {
 func TestInviteBindsExistingHero(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
-	// The operator's own hero: made by the old flow, with a machine and reports.
+	// The operator's own player: made by the old flow, with a machine.
 	j := machineFor(t, s, "me", []byte("tok"), t0)
-	m, _ := s.MachineByTokenHash(ctx, []byte("tok"))
-	if _, err := s.RecordReport(ctx, Report{MachineID: m.ID, Session: "s", Turn: "t", V: 1, Agent: "claude-code",
-		Start: t0, End: t0.Add(time.Minute), Body: "{}", ReceivedAt: t0}); err != nil {
-		t.Fatal(err)
-	}
 	if created, err := s.AddInvite(ctx, "me", []byte("new"), t0, t0.Add(time.Hour)); err != nil || created {
 		t.Fatalf("AddInvite = %v, %v", created, err)
 	}
@@ -97,8 +92,8 @@ func TestInviteBindsExistingHero(t *testing.T) {
 	if err != nil || p.ID != j.Player.ID {
 		t.Fatalf("SignUp = %+v, %v; want the existing hero", p, err)
 	}
-	if rs, _ := s.PlayerReports(ctx, p.ID); len(rs) != 1 {
-		t.Fatalf("reports after binding = %d, want 1", len(rs))
+	if ms, _ := s.PlayerMachines(ctx, p.ID); len(ms) != 1 {
+		t.Fatalf("machines after binding = %d, want 1", len(ms))
 	}
 }
 
@@ -217,10 +212,6 @@ func TestRemoveMachine(t *testing.T) {
 	s.JoinWithInstallCode(ctx, []byte("cb"), []byte("tb"), t0)
 	ma, _ := s.MachineByTokenHash(ctx, []byte("ta"))
 	mb, _ := s.MachineByTokenHash(ctx, []byte("tb"))
-	if _, err := s.RecordReport(ctx, Report{MachineID: ma.ID, Session: "s", Turn: "t", V: 1, Agent: "claude-code",
-		Start: t0, End: t0.Add(time.Minute), Body: "{}", ReceivedAt: t0}); err != nil {
-		t.Fatal(err)
-	}
 
 	if err := s.RemoveMachine(ctx, a.ID, mb.ID, t0); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another player's machine: %v", err)
@@ -237,9 +228,6 @@ func TestRemoveMachine(t *testing.T) {
 	if ms, _ := s.PlayerMachines(ctx, a.ID); len(ms) != 0 {
 		t.Fatalf("removed machine still listed: %+v", ms)
 	}
-	if rs, _ := s.PlayerReports(ctx, a.ID); len(rs) != 1 {
-		t.Fatalf("hero lost its reports: %d", len(rs))
-	}
 	if err := s.RemoveMachine(ctx, a.ID, ma.ID, t0); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("removing twice: %v", err)
 	}
@@ -247,30 +235,6 @@ func TestRemoveMachine(t *testing.T) {
 	s.CreateInstallCode(ctx, a.ID, []byte("ca2"), t0, t0.Add(time.Hour))
 	if j, err := s.JoinWithInstallCode(ctx, []byte("ca2"), []byte("ta2"), t0); err != nil || j.Machine != "anna-2" {
 		t.Fatalf("next machine = %+v, %v", j, err)
-	}
-}
-
-func TestPublic(t *testing.T) {
-	s := openTest(t)
-	ctx := context.Background()
-	c := signedUp(t, s, "cy", 3)
-	a := signedUp(t, s, "anna", 1)
-	signedUp(t, s, "bob", 2)
-	if ps, _ := s.PublicPlayers(ctx); len(ps) != 0 {
-		t.Fatalf("public by default: %+v", ps)
-	}
-	s.SetPublic(ctx, c.ID, true)
-	s.SetPublic(ctx, a.ID, true)
-	ps, _ := s.PublicPlayers(ctx)
-	if len(ps) != 2 || ps[0].Name != "anna" || ps[1].Name != "cy" || !ps[0].Public {
-		t.Fatalf("PublicPlayers = %+v", ps)
-	}
-	s.SetPublic(ctx, c.ID, false)
-	if ps, _ := s.PublicPlayers(ctx); len(ps) != 1 {
-		t.Fatalf("after hiding: %+v", ps)
-	}
-	if err := s.SetPublic(ctx, 999, true); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("unknown player: %v", err)
 	}
 }
 
@@ -312,7 +276,7 @@ func TestMigration006EmptiesLinks(t *testing.T) {
 	ctx := context.Background()
 	s.AddInvite(ctx, "anna", []byte("i"), t0, t0.Add(time.Hour))
 	p, _ := s.PlayerByName(ctx, "anna")
-	if p.GitHubID != 0 || p.GitHubLogin != "" || p.Public {
+	if p.GitHubID != 0 || p.GitHubLogin != "" {
 		t.Fatalf("new player = %+v", p)
 	}
 }
@@ -414,9 +378,9 @@ func TestDeletePlayerAfterRemovedMachine(t *testing.T) {
 	if pid.Valid || name == "anna-1" {
 		t.Fatalf("machine still identifies the player: %q %v", name, pid)
 	}
-	// The same name can be a new hero again.
+	// The same name can be a new player again, with nothing of the old one.
 	q := signedUp(t, s, "anna", 1)
-	if rs, _ := s.PlayerReports(ctx, q.ID); len(rs) != 0 {
-		t.Fatalf("new hero inherited reports: %d", len(rs))
+	if ms, _ := s.PlayerMachines(ctx, q.ID); len(ms) != 0 {
+		t.Fatalf("new player inherited machines: %d", len(ms))
 	}
 }

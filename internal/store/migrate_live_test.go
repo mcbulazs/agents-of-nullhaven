@@ -14,7 +14,7 @@ import (
 
 // A database as the live server has it at migration 5 (page links, used and unused
 // invites, machines of players and a machine with no player) must migrate to 6 and keep
-// working: the old machine still reports, and its player can sign up and add computers.
+// working: the old machine still authenticates, and its player can sign up and add computers.
 func TestMigrateFromVersion5Data(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "live.db")
@@ -55,7 +55,7 @@ func TestMigrateFromVersion5Data(t *testing.T) {
 
 	// Old links are gone; players read fine and are private and unbound.
 	ps, err := s.Players(ctx)
-	if err != nil || len(ps) != 2 || ps[0].Public || ps[0].GitHubID != 0 {
+	if err != nil || len(ps) != 2 || ps[0].GitHubID != 0 {
 		t.Fatalf("Players = %+v, %v", ps, err)
 	}
 	var links int
@@ -64,18 +64,10 @@ func TestMigrateFromVersion5Data(t *testing.T) {
 		t.Fatalf("%d page links survived", links)
 	}
 
-	// The old machine's token still works and its reports reach the hero.
+	// The old machine's token still works.
 	m, err := s.MachineByTokenHash(ctx, []byte{0xbb, 0x01})
 	if err != nil || m.Name != "anna-1" || m.Revoked {
 		t.Fatalf("old machine = %+v, %v", m, err)
-	}
-	end := t0.Add(time.Hour)
-	if _, err := s.RecordReport(ctx, Report{MachineID: m.ID, Session: "s", Turn: "t", V: 1, Agent: "claude",
-		Start: t0, End: end, ReceivedAt: end}); err != nil {
-		t.Fatal(err)
-	}
-	if rs, err := s.PlayerReports(ctx, 1); err != nil || len(rs) != 1 {
-		t.Fatalf("PlayerReports = %v, %v", rs, err)
 	}
 	if ms, err := s.PlayerMachines(ctx, 1); err != nil || len(ms) != 1 || ms[0].Name != "anna-1" {
 		t.Fatalf("PlayerMachines = %+v, %v", ms, err)
@@ -107,8 +99,63 @@ func TestMigrateFromVersion5Data(t *testing.T) {
 	if err != nil || j.Machine != "anna-2" {
 		t.Fatalf("join = %+v, %v", j, err)
 	}
-	if rs, _ := s.PlayerReports(ctx, anna.ID); len(rs) != 1 {
-		t.Fatalf("old report lost: %v", rs)
+}
+
+// A database at migration 11 with a hero game in it migrates to 12: the hero's tables and
+// columns and the reports are gone, players, machines and guilds stay.
+func TestMigrateHeroAway(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.db")
+	raw, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 11; i++ {
+		body, err := migrations.ReadFile(fmt.Sprintf("migrations/%03d_%s", i, migrationName(t, i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := raw.Exec(string(body)); err != nil {
+			t.Fatalf("migration %d: %v", i, err)
+		}
+	}
+	now := fmt.Sprint(t0.UnixMilli())
+	for _, q := range []string{
+		"PRAGMA user_version = 11",
+		`INSERT INTO players (id, name, created_at, class, xp, region, public, guild) VALUES (1, 'anna', ` + now + `, 'blade', 900, 2, 1, 1)`,
+		`INSERT INTO machines (id, name, token_hash, created_at, player_id) VALUES (1, 'anna-1', x'bb01', ` + now + `, 1)`,
+		`INSERT INTO guilds (player_id, state) VALUES (1, '{"level":3}')`,
+		`INSERT INTO hero_items (player_id, slot, item) VALUES (1, 'boots', '{}')`,
+		`INSERT INTO maps (player_id, state) VALUES (1, '{}')`,
+	} {
+		if _, err := raw.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	raw.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("migrate 11 -> 12: %v", err)
+	}
+	defer s.Close()
+	for _, table := range []string{"reports", "card_results", "hero_items", "hero_passives", "maps", "fight_log"} {
+		var n int
+		s.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = ?", table).Scan(&n)
+		if n != 0 {
+			t.Errorf("table %s still there", table)
+		}
+	}
+	if _, err := s.db.Exec("SELECT class FROM players"); err == nil {
+		t.Error("players.class still there")
+	}
+	ctx := context.Background()
+	if on, err := s.GuildOn(ctx, 1); err != nil || !on {
+		t.Errorf("guild switch lost: %v %v", on, err)
+	}
+	if st, _, err := s.Guild(ctx, 1, false); err != nil || st != `{"level":3}` {
+		t.Errorf("guild lost: %q %v", st, err)
+	}
+	if m, err := s.MachineByTokenHash(ctx, []byte{0xbb, 0x01}); err != nil || m.Name != "anna-1" {
+		t.Errorf("machine lost: %+v %v", m, err)
 	}
 }
 

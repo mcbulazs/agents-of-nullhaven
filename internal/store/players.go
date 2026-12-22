@@ -26,17 +26,15 @@ const (
 	LoginRefreshEvery = 24 * time.Hour
 )
 
-// Player is a colleague in the test: a name and the machines that feed their hero.
+// Player is a colleague in the test: a name and the machines that feed their guild.
 type Player struct {
 	ID        int64
 	Name      string
 	CreatedAt time.Time
 	GitHubID  int64 // 0 = no GitHub account yet
 	// GitHubLogin is the GitHub user name at the last sign-in ("" if none); with GitHubID 0, the
-	// login the hero is reserved for (ReserveForGitHub).
+	// login the player is reserved for (ReserveForGitHub).
 	GitHubLogin string
-	// Public says the hero may be shown to everyone (off by default).
-	Public bool
 }
 
 // AddInvite stores a one-time invite code (its hash) for the player name, creating the
@@ -78,7 +76,7 @@ func (s *Store) Players(ctx context.Context) ([]Player, error) {
 }
 
 func (s *Store) queryPlayers(ctx context.Context, tail string, args ...any) ([]Player, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, name, created_at, github_id, github_login, public FROM players "+tail, args...)
+	rows, err := s.db.QueryContext(ctx, "SELECT id, name, created_at, github_id, github_login FROM players "+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +87,7 @@ func (s *Store) queryPlayers(ctx context.Context, tail string, args ...any) ([]P
 		var created int64
 		var gh sql.NullInt64
 		var login sql.NullString
-		if err := rows.Scan(&p.ID, &p.Name, &created, &gh, &login, &p.Public); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &created, &gh, &login); err != nil {
 			return nil, err
 		}
 		p.GitHubID, p.GitHubLogin = gh.Int64, login.String
@@ -100,37 +98,9 @@ func (s *Store) queryPlayers(ctx context.Context, tail string, args ...any) ([]P
 }
 
 // PlayerMachines lists the player's machines by name. Revoked ones (removed computers) are
-// left out; their reports stay on the hero.
+// left out.
 func (s *Store) PlayerMachines(ctx context.Context, playerID int64) ([]Machine, error) {
 	return s.queryMachines(ctx, "WHERE player_id = ? AND revoked_at IS NULL ORDER BY name", playerID)
-}
-
-// PlayerReports lists every stored report of the player's machines, oldest turn first.
-func (s *Store) PlayerReports(ctx context.Context, playerID int64) ([]Report, error) {
-	return s.reports(ctx, `WHERE m.player_id = ? ORDER BY r.end_at, r.id`, playerID)
-}
-
-// DeletePlayerReports deletes every report of the player's machines and returns how many.
-func (s *Store) DeletePlayerReports(ctx context.Context, playerID int64) (int64, error) {
-	var n int64
-	err := s.tx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx,
-			"DELETE FROM reports WHERE machine_id IN (SELECT id FROM machines WHERE player_id = ?)", playerID)
-		if err != nil {
-			return err
-		}
-		if n, err = res.RowsAffected(); err != nil {
-			return err
-		}
-		// What still leans on them goes too: the finds in waiting and the turns the map has
-		// counted. Places keep what was found.
-		if _, err = tx.ExecContext(ctx, "DELETE FROM card_results WHERE player_id = ?", playerID); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, "UPDATE maps SET state = json_remove(state, '$.waiting', '$.used') WHERE player_id = ?", playerID)
-		return err
-	})
-	return n, err
 }
 
 // DeletePlayer removes a player and everything their machines sent: reports, events and
@@ -140,7 +110,6 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		mine := "(SELECT id FROM machines WHERE player_id = ?)"
 		for _, q := range []string{
-			"DELETE FROM reports WHERE machine_id IN " + mine,
 			"DELETE FROM events WHERE session_id IN (SELECT id FROM sessions WHERE machine_id IN " + mine + ")",
 			"DELETE FROM sessions WHERE machine_id IN " + mine,
 		} {
@@ -155,7 +124,7 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 			return err
 		}
 		// Foreign keys are on, but delete explicitly rather than lean on CASCADE.
-		for _, t := range []string{"logins", "install_codes", "invites", "card_results", "hero_items", "hero_passives", "guilds", "guild_chunks"} {
+		for _, t := range []string{"logins", "install_codes", "invites", "guilds", "guild_chunks"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE player_id = ?", playerID); err != nil {
 				return err
 			}
@@ -338,16 +307,6 @@ func (s *Store) UpdateGitHubLogin(ctx context.Context, playerID int64, login str
 	return s.expectOne(s.db.ExecContext(ctx, "UPDATE players SET github_login = ? WHERE id = ?", login, playerID))
 }
 
-// SetPublic turns "show my hero to everyone" on or off.
-func (s *Store) SetPublic(ctx context.Context, playerID int64, public bool) error {
-	return s.expectOne(s.db.ExecContext(ctx, "UPDATE players SET public = ? WHERE id = ?", public, playerID))
-}
-
-// PublicPlayers lists the players whose hero is public, by name.
-func (s *Store) PublicPlayers(ctx context.Context) ([]Player, error) {
-	return s.queryPlayers(ctx, "WHERE public = 1 AND guild = 0 ORDER BY name")
-}
-
 func (s *Store) expectOne(res sql.Result, err error) error {
 	if err != nil {
 		return err
@@ -458,8 +417,7 @@ func (s *Store) JoinWithInstallCode(ctx context.Context, codeHash, machineTokenH
 }
 
 // RemoveMachine revokes one of the player's computers: its token stops working and it
-// leaves PlayerMachines. The row keeps its name and player_id (reports reach the hero through
-// machines.player_id, so the hero's history stays, and the name is not reused: the next
+// leaves PlayerMachines. The row keeps its name and player_id (the name is not reused: the next
 // computer gets a new number). A machine of another player is ErrNotFound.
 func (s *Store) RemoveMachine(ctx context.Context, playerID, machineID int64, now time.Time) error {
 	return s.expectOne(s.db.ExecContext(ctx, `UPDATE machines SET revoked_at = coalesce(revoked_at, ?)

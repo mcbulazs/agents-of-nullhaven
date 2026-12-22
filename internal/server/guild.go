@@ -104,6 +104,9 @@ func (s *Server) postGuildEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.guildHub.publish(pid, news)
+	if err := s.store.TouchMachine(r.Context(), m.ID, s.now()); err != nil {
+		slog.Error("touch machine", "err", err)
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

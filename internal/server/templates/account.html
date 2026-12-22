@@ -36,7 +36,7 @@ session hashed on your computer (<a href="#data">My data</a>).</p>
 {{if .Machines}}
 <table>
 <tr><th>computer</th><th>joined</th><th>last heard from</th><th></th></tr>
-{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{when .LastSeen}}{{end}}</td>
+{{range .Machines}}<tr><td>{{.Name}}</td><td>{{when .CreatedAt}}</td><td>{{if .LastSeen.IsZero}}never{{else}}{{day .LastSeen}}{{end}}</td>
 <td><form method="post" action="/account/machines/{{.ID}}/remove"><button class="plain">Remove</button></form></td></tr>
 {{end}}
 </table>

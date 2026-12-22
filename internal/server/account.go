@@ -18,6 +18,7 @@ import (
 
 var pageFuncs = template.FuncMap{
 	"when": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") + " UTC" },
+	"day":  func(t time.Time) string { return t.UTC().Format("Jan 2") },
 	"ui":   uiURL,
 	"pct": func(a, b int) int {
 		if b <= 0 {

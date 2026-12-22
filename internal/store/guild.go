@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 )
 
 // Guild core, phase 1 (docs/plans/guild-p1.md): the state and the map are internal/guild's, kept
 // here as JSON.
 
-// GuildOn says the player plays the guild instead of the hero.
+// GuildOn says the player is in the guild test.
 func (s *Store) GuildOn(ctx context.Context, playerID int64) (bool, error) {
 	var on bool
 	err := s.db.QueryRowContext(ctx, "SELECT guild FROM players WHERE id = ?", playerID).Scan(&on)
@@ -19,27 +20,16 @@ func (s *Store) GuildOn(ctx context.Context, playerID int64) (bool, error) {
 	return on, err
 }
 
-// SetGuildOn switches a player to the guild (or back; the guild is kept). Switching on deletes
-// the hero (the user, 2026-12-22: the guild replaces it): class, XP, region, items, passives,
-// the map and its finds; and the public page goes. The hook's reports stay (they expire as ever).
+// SetGuildOn puts a player in the guild test, or takes them out (their guild is kept).
 func (s *Store) SetGuildOn(ctx context.Context, playerID int64, on bool) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if err := s.expectOne(tx.ExecContext(ctx, "UPDATE players SET guild = ? WHERE id = ?", on, playerID)); err != nil {
-			return err
-		}
-		if !on {
-			return nil
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE players SET class = NULL, xp = 0, region = 0, public = 0 WHERE id = ?", playerID); err != nil {
-			return err
-		}
-		for _, t := range []string{"hero_items", "hero_passives", "card_results", "maps"} {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+t+" WHERE player_id = ?", playerID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return s.expectOne(s.db.ExecContext(ctx, "UPDATE players SET guild = ? WHERE id = ?", on, playerID))
+}
+
+// TouchMachine notes the day a machine was last heard from (the day only: no times are kept).
+func (s *Store) TouchMachine(ctx context.Context, machineID int64, now time.Time) error {
+	day := now.UTC().Truncate(24 * time.Hour).UnixMilli()
+	_, err := s.db.ExecContext(ctx, "UPDATE machines SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen <> ?)", day, machineID, day)
+	return err
 }
 
 // GuildChunk is one stored chunk of a guild's map: its places as JSON.

@@ -35,22 +35,13 @@ func (s *Sweeper) Sweep(ctx context.Context) {
 	}
 }
 
-// Prune deletes events older than Retention and work reports older than store.ReportRetention.
+// Prune deletes events older than Retention.
 func (s *Sweeper) Prune(ctx context.Context) {
 	n, err := s.Store.PruneEvents(ctx, s.Now().Add(-Retention))
 	if err != nil {
 		slog.Error("prune", "err", err)
 	} else if n > 0 {
 		slog.Info("pruned old events", "count", n)
-	}
-	n, err = s.Store.PruneReports(ctx, s.Now().Add(-store.ReportRetention))
-	if err != nil {
-		slog.Error("prune reports", "err", err)
-	} else if n > 0 {
-		slog.Info("pruned old reports", "count", n)
-	}
-	if _, err := s.Store.PruneCardResults(ctx); err != nil {
-		slog.Error("prune card results", "err", err)
 	}
 }
 

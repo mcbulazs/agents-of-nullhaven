@@ -74,22 +74,13 @@ func TestDeletePlayer(t *testing.T) {
 	jb := machineFor(t, s, "bob", []byte("tb"), now)
 	ma, _ := s.MachineByTokenHash(ctx, []byte("ta"))
 	mb, _ := s.MachineByTokenHash(ctx, []byte("tb"))
-	for i, m := range []Machine{ma, mb, ma} {
-		r := Report{MachineID: m.ID, Session: "s", Turn: "t" + string(rune('0'+i)), V: 1, Agent: "claude-code",
-			Start: now, End: now.Add(time.Minute), Body: "{}", ReceivedAt: now}
-		if _, err := s.RecordReport(ctx, r); err != nil {
+	_, _ = ma, mb
+	for _, id := range []int64{ja.Player.ID, jb.Player.ID} {
+		if err := s.ChangeGuild(ctx, id, func(string, func() ([]GuildChunk, error)) (string, []GuildChunk, error) {
+			return `{"level":1}`, []GuildChunk{{0, 0, "[]"}}, nil
+		}); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if rs, _ := s.PlayerReports(ctx, ja.Player.ID); len(rs) != 2 {
-		t.Fatalf("anna has %d reports, want 2", len(rs))
-	}
-
-	if n, err := s.DeletePlayerReports(ctx, ja.Player.ID); err != nil || n != 2 {
-		t.Fatalf("DeletePlayerReports = %d, %v", n, err)
-	}
-	if rs, _ := s.PlayerReports(ctx, jb.Player.ID); len(rs) != 1 {
-		t.Fatalf("bob's report went too: %d left", len(rs))
 	}
 
 	if err := s.DeletePlayer(ctx, ja.Player.ID, now); err != nil {
@@ -107,6 +98,12 @@ func TestDeletePlayer(t *testing.T) {
 	// The name is free again.
 	if j := machineFor(t, s, "anna", []byte("ta2"), now); j.Machine != "anna-1" {
 		t.Fatalf("rejoin = %+v", j)
+	}
+	var guilds, chunks int
+	s.db.QueryRow("SELECT count(*) FROM guilds").Scan(&guilds)
+	s.db.QueryRow("SELECT count(*) FROM guild_chunks").Scan(&chunks)
+	if guilds != 1 || chunks != 1 {
+		t.Fatalf("after deleting anna: %d guilds, %d chunks (bob's stay)", guilds, chunks)
 	}
 	if err := s.DeletePlayer(ctx, 999, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown player: %v", err)
