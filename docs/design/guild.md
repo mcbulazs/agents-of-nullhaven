@@ -243,7 +243,7 @@ one place of five pushes, two houses with a few discoveries, a recap. A day or t
 then three questions: did you look at it without reminding yourself, did a failure feel like it
 happened to *your* Claude, and did you want to change the guild afterwards?
 
-### 10.1 Live fight test (built 2026-12-22, being tried, no verdict yet)
+### 10.1 Live fight test (built 2026-12-22: passed, build the guild core; kept running during the build)
 
 A throwaway page, `proto/battle/live.html`, at http://192.168.0.20:8089/live.html. Rules in
 `js/pushes.js`, receiver in `live/server.js`, hook in `live/live-hook.sh`; how to run and remove it is in
@@ -285,5 +285,28 @@ What the check found, for the real game (`livecheck.js`, made-up days like the m
 Real sessions on 2026-12-22: running ones pick the hooks up without a restart, an action shows about
 30 ms after it happens, and the hook adds nothing to Claude's context.
 
-First look, 2026-12-22: the user watched a staged failure live and said "looks good to me". The three
-questions above are still open, to be asked after a day or two of normal work.
+First look, 2026-12-22: the user watched a staged failure live and said "looks good to me".
+
+**Verdict, 2026-12-22:**
+
+1. *Looked at it unprompted?* Yes: "I'm watching it right now after every prompt."
+2. *A failure felt like your Claude's?* Yes, the earlier staged failure did.
+3. *Wanted to change the guild?* Not answered in words, but the state shows it: after the first place
+   the user took Bandages out of the Infirmary (Smithy: Better plate, Keen edges; Infirmary: Hot broth).
+
+What the state held (saved as `data/live/state-final-20261222.json`, gitignored): about 20 minutes, 8
+turns. Place 1 (Relentless) won on push 5 with 20 health, after one fall and one recovery; played again
+without the guild it was lost on push 5, so the houses decided it. Place 2 ended at push 3 (54/112 health,
+enemy at 43). Plate helped most in both places (12 each).
+
+Why the verdict came early: a real test needs prompts, and the prompts come from building the game.
+The core is judged good enough to build. The live page keeps running while it's built, so the long-run
+pull gets tested on those prompts.
+
+Carry into the build (the two findings above):
+
+- **Infirmary:** every discovery works in every place. A failure discovery keeps a small always-on part
+  and gets its bigger effect on a failure (e.g. Bandages: +1 health each push, +6 more after a fall).
+  Then a failure still feels special, but the slot is never dead on a day without failures.
+- **Better plate:** smaller (+12 → about +7 health) and with a cost, e.g. heavy: the first strike of each
+  push is weaker. To be fitted with the check, aiming for it to be in at most half the best sets.
