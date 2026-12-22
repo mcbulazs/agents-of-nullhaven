@@ -114,7 +114,8 @@ try {
     foreach ($e in @('SessionEnd')) {
         if ($null -eq $cfg.hooks.$e) { continue }
         $kept = @(foreach ($grp in @($cfg.hooks.$e | Where-Object { $null -ne $_ })) {
-            $hs = @($grp.hooks | Where-Object { [string]$_.command -notmatch 'tw-hook\.(sh|ps1)' })
+            if ($null -eq $grp.hooks) { continue }
+            $hs = @($grp.hooks | Where-Object { [string]$_.command -cnotmatch 'tw-hook\.(sh|ps1)' })
             if ($hs.Count -gt 0) { $grp.hooks = $hs; $grp }
         })
         if ($kept.Count -gt 0) { $cfg.hooks | Add-Member -NotePropertyName $e -NotePropertyValue $kept -Force }

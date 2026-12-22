@@ -34,3 +34,6 @@ Tasks, one commit each, tests green:
   battle prototype the live site served at `/proto/` (hero material), the installer's "send your
   last turns" question, the debug page's report table. A computer's "last heard from" now comes
   from guild actions, kept to the day only.
+- Final review (Opus): nothing serious. Fixed: migration 012 also cuts the computers' old
+  last-seen times to the day, a deleted player's machines lose theirs; the installers survive a
+  `SessionEnd` entry with no `hooks`; docs that still mentioned `/proto/` and reports.

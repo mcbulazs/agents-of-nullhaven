@@ -10,3 +10,5 @@ ALTER TABLE players DROP COLUMN class;
 ALTER TABLE players DROP COLUMN xp;
 ALTER TABLE players DROP COLUMN region;
 ALTER TABLE players DROP COLUMN public;
+-- The reports set each computer's last-seen to the minute; from now on only the day is kept.
+UPDATE machines SET last_seen = last_seen - (last_seen % 86400000) WHERE last_seen IS NOT NULL;

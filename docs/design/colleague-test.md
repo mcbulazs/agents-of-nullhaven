@@ -109,7 +109,7 @@ with the Linux command.
 
 ## Deploy (A4.3)
 
-One container: the game server, with the battle prototype at `/proto/`. Image
+One container: the game server. Image
 `ghcr.io/mcbulazs/agents-of-nullhaven:latest`, built by GitHub Actions on every push to main.
 Stack at `/srv/stacks/web/aon` (on the SSD; the nightly copy backs up `data/`). Web UI only,
 so no published ports; no Cloudflare Access (colleagues and their hooks must reach it

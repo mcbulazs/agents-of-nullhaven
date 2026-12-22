@@ -103,7 +103,7 @@ jq --arg cmd "~/.claude/hooks/tw-hook.sh" --argjson events "$events" '
 	.hooks = (.hooks // {})
 	| reduce (["SessionEnd"] - $events)[] as $e (.;
 		if .hooks[$e] == null then . else
-		.hooks[$e] |= (map(.hooks |= map(select(((.command | type) == "string" and (.command | test("tw-hook\\.(sh|ps1)"))) | not)))
+		.hooks[$e] |= (map(.hooks = ((.hooks // []) | map(select(((.command | type) == "string" and (.command | test("tw-hook\\.(sh|ps1)"))) | not))))
 			| map(select((.hooks | length) > 0)))
 		| if .hooks[$e] == [] then del(.hooks[$e]) else . end end)
 	| reduce $events[] as $e (.;

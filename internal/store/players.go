@@ -103,9 +103,10 @@ func (s *Store) PlayerMachines(ctx context.Context, playerID int64) ([]Machine, 
 	return s.queryMachines(ctx, "WHERE player_id = ? AND revoked_at IS NULL ORDER BY name", playerID)
 }
 
-// DeletePlayer removes a player and everything their machines sent: reports, events and
-// sessions are deleted, the machines' tokens stop working (the rows stay, renamed, so the
-// names can be used again, with no link to the player), and the logins, install codes and invites go with the player (and with them the GitHub id).
+// DeletePlayer removes a player and everything of theirs: the guild and its map, the events and
+// sessions their machines sent (the shelved factory's), and the machines' tokens stop working (the
+// rows stay, renamed and with no last-seen, so the names can be used again, with no link to the
+// player); the logins, install codes and invites go with the player (and with them the GitHub id).
 func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		mine := "(SELECT id FROM machines WHERE player_id = ?)"
@@ -120,7 +121,7 @@ func (s *Store) DeletePlayer(ctx context.Context, playerID int64, now time.Time)
 		// A deleted machine keeps its row (ids stay unique) but nothing that names it; "~" is
 		// never in a real machine name, so the new name can't clash.
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET revoked_at = coalesce(revoked_at, ?),
-			name = '~deleted-' || id, player_id = NULL WHERE player_id = ?`, now.UnixMilli(), playerID); err != nil {
+			name = '~deleted-' || id, player_id = NULL, last_seen = NULL WHERE player_id = ?`, now.UnixMilli(), playerID); err != nil {
 			return err
 		}
 		// Foreign keys are on, but delete explicitly rather than lean on CASCADE.
