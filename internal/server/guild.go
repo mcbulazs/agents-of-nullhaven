@@ -416,9 +416,9 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 const guildPageCSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 var guildTmpl = template.Must(template.New("guild.html").Funcs(pageFuncs).
-	ParseFS(templates, "templates/guild.html", "templates/style.css.html"))
-var buildingsTmpl = template.Must(template.New("buildings.html").Funcs(pageFuncs).
-	ParseFS(templates, "templates/buildings.html", "templates/style.css.html"))
+	ParseFS(templates, "templates/guild.html", "templates/game.css.html"))
+var townTmpl = template.Must(template.New("town.html").Funcs(pageFuncs).
+	ParseFS(templates, "templates/town.html", "templates/game.css.html"))
 
 type guildPage struct {
 	Tab      string
@@ -430,7 +430,7 @@ type guildPage struct {
 	Operator string
 }
 
-// guildPageOf serves one of the guild's pages (the guild, the buildings) to its owner.
+// guildPageOf serves one of the guild's pages (the guild, the town) to its owner.
 func (s *Server) guildPageOf(tmpl *template.Template, tab string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.allowPage() {

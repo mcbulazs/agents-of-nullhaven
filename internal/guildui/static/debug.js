@@ -86,7 +86,7 @@ $("dacts").onclick = async (e) => {
   } catch (err) { say(err.message); }
 };
 $("dreset").onclick = async () => {
-  if (!confirm("Reset the guild? Its levels, gold, buildings, adventurers and map are deleted for good.")) return;
+  if (!confirm("Reset the guild? Its levels, gold, town, adventurers and map are deleted for good.")) return;
   // the server tells every open page to load again; this one doesn't wait for it
   try { await post("reset", {}); location.reload(); } catch (e) { say(e.message); }
 };

@@ -222,16 +222,16 @@ func TestGuildPage(t *testing.T) {
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "/guild/v/"+ver+"/guild.js") || !strings.Contains(rr.Header().Get("Content-Security-Policy"), "script-src 'self'") {
 		t.Fatalf("page: %d %s", rr.Code, rr.Body)
 	}
-	if !strings.Contains(rr.Body.String(), `href="/guild"`) || strings.Contains(rr.Body.String(), `href="/hero/me"`) {
-		t.Error("a guild player's tabs should be the guild's")
+	if !strings.Contains(rr.Body.String(), `href="/guild/town"`) || strings.Contains(rr.Body.String(), `href="/hero/me"`) {
+		t.Error("the menu should be the guild's")
 	}
 	for path, code := range map[string]int{
-		"/guild/v/" + ver + "/guild.js":             200,
-		"/guild/v/" + ver + "/art/lane/blade.png":   200,
-		"/guild/v/" + ver + "/art/lane/sheets.json": 200,
-		"/guild/v/" + ver + "/nope.js":              404,
-		"/guild/v/" + ver + "/":                     404,
-		"/guild/v/" + ver + "/art/":                 404,
+		"/guild/v/" + ver + "/guild.js":               200,
+		"/guild/v/" + ver + "/art/lane/brida.png":     200,
+		"/guild/v/" + ver + "/art/lane/fighters.json": 200,
+		"/guild/v/" + ver + "/nope.js":                404,
+		"/guild/v/" + ver + "/":                       404,
+		"/guild/v/" + ver + "/art/":                   404,
 	} {
 		if rr := e.do("GET", path, ""); rr.Code != code {
 			t.Errorf("%s: %d, want %d", path, rr.Code, code)
@@ -328,14 +328,17 @@ func TestGuildPage(t *testing.T) {
 	}
 }
 
-// The buildings page (G8): saving a build checks it on the server, and giving nodes back costs gold.
+// The town page (G8): saving a build checks it on the server, and giving nodes back costs gold.
 func TestGuildTrees(t *testing.T) {
 	e := newEnv(t)
 	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
 	p, _ := e.st.PlayerByName(context.Background(), "anna")
 	e.st.SetGuildOn(context.Background(), p.ID, true)
-	if rr := anna.do("GET", "/guild/buildings", ""); rr.Code != 200 || !strings.Contains(rr.Body.String(), "/buildings.js") {
+	if rr := anna.do("GET", "/guild/town", ""); rr.Code != 200 || !strings.Contains(rr.Body.String(), "/town.js") {
 		t.Fatalf("page: %d", rr.Code)
+	}
+	if rr := anna.do("GET", "/guild/buildings", ""); rr.Code != 301 || rr.Header().Get("Location") != "/guild/town" {
+		t.Errorf("the page's old address: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	set := func(level, gold int) {
 		if err := e.srv.changeGuild(context.Background(), p.ID, func(st *guild.State, _ func() (*guild.World, error)) error {
@@ -395,7 +398,7 @@ func TestGuildPlayerPages(t *testing.T) {
 		}
 	}
 	rr := anna.do("GET", "/account", "")
-	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `href="/guild/buildings"`) {
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), `href="/guild/town"`) {
 		t.Errorf("account page: %d", rr.Code)
 	}
 	rr = anna.do("POST", "/account/machines/new", "")

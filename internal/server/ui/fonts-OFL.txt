@@ -1,4 +1,7 @@
-Cinzel (font-cinzel.woff2) and Alegreya (font-alegreya*.woff2), latin subsets from @fontsource-variable.
+IM FELL English SC (font-fell-sc.woff2, by Igino Marini, www.iginomarini.com), Cinzel (font-cinzel.woff2) and Alegreya (font-alegreya*.woff2), latin subsets from @fontsource-variable.
+
+===== IM FELL English SC =====
+Copyright (c) 2010, Igino Marini (mail@iginomarini.com), SIL Open Font License 1.1 (the text below)
 
 ===== Cinzel =====
 Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)

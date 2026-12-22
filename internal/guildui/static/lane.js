@@ -1,25 +1,27 @@
 // The guild page's lane (docs/plans/guild-p1.md G7), from the live fight test's page
 // (proto/battle/js/live.js): the server decides everything and sends beats; this plays them one
 // after another. One party: the adventurers share the guild's health, and each line names the one
-// acting. The drawing is the live test's, unchanged.
-import { W, H, GROUND, HERO_X, view, vg, art, g, imgs, S, sfx, mute, canvasOf, draw, ground, DISTANT, MID, FRONT, midProps, fgProps, drawProp, nullEdge, digits, icon } from "./stage.js";
+// acting, who is also the one drawn.
+import { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, draw, backdrop, cover, nullEdge, digits, icon } from "./stage.js";
+import { figureOf, picture } from "./figures.js";
 
-const $ = (id) => document.getElementById(id), rand = Math.random, FOE_X = 300;
+const $ = (id) => document.getElementById(id), rand = Math.random;
 export const PUSHES = 5;
-const TRAITS = { relentless: "Relentless: hits more often", cruel: "Cruel: being knocked down hurts far more", hide: "Thick hide: blows do little until a weak spot is found" };
+const TRAITS = { relentless: "Hits more often", cruel: "Being knocked down hurts far more", hide: "Blows do little until a weak spot is found" };
 let queue = [], missed = [], replaying = false, place = null, names = {};
 // what the plates show: the place, the latest push, the party's and the enemy's health
 const cur = { id: "", name: "", land: "margin", type: "place", trait: "", push: 0, ended: 0, opened: 0, hp: 100, max: 100, foe: 100, foeMax: 100, open: false, adv: "" };
-const fx = { nums: [], sparks: [], bits: [], arcs: [], shake: 0, freeze: 0, flash: 0, scroll: 0, walk: 0, aura: 0, weak: false };
+const fx = { nums: [], sparks: [], bits: [], arcs: [], shake: 0, freeze: 0, flash: 0, walk: 0, aura: 0, weak: false };
 const hero = { anim: "idle", at: 0, x: 0, down: 0, wantDown: false, back: 0, glow: 0 };
 const foe = { anim: "idle", at: 0, lunge: 0, kb: 0, k: 16, want: 16, flash: 0, dead: false };
 
-// how a place looks on the lane: its land's backdrop, an enemy by its trait (a gate knight holds
-// a stronghold)
-const FAR = { margin: "far", road: "far-road", marsh: "far", ash: "far-road", edge: "far-edge" };
-const TINT = { marsh: "rgba(20,50,50,.22)", ash: "rgba(70,40,20,.28)", edge: "rgba(40,24,64,.42)" };
-const ART = { relentless: "brute", cruel: "gate-knight", hide: "guardian" };
-const looks = () => ({ far: FAR[cur.land] || "far", tint: TINT[cur.land], art: cur.type === "stronghold" ? "gate-knight" : ART[cur.trait] || "guardian" });
+// how a place looks on the lane: one painting for now, mirrored for half the places and tinted by
+// land; an enemy by its trait (a gatekeeper holds a stronghold)
+const TINT = { road: "rgba(90,60,20,.12)", marsh: "rgba(16,64,64,.30)", ash: "rgba(80,30,16,.30)", edge: "rgba(40,24,84,.42)" };
+const FOES = { relentless: ["foe-relentless", "Relentless one"], cruel: ["foe-cruel", "Cruel one"], hide: ["foe-hide", "Thick hide"] };
+const foeOf = () => (cur.type === "stronghold" ? ["foe-gate", "Gatekeeper"] : FOES[cur.trait] || ["foe-hide", "Null walker"]);
+const scene = { flip: false, tint: "", dark: 0, want: 0 };
+function setScene() { let h = 0; for (const c of cur.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; scene.flip = h % 2 === 1; scene.tint = TINT[cur.land] || ""; }
 
 // ------------------------------------------------------------------ beats
 const who = () => names[cur.adv] || "An adventurer";
@@ -29,8 +31,8 @@ const SAY = {
   look: () => `${who()} looks for a weak spot.`, other: () => `${who()} circles, shield up.`, quiet: () => `${who()} gathers strength.`,
   strike: () => `${who()} strikes.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => "The enemy hits back.",
   fall: () => `${who()} is knocked down!`, stumble: () => `${who()} tries to get up, and slips.`, rise: () => `${who()} is back up, and angry.`,
-  second: () => "A second wind.", last: () => `${who()} lands the last blow of this push.`, rest: () => "Rest by the fire.",
-  home: () => `${who()} is back at the fire until that Claude's next turn.`,
+  second: () => "A second wind.", last: () => `${who()} lands the last blow of this push.`, rest: () => "A short rest.",
+  home: () => `${who()} rests until that Claude's next turn.`,
   won: () => `${cur.name} is taken!`, lost: () => `Beaten back. ${cur.name} stays with the enemy.`,
 };
 const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, home: 700, won: 3000, lost: 3000 };
@@ -46,10 +48,10 @@ function banner(text, ms = 1300) { const b = $("banner"); b.textContent = text; 
 function swing(b, big) {
   fx.weak = false;
   after(0.14, () => {
-    anim(hero, "strike"); hero.x = big ? 150 : 128; fx.arcs.push({ x: HERO_X + hero.x + 22, y: GROUND - 34, t: 0 }); sfx("swing");
+    anim(hero, "strike"); hero.x = big ? 150 : 128; fx.arcs.push({ x: along(hero.x) + 30, y: GROUND - 66, t: 0 }); sfx("swing");
     anim(foe, "hurt"); foe.kb += big ? 14 : 5; fx.freeze = big ? 0.14 : 0.05; if (big) { fx.flash = 0.08; fx.shake = 0.25; }
-    sparks(FOE_X - 14, GROUND - 48, big ? 22 : 9, ["#fff6c8", "#ffe066", "#ffffff"]);
-    num(b.n, FOE_X, GROUND - 92, big ? "#ffc53a" : "#fff2c0", big ? 5 : 3); sfx(big ? "crit" : "hit"); show(b);
+    sparks(FOE_X - 22, GROUND - 84, big ? 22 : 9, ["#fff6c8", "#ffe066", "#ffffff"]);
+    num(b.n, FOE_X - 10, GROUND - 112, big ? "#ffc53a" : "#fff2c0", big ? 4 : 3); sfx(big ? "crit" : "hit"); show(b);
   });
   after(big ? 0.4 : 0.3, () => anim(hero, "follow"));
   after(big ? 0.6 : 0.45, () => { anim(hero, "idle"); hero.x = 70; });
@@ -57,32 +59,36 @@ function swing(b, big) {
 }
 
 const DO = {
-  arrive() { foe.dead = false; foe.k = 0; foe.want = 0; fx.walk = 1.8; hero.x = 0; hero.wantDown = false; hero.glow = 0; after(1.7, () => { foe.want = 16; sfx("bossEmerge"); }); banner(cur.name, 2000); },
+  arrive() {
+    foe.dead = false; foe.k = 0; foe.want = 0; hero.x = 0; hero.wantDown = false; hero.glow = 0; scene.want = 16;
+    after(0.55, () => { setScene(); scene.want = 0; heroX = -150; fx.walk = 1.3; });
+    after(1.75, () => { foe.want = 16; sfx("bossEmerge"); }); banner(cur.name, 2000);
+  },
   out(b) { hero.x = 70; banner(`Push ${b.push} of ${PUSHES}`, 900); },
   look() { fx.weak = true; hero.x = 50; sfx("emerge"); },
   other() { hero.x = 60; },
   quiet() { hero.glow = 1; fx.aura = 0.9; },
   strike(b) { swing(b, false); },
-  ally(b) { swing(b, false); fx.bits.push({ x: 0, y: GROUND - 50, vx: 620, vy: 0, t: 0.75, c: "#9ff6ff", bolt: true }); sfx("bolt"); },
+  ally(b) { swing(b, false); fx.bits.push({ x: 0, y: GROUND - 80, vx: 620, vy: 0, t: 0.75, c: "#9ff6ff", bolt: true }); sfx("bolt"); },
   last(b) { swing(b, true); },
   blow(b) {
     anim(foe, "windup");
     after(0.22, () => { anim(foe, "slam"); foe.lunge = 60; });
-    after(0.3, () => { if (!hero.wantDown) anim(hero, "hurt"); num(b.n, HERO_X + hero.x, GROUND - 84, "#ff8070"); sparks(HERO_X + hero.x + 8, GROUND - 38, 6, ["#ff8070", "#ffffff"], 1); fx.shake = 0.12; sfx("hurt"); show(b); });
+    after(0.3, () => { if (!hero.wantDown) anim(hero, "hurt"); num(b.n, along(hero.x), GROUND - 122, "#ff8070"); sparks(along(hero.x) + 12, GROUND - 66, 6, ["#ff8070", "#ffffff"], 1); fx.shake = 0.12; sfx("hurt"); show(b); });
     after(0.5, () => { anim(foe, "idle"); foe.lunge = 0; if (hero.anim === "hurt") anim(hero, "idle"); });
   },
   fall(b) {
     anim(foe, "windup"); sfx("windup", 0.4);
     after(0.4, () => { anim(foe, "slam"); foe.lunge = 100; });
-    after(0.5, () => { hero.wantDown = true; hero.x = 20; fx.shake = 0.5; fx.freeze = 0.12; fx.flash = 0.06; num(b.n, HERO_X + 40, GROUND - 60, "#ff5040", 5); sparks(HERO_X + 50, GROUND - 20, 24, ["#ff8070", "#ffffff", "#a87040"], 1); sfx("slam"); banner("Knocked down!"); show(b); });
+    after(0.5, () => { hero.wantDown = true; hero.x = 20; fx.shake = 0.5; fx.freeze = 0.12; fx.flash = 0.06; num(b.n, along(40), GROUND - 90, "#ff5040", 4); sparks(along(50), GROUND - 24, 24, ["#ff8070", "#ffffff", "#a87040"], 1); sfx("slam"); banner("Knocked down!"); show(b); });
     after(0.8, () => { anim(foe, "idle"); foe.lunge = 0; });
   },
   stumble() { fx.shake = 0.15; sfx("hurt"); },
-  rise(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, HERO_X + 60, GROUND - 84, "#9fe67a"); sfx("nova"); banner("Back up!"); },
-  second(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, HERO_X + 60, GROUND - 84, "#9fe67a"); sfx("nova"); banner("Second wind!"); show(b); },
-  rest(b) { num(b.n, HERO_X, GROUND - 84, "#9fe67a"); sfx("pop"); },
+  rise(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Back up!"); },
+  second(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Second wind!"); show(b); },
+  rest(b) { num(b.n, along(0), GROUND - 122, "#9fe67a"); sfx("pop"); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
-  won() { foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 40, 40, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
+  won() { foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
   lost() { hero.wantDown = true; banner("Beaten back", 2600); sfx("defeat"); },
 };
 
@@ -104,13 +110,17 @@ function nextBeat() {
   wait = (TIME[b.b] || 500) / 1000;
 }
 
+const text = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+const face = (id, file) => { const src = picture("face-" + file); if ($(id).src !== src) $(id).src = src; };
 function plates() {
-  const hp = Math.ceil(cur.hp);
-  $("hsub").textContent = `${hp} of ${Math.round(cur.max)} health`; $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < 40);
-  $("fname").textContent = cur.name || "…";
-  $("fsub").textContent = cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : TRAITS[cur.trait] || "No trait";
+  const [art, kind] = foeOf();
+  text("pname", names[cur.adv] || "Your adventurers"); face("pface", figureOf(names[cur.adv]));
+  text("hsub", `${Math.ceil(cur.hp)} / ${Math.round(cur.max)}`); $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < 40);
+  text("fname", cur.name || "…"); text("ename", kind); face("fface", art);
+  text("fsub", cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : TRAITS[cur.trait] || "No trait");
   $("fhp").style.width = Math.max(0, (100 * cur.foe) / cur.foeMax) + "%";
   [...$("pips").children].forEach((e, i) => { e.className = i < cur.ended ? "done" : i < cur.opened ? "now" : ""; });
+  $("pips").setAttribute("aria-label", cur.opened ? `Push ${cur.opened} of ${PUSHES}` : "No push yet");
 }
 
 /** The place being fought, from the server's state: jump straight to it, nothing left to play. */
@@ -123,10 +133,12 @@ export function sync(st) {
   const f = place.fight, open = Object.keys(f.open || {}).length > 0;
   Object.assign(cur, { id: place.id, name: place.name, trait: place.trait, land: place.land || cur.land, type: place.type || cur.type,
     hp: f.HP, max: f.Max, foe: f.Foe, foeMax: f.FoeMax, ended: f.Ended, opened: f.Opened, open });
+  if (!names[cur.adv]) cur.adv = Object.keys(f.open || {})[0] || Object.entries(st?.adventurers || {}).sort(([, a], [, b]) => (a.last < b.last ? 1 : -1))[0]?.[0] || "";
+  setScene(); scene.dark = scene.want = 0;
   const down = Object.values(f.open || {}).some((p) => p.Down);
   hero.wantDown = down; hero.x = open ? 70 : 0; foe.want = 16; foe.k = Math.max(foe.k, 1); foe.dead = false; fx.walk = 0;
   $("say").textContent = open ? (down ? "Down, waiting for something to work." : "In the fight.")
-    : f.Opened ? "At the fire until your Claude's next turn." : `At ${place.name}. The first push starts with your Claude's next turn.`;
+    : f.Opened ? "Resting until your Claude's next turn." : `At ${place.name}. The first push starts with your Claude's next turn.`;
   plates();
 }
 
@@ -174,11 +186,11 @@ function step(dt) {
   for (const l of [...later]) if ((l.t -= dt) <= 0) { later.splice(later.indexOf(l), 1); l.f(); }
   wait -= dt; if (wait <= 0 && !later.length && $("recap").hidden) nextBeat();
   hero.at += dt; foe.at += dt; fx.aura = Math.max(0, fx.aura - dt);
-  heroX = near(heroX, hero.x, dt, 420); lunge = near(lunge, foe.lunge, dt, 900); foe.kb *= Math.exp(-dt * 10);
+  heroX = near(heroX, hero.x, dt, fx.walk > 0 ? 130 : 420); scene.dark = near(scene.dark, scene.want, dt, 36); lunge = near(lunge, foe.lunge, dt, 900); foe.kb *= Math.exp(-dt * 10);
   if (foe.anim === "hurt" && foe.at > 0.12) anim(foe, "idle");
   foe.k = near(foe.k, foe.want, dt, 14); hero.down = near(hero.down, hero.wantDown ? 1 : 0, dt, 6);
-  if (fx.walk > 0) { fx.walk -= dt; fx.scroll += dt * 90; }
-  if ((hero.glow || fx.aura > 0) && rand() < dt * 30) fx.bits.push({ x: HERO_X + heroX + (rand() - 0.5) * 34, y: GROUND - rand() * 12, vx: 0, vy: -50 - rand() * 40, t: 0.4, c: rand() < 0.5 ? "#ffe066" : "#fff6c8" });
+  if (fx.walk > 0) fx.walk -= dt;
+  if ((hero.glow || fx.aura > 0) && rand() < dt * 30) fx.bits.push({ x: along(heroX) + (rand() - 0.5) * 50, y: GROUND - rand() * 20, vx: 0, vy: -50 - rand() * 40, t: 0.4, c: rand() < 0.5 ? "#ffe066" : "#fff6c8" });
   for (const n of fx.nums) n.t += dt; fx.nums = fx.nums.filter((n) => n.t < 0.9);
   for (const p of fx.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; } fx.sparks = fx.sparks.filter((p) => p.t < p.life);
   for (const p of fx.bits) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; } fx.bits = fx.bits.filter((p) => p.t < 1.2);
@@ -186,32 +198,22 @@ function step(dt) {
 }
 
 function render(t) {
-  const look = looks(), far = imgs[look.far], fs = Math.floor(fx.scroll * 0.3) % far.width;
-  for (let x = -fs; x < W; x += far.width) g.drawImage(far, x, -4);
-  if (look.far === "far") { const tl = imgs.treeline, ds = Math.floor(fx.scroll * DISTANT) % tl.width; for (let x = -ds; x < W; x += tl.width) g.drawImage(tl, x, 199 - tl.height); }
-  const ms = Math.floor(fx.scroll * MID);
-  for (const p of midProps) drawProp(imgs[p.k], p.x - ms, p.k === "tree" ? 204 : 206, p.flip);
-  const ns = Math.floor(fx.scroll) % ground.width;
-  for (let x = -ns; x < W; x += ground.width) g.drawImage(ground, x, 196);
-  if (look.tint) { g.fillStyle = look.tint; g.fillRect(0, 0, W, H); }
-  const shadow = (x, w) => { g.fillStyle = "rgba(20,16,30,.35)"; g.fillRect(Math.round(x - w / 2), GROUND - 1, w, 3); };
+  backdrop(scene.flip);
+  if (scene.tint) { g.fillStyle = scene.tint; g.fillRect(0, 0, W, H); }
+  const shadow = (x, w) => { g.fillStyle = "rgba(16,10,12,.42)"; for (let i = -3; i <= 3; i++) { const half = Math.round((w / 2) * Math.sqrt(1 - (i / 3.6) ** 2)); g.fillRect(Math.round(x) - half, GROUND + i, half * 2, 1); } };
 
-  // the fire the adventurers wait at between pushes
-  g.drawImage(imgs.campfire, 34, GROUND - 26);
-  if (Math.floor(t * 8) % 2) { g.fillStyle = "#ffe066"; g.fillRect(50 + Math.floor(t * 5) % 8, GROUND - 30 - Math.floor(t * 9) % 8, 1, 2); }
-
-  const x = HERO_X + heroX, sh = S.blade;
-  if (hero.down > 0.5) { const c = lieDown(sh); shadow(x, 50); g.drawImage(c, Math.round(x - c.width / 2), GROUND - 46); }
+  const x = along(heroX), sh = S[figureOf(names[cur.adv])];
+  if (hero.down > 0.5) { const c = lieDown(sh); shadow(x, 110); g.drawImage(c, Math.round(x - c.width / 2), GROUND - Math.round(c.height * 0.72)); }
   else {
     const moving = fx.walk > 0 || Math.abs(heroX - hero.x) > 2, hop = moving && Math.floor(t * 9) % 2 ? 2 : 0;
-    shadow(x, 26);
+    shadow(x, 58);
     draw(sh, hero.anim === "idle" ? (Math.floor(t * 2.2) % 2 ? "idle2" : "idle") : hero.anim, x, GROUND - hop, { wire: hero.glow ? { c: "#ffe066", a: 0.35 + 0.3 * Math.sin(t * 8) } : null });
   }
 
-  const fsh = S[look.art];
+  const fsh = S[foeOf()[0]];
   if (foe.k > 0) {
-    const bx = FOE_X - lunge + Math.round(foe.kb), low = cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 && !foe.dead;
-    shadow(bx, 54);
+    const bx = FOE_X - (lunge * (FOE_X - HERO_X)) / 196 + Math.round(foe.kb), low = cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 && !foe.dead;
+    if (foe.k > 6) shadow(bx, 78);
     const wire = foe.k < 16 ? { c: "#6ff0f0", a: 1 - foe.k / 16 } : foe.anim === "windup" ? { c: "#ff5040", a: 0.6 } : fx.weak ? { c: "#ffe066", a: 0.5 + 0.3 * Math.sin(t * 10) } : low ? { c: "#f04ae0", a: 0.4 } : null;
     draw(fsh, foe.anim === "idle" ? (low ? "exposed" : Math.floor(t * 2) % 2 ? "idle2" : "idle") : foe.anim, bx, GROUND, { k: foe.k, wire });
     if (fx.weak && foe.k >= 16) icon("open", bx - 8, GROUND - fsh.h - 20);
@@ -220,19 +222,18 @@ function render(t) {
   for (const a of fx.arcs) {
     const p = Math.min(1, a.t / 0.08), fade = a.t > 0.08 ? 1 - (a.t - 0.08) / 0.12 : 1, to = -1.9 + 2.55 * p;
     for (let ang = Math.max(-1.9, to - 1.6); ang <= to; ang += 0.04) {
-      const tail = (ang - (to - 1.6)) / 1.6, thick = Math.round(2 + 6 * tail * fade);
-      for (let r = 0; r < thick; r++) if (tail * fade > 0.15) { g.fillStyle = r === 0 ? "#ffffff" : tail > 0.6 ? "#fff6c8" : "#ffe066"; g.fillRect(Math.round(a.x + Math.cos(ang) * (36 - r)), Math.round(a.y + Math.sin(ang) * (36 - r) * 0.9), 2, 2); }
+      const tail = (ang - (to - 1.6)) / 1.6, thick = Math.round(2 + 8 * tail * fade);
+      for (let r = 0; r < thick; r++) if (tail * fade > 0.15) { g.fillStyle = r === 0 ? "#ffffff" : tail > 0.6 ? "#fff6c8" : "#ffe066"; g.fillRect(Math.round(a.x + Math.cos(ang) * (54 - r)), Math.round(a.y + Math.sin(ang) * (54 - r) * 0.9), 2, 2); }
     }
   }
   for (const p of fx.sparks) { g.fillStyle = p.c; const s = p.t < p.life * 0.5 ? 2 : 1; g.fillRect(Math.round(p.x), Math.round(p.y), s, s); }
   g.drawImage(nullEdge, 0, 0);
-  const fsx = Math.floor(fx.scroll * FRONT);
-  for (const p of fgProps) drawProp(imgs.fg, p.x - fsx, H + 26 + p.dy, p.flip);
   for (const n of fx.nums) digits(n.text, n.x, n.y - n.t * 34, n.colour, n.t < 0.08 ? n.s + 1 : n.s);
+  if (scene.dark > 0) cover(scene.dark);
   if (fx.flash > 0) { g.fillStyle = "rgba(255,250,235,.35)"; g.fillRect(0, 0, W, H); }
   const amp = Math.min(1, fx.shake * 3), sx = Math.round((rand() - 0.5) * 10 * amp), sy = Math.round((rand() - 0.5) * 7 * amp);
   vg.fillStyle = "#000"; vg.fillRect(0, 0, view.width, view.height);
-  vg.drawImage(art, sx * 2, sy * 2, W * 2, H * 2);
+  vg.imageSmoothingEnabled = false; vg.drawImage(art, sx * scale, sy * scale, W * scale, H * scale);
 }
 
 let last = performance.now();
@@ -241,8 +242,9 @@ function loop(now) {
   // far behind (a burst of quick actions): play faster until caught up
   const speed = queue.length > 25 ? 4 : queue.length > 10 ? 2.5 : queue.length > 4 ? 1.5 : 1;
   for (let left = dt * speed; left > 0; left -= 0.05) step(Math.min(0.05, left));
-  render(now / 1000);
+  if ($("battle").classList.contains("on")) render(now / 1000); // another scene shows: the fight goes on undrawn
   requestAnimationFrame(loop);
 }
+setScene();
 window.lane = { cur, fx, hero, foe, get queue() { return queue; } };
 plates(); requestAnimationFrame(loop);

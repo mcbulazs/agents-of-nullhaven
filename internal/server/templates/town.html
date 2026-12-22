@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Town · {{.Name}}'s guild · Agents of Nullhaven</title>
+<style>{{template "gamecss"}}
+  .scenes { background: linear-gradient(#0b2027b0, #0b2027b0), url({{ui "g-hall-scene.png"}}) 30% 78% / cover; image-rendering: pixelated; }
+  .grid { position: absolute; inset: 0; padding: calc(7 * var(--p)); display: grid; grid-template-columns: minmax(0, 1fr) calc(100 * var(--p) + 40px); gap: calc(5 * var(--p)); }
+  .treebox { position: relative; display: flex; flex-direction: column; min-height: 0; }
+  .treetabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; } .treetabs button.locked { opacity: .6; } .treetabs b { color: #fff; margin-left: 5px; }
+  #tree { flex: 1; min-height: 0; width: 100%; display: block; background: radial-gradient(#143d49, #08161c 75%); touch-action: manipulation; }
+  .hint { font-size: calc(var(--f) * .92); margin-top: 4px; }
+  .tools2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; } .plan { margin-right: auto; } .plan b { color: #9fd8ff; }
+  .col { display: flex; flex-direction: column; gap: calc(4 * var(--p)); min-height: 0; overflow: auto; } .col ul { padding-left: 18px; }
+  #pts { font: 400 calc(var(--f) * 2)/1.1 var(--fell); color: #fff0c0; }
+  #tip { position: absolute; pointer-events: none; width: 270px; z-index: 5; } #tip .kind { color: var(--ink-dim); font-size: 14px; }
+  #tip b { display: block; font: 400 calc(var(--f) * 1.35)/1.2 var(--fell); } #tip .how { color: #1f5a78; font-weight: 700; font-size: 15px; margin-top: 4px; } #tip .no { color: #8a1f1a; }
+  #note { min-height: 1.35em; } #note.bad { color: #f0907a; }
+  @media (max-width: 1000px) { .grid { display: block; overflow: auto; padding: 8px; } .treebox { margin-bottom: 8px; } #tree { height: 62vh; flex: none; } .col { overflow: visible; } }
+</style>
+</head>
+<body>
+{{template "gameside" .}}
+<main class="scenes">
+<h1 class="sr">Town</h1>
+<div class="grid" id="town">
+  <section class="box treebox">
+    <div class="treetabs" id="tabs" role="tablist"></div>
+    <svg id="tree" viewBox="-260 -340 520 460" aria-label="The building's tree"></svg>
+    <div class="paper" id="tip" hidden></div>
+    <div class="tools2">
+      <span class="plan" id="plan"></span>
+      <button id="undo" type="button">Undo</button><button id="cancel" type="button">Cancel</button><button class="save" id="save" type="button">Save</button>
+    </div>
+    <p class="hint dim" id="treehint"></p>
+    <p id="note" role="status"></p>
+  </section>
+  <div class="col">
+    <section class="box">
+      <h3>Points</h3>
+      <div><span id="pts">…</span> <span id="ptsof" class="dim"></span></div>
+      <p class="hint dim" id="gold"></p>
+      <p style="margin:10px 0 0"><button id="reset" type="button">Plan giving back everything</button></p>
+    </section>
+    <section class="box">
+      <h3>What the guild has</h3>
+      <ul id="stats"></ul>
+    </section>
+  </div>
+</div>
+<script type="module" src="/guild/v/{{.Version}}/town.js"></script>
+</main>
+</body>
+</html>

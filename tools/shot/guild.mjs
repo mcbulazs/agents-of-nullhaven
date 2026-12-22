@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const [base = "http://localhost:8096", cookie = "ls_demo_login_for_the_smoke_test", out = "/tmp"] = process.argv.slice(2);
 const browser = await chromium.launch();
 const errors = [];
-for (const [tag, width, height, mobile] of [["d", 1280, 1100, false], ["m", 390, 844, true]]) {
+for (const [tag, width, height, mobile] of [["d", 1600, 900, false], ["s", 1280, 720, false], ["m", 390, 844, true]]) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
   await ctx.addCookies([{ name: "aon_s", value: cookie, url: base }]);
   const page = await ctx.newPage();
@@ -29,18 +29,38 @@ for (const [tag, width, height, mobile] of [["d", 1280, 1100, false], ["m", 390,
   const after = await page.evaluate(() => window.lane.cur.hp + "/" + window.lane.cur.foe + "/" + document.getElementById("say").textContent);
   if (before === after) errors.push(`${tag}: the lane didn't move in 6 s (${before})`);
   await page.screenshot({ path: `${out}/guild-${tag}-lane.png` });
-  // the map: pick a seen place that isn't held
+  // the menu: each scene shows alone, and nothing scrolls the window
+  const scene = async (name, sel) => {
+    await page.click(`[data-scene="${name}"]`);
+    await page.waitForTimeout(300);
+    if (!(await page.isVisible(sel))) errors.push(`${tag}: ${name} doesn't show`);
+    if (await page.evaluate(() => scrollY || document.documentElement.scrollHeight - innerHeight > 1)) errors.push(`${tag}: ${name} is taller than the window`);
+  };
+  await page.click(".menu summary");
+  if (!(await page.isVisible(".drop"))) errors.push(`${tag}: the settings menu doesn't open`);
+  await scene("hall", "#past");
+  if (await page.isVisible(".drop")) errors.push(`${tag}: the settings menu stays open`);
+  if (await page.isVisible("#lane")) errors.push(`${tag}: the lane still shows in the hall`);
+  if (!(await page.locator("#floor img").count())) errors.push(`${tag}: nobody stands in the hall`);
+  await page.screenshot({ path: `${out}/guild-${tag}-hall.png` });
+  await scene("map", "#map");
+  // pick a seen place that isn't held
   const box = await page.$(".mapbox");
-  await box.scrollIntoViewIfNeeded();
-  const spot = await page.evaluate(() => {
+  const find = () => page.evaluate(() => {
     const m = window.guildmap, r = m.realm, c = document.getElementById("map").getBoundingClientRect();
     for (const [n] of r.seen) {
       if (r.held.has(n) || r.open(n)) continue;
       const x = m.sx(n.x), y = m.sy(n.y);
-      if (x > 40 && y > 90 && x < c.width - 40 && y < c.height - 90) return { x: c.left + x, y: c.top + y, id: n.id };
+      if (x > 40 && y > 150 && x < c.width - 40 && y < c.height - 60) return { x: c.left + x, y: c.top + y, id: n.id };
     }
     return null;
   });
+  let spot = await find();
+  if (!spot) { // a small window on a big guild: look from higher up
+    await page.evaluate(() => window.guildmap.zoomTo(0.45));
+    await page.waitForTimeout(300);
+    spot = await find();
+  }
   if (spot) {
     await page.mouse.move(spot.x, spot.y);
     await page.waitForTimeout(300);
@@ -53,13 +73,14 @@ for (const [tag, width, height, mobile] of [["d", 1280, 1100, false], ["m", 390,
     await page.click("#nearest");
     await page.waitForTimeout(500);
   } else errors.push(`${tag}: no seen place to pick in view`);
-  await page.screenshot({ path: `${out}/guild-${tag}-full.png`, fullPage: true });
 
-  // the buildings: plan the first node the guild can take, save it
-  await page.goto(base + "/guild/buildings");
+  // the town: plan the first node the guild can take, save it
+  await page.click('[data-scene="town"]');
+  await page.waitForURL("**/guild/town");
   await page.waitForFunction(() => window.trees?.ready);
   const wide2 = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (wide2 > 1) errors.push(`${tag} buildings: the page is ${wide2}px too wide`);
+  if (wide2 > 1) errors.push(`${tag} town: the page is ${wide2}px too wide`);
+  if (tag === "s") { await ctx.close(); continue; } // the demo guild has points for two saves
   const pts = Number(await page.textContent("#pts"));
   const id = await page.evaluate(() => [...document.querySelectorAll("#tree g[data-id]")].map((g) => g.dataset.id).find((x) => x !== "hall" && !window.trees.taken.includes(x)));
   if (pts > 0 && id) {
@@ -71,7 +92,7 @@ for (const [tag, width, height, mobile] of [["d", 1280, 1100, false], ["m", 390,
     const now = Number(await page.textContent("#pts"));
     if (now >= pts) errors.push(`${tag}: points ${pts} → ${now} after saving ${id}`);
   } else errors.push(`${tag}: nothing to take (points ${pts}, node ${id})`);
-  await page.screenshot({ path: `${out}/guild-${tag}-buildings.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/guild-${tag}-town.png` });
   await ctx.close();
 }
 await browser.close();

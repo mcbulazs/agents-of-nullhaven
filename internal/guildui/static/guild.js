@@ -1,14 +1,15 @@
-// The guild page (docs/plans/guild-p1.md G7): the open place live on the lane, the map, the places
-// decided and the adventurers. The server decides everything; this draws it and sends the one
+// The guild page (docs/plans/guild-p1.md G7), three scenes of one screen: the battle (the open place
+// live on the lane), the map and the hall (the places decided, the adventurers). The server decides everything; this draws it and sends the one
 // choice made here, where the guild goes next.
 import * as lane from "./lane.js";
 import * as map from "./guildmap.js";
+import { side, many } from "./side.js";
+import { figureOf, picture } from "./figures.js";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "aon-guild-seen"; // the tally's event count when this browser last looked
 let view = null, byId = new Map();
 
-const many = (n, one, more) => (n === 1 ? `1 ${one}` : `${n} ${more}`);
 const remember = (events) => { try { localStorage.setItem(KEY, String(events)); } catch { /* private window */ } };
 const seenBefore = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
 
@@ -30,19 +31,10 @@ function take(v) {
   if (v.state.place) v.state.place = atPlace(v.state.place);
   lane.learn(v.state);
   map.show(v, pick);
-  stats();
+  side(v);
   past();
   advs();
   going();
-}
-
-function stats() {
-  const st = view.state;
-  $("level").textContent = st.level;
-  $("xptext").textContent = `${st.xp} of ${view.need} XP to level ${st.level + 1}`;
-  $("xpfill").style.width = Math.min(100, (100 * st.xp) / view.need) + "%";
-  $("gold").textContent = st.gold;
-  $("points").textContent = view.points ? many(view.points, "point", "points") + " to spend in the buildings" : "";
 }
 
 function going() {
@@ -55,29 +47,30 @@ function going() {
   $("nearest").hidden = !st.target;
 }
 
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const row = (cls, ...kids) => { const li = el("li", "", cls); li.append(...kids); return li; };
+
 function past() {
   const recent = [...(view.state.recent || [])].reverse();
-  $("past").replaceChildren(...(recent.length ? recent : [null]).map((d) => {
-    const li = document.createElement("li");
-    if (!d) { li.textContent = "None yet. Five turns of your Claude sessions decide one."; return li; }
-    li.className = d.won ? "won" : "lost";
-    const b = document.createElement("b"); b.textContent = d.name;
-    const small = document.createElement("small");
-    small.textContent = `${d.xp} XP, ${d.gold} gold${d.levels ? `, ${many(d.levels, "level", "levels")} up` : ""}`;
-    li.append(b, d.won ? `: taken with ${Math.max(1, Math.ceil(d.hp))} health left` : ": beaten back, it stays with the enemy", small);
-    return li;
-  }));
+  $("past").replaceChildren(...(recent.length ? recent.map((d) => row(d.won ? "won" : "lost", el("b", d.name),
+    el("span", d.levels ? (d.levels > 1 ? `${d.levels} new levels!` : "A new level!") : `${d.xp} XP, ${d.gold} gold`),
+    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp))} health left` : "Beaten back, it stays with the enemy")))
+    : [row("empty", "None yet. Five turns of your Claude sessions decide one.")]));
 }
 
 function advs() {
   const list = Object.values(view.state.adventurers || {}).sort((a, b) => (a.last < b.last ? 1 : -1));
-  $("advs").replaceChildren(...(list.length ? list : [null]).map((a) => {
-    const li = document.createElement("li");
-    if (!a) { li.textContent = "Nobody yet. Your next Claude session brings the first."; return li; }
-    const small = document.createElement("small");
-    small.textContent = many(a.pushes, "push", "pushes") + " finished";
-    li.append(a.name, small);
-    return li;
+  const doing = (a) => (a.inTurn ? "In the fight" : "By the fire");
+  $("advs").replaceChildren(...(list.length ? list.map((a) => row("", el("b", a.name), el("span", many(a.pushes, "push", "pushes"))))
+    : [row("empty", "Nobody yet. Your next Claude session brings the first.")]));
+  // the ones seen last stand in the hall, as many as the floor has room for
+  $("floor").replaceChildren(...list.slice(0, matchMedia("(max-width: 1250px)").matches ? 2 : 3).map((a) => {
+    const box = el("div", "", "who1"), img = el("img", "", "i"), slip = el("div", "", "slip");
+    img.onload = () => { img.style.setProperty("--w", img.naturalWidth); img.style.setProperty("--h", img.naturalHeight); };
+    img.alt = ""; img.src = picture(figureOf(a.name));
+    slip.append(el("b", a.name), el("small", `${doing(a)}, ${many(a.pushes, "push", "pushes")}`));
+    box.append(img, slip);
+    return box;
   }));
 }
 
@@ -138,7 +131,7 @@ function news(n) {
   if (n.next) lane.arrive(atPlace(n.next));
   if (view) {
     view.state.level = n.level; view.state.gold = n.gold;
-    if (n.new || n.decided || n.next) again(); else stats();
+    if (n.new || n.decided || n.next) again(); else side(view);
     view.state.tally.Events++;
     remember(view.state.tally.Events);
   }
@@ -190,8 +183,21 @@ addEventListener("guild-jump", async () => {
 });
 $("sound").onclick = (e) => {
   const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
-  e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.textContent = "Sound: " + (on ? "on" : "off"); lane.setMute(!on);
+  e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.title = "Sound: " + (on ? "on" : "off"); lane.setMute(!on);
 };
+// ------------------------------------------------------------------ scenes
+const SCENES = { battle: "battle", map: "mapscene", hall: "hall" };
+function scene() {
+  const name = location.hash.slice(1) in SCENES ? location.hash.slice(1) : "battle";
+  for (const [k, id] of Object.entries(SCENES)) $(id).classList.toggle("on", k === name);
+  for (const a of document.querySelectorAll("[data-scene]")) {
+    a.classList.toggle("on", a.dataset.scene === name);
+    if (a.dataset.scene === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+}
+addEventListener("hashchange", scene);
+scene();
+
 $("home").onclick = () => map.centre(map.hall());
 $("here").onclick = () => map.centre(map.fighting() || map.hall());
 $("nearest").onclick = () => pick("");

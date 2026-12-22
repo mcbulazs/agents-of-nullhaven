@@ -1,8 +1,9 @@
-// The buildings page (docs/plans/guild-p1.md G8), from the trees test page (proto/battle/js/
+// The town page (docs/plans/guild-p1.md G8), from the trees test page (proto/battle/js/
 // treepage.js). Like PoE2: a click plans the chain from your tree to a node (as far as your points
 // reach), or plans giving a node back; Undo and Cancel work on the plan; Save sends it to the
 // server, which checks it and keeps it. Hover shows a node.
 import { TREES, ORDER, NODES, FX, held, frontier, canRefund, stats, describe } from "./trees.js";
+import { side } from "./side.js";
 
 const $ = (id) => document.getElementById(id);
 const S = 62; // pixels per tree unit
@@ -118,21 +119,21 @@ function drawTree() {
       const b = NODES.get(l);
       if (b.tree !== st.tab || l < id) continue;
       const on = h.has(id) && h.has(l), plan = will.has(id) && will.has(l) && !on;
-      out += `<path d="${link(a, b)}" fill="none" stroke="${on ? "#f2c66d" : plan ? "#9fd8ff" : "#4a3a5a"}" stroke-width="${on || plan ? 5 : 3}" stroke-linecap="round"/>`;
+      out += `<path d="${link(a, b)}" fill="none" stroke="${on ? "#f2c66d" : plan ? "#9fd8ff" : "#2c5a66"}" stroke-width="${on || plan ? 5 : 3}" stroke-linecap="round"/>`;
     }
   }
   for (const [id] of t.nodes) {
     const n = NODES.get(id), x = n.x * S, y = n.y * S;
     const has = h.has(id), add = st.add.includes(id), drop = st.drop.includes(id), near = can && frontier(list).has(id);
-    const fill = drop ? "#5a2018" : has ? "#f2c66d" : add ? "#2c5a78" : near ? "#5a4020" : "#241a30";
-    const stroke = drop ? "#e8907a" : add ? "#9fd8ff" : id === st.hover ? "#ffffff" : near ? "#f2c66d" : "#6a5a7a";
+    const fill = drop ? "#5a2018" : has ? "#f2c66d" : add ? "#2c5a78" : near ? "#5a4020" : "#0d2c36";
+    const stroke = drop ? "#e8907a" : add ? "#9fd8ff" : id === st.hover ? "#ffffff" : near ? "#f2c66d" : "#5a8a94";
     const r = { r: 18, s: 10, n: 16, k: 21, u: 15 }[n.kind];
     const shape = n.kind === "k" ? `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => `${x + r * Math.cos(i * Math.PI / 3)},${y + r * Math.sin(i * Math.PI / 3)}`).join(" ")}"`
       : n.kind === "u" ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="3"` : `<circle cx="${x}" cy="${y}" r="${r}"`;
     out += `<g data-id="${id}" style="cursor:pointer">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${add || drop || id === st.hover ? 3 : 2}"/>`;
     // a bigger, invisible target so small nodes are easy to hit
     out += `<circle cx="${x}" cy="${y}" r="${Math.max(r, 16)}" fill="transparent"/>`;
-    if (n.kind !== "s") out += `<text x="${x}" y="${y + r + 15}" text-anchor="middle" font-size="13" fill="${has || add ? "#fff2c0" : "#b9a47e"}" font-family="Alegreya, serif">${n.name}</text>`;
+    if (n.kind !== "s") out += `<text x="${x}" y="${y + r + 15}" text-anchor="middle" font-size="13" fill="${has || add ? "#fff2c0" : "#a9c0bd"}" font-family="Alegreya, serif">${n.name}</text>`;
     out += `</g>`;
   }
   svg.innerHTML = out;
@@ -186,6 +187,7 @@ function note(text, bad) { $("note").textContent = text; $("note").className = b
 
 function take(v) {
   const g = v.state;
+  side(v);
   st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
 }
 

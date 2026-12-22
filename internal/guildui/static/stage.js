@@ -1,21 +1,23 @@
 // The lane stage of the guild page: sprites, sound, layers and digits (from the live fight test's
 // proto/battle/js/stage.js). No rules and no state in here. Draws on the canvas #lane.
 
-const W = 480, H = 270, GROUND = 236, HERO_X = 104;
+// One art pixel is a whole number of screen pixels, about 300 art pixels high; how many fit follows
+// the window (fit), so W, H and where everyone stands change with it.
+let W = 426, H = 300, GROUND = 285, HERO_X = 111, FOE_X = 290;
 const view = document.getElementById("lane");
 const vg = view.getContext("2d");
 const art = document.createElement("canvas");
-art.width = W; art.height = H;
 const g = art.getContext("2d");
-vg.imageSmoothingEnabled = false;
-g.imageSmoothingEnabled = false;
+/** A lane position (0 the adventurer's own ground, 196 the enemy's) in art pixels. */
+const along = (v) => HERO_X + (v * (FOE_X - HERO_X)) / 196;
 
 // ------------------------------------------------------------------ assets
 const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
 const at = (f) => new URL("./art/lane/" + f, import.meta.url).href;
-const meta = await (await fetch(at("sheets.json"))).json();
+const meta = await (await fetch(at("fighters.json"))).json();
 const imgs = {};
-for (const k of ["blade", "guardian", "gate-knight", "brute", "far", "far-road", "far-edge", "tree", "fence", "ruin", "grass", "fg", "treeline", "campfire"]) imgs[k] = await load(at(k + ".png"));
+const FIGHTERS = Object.keys(meta).filter((k) => k !== "_frames");
+await Promise.all([...FIGHTERS, "orchard-460", "orchard-720"].map(async (k) => { imgs[k] = await load(at(k + ".png")); }));
 
 // ------------------------------------------------------------------ sound: tiny synth, no files
 let ac = null, muted = true;
@@ -67,7 +69,7 @@ const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width
 
 /** Cut a sheet into frame canvases, plus a white edge ("wire") version of each frame. */
 function sheet(key) {
-  const m = meta[key], names = meta._frames[key] || meta._frames.hero;
+  const m = meta[key], names = meta._frames[key.startsWith("foe") ? "foe" : "hero"];
   const frames = {}, wires = {};
   names.forEach((n, i) => {
     const c = canvasOf(m.w, m.h);
@@ -84,11 +86,11 @@ function sheet(key) {
   });
   return { ...m, frames, wires };
 }
-const S = { blade: sheet("blade"), guardian: sheet("guardian"), "gate-knight": sheet("gate-knight"), brute: sheet("brute") };
+const S = Object.fromEntries(FIGHTERS.map((k) => [k, sheet(k)]));
 
 // Bayer 4×4 masks: level k (0..16) keeps the pixels whose threshold is below k
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const tmp = canvasOf(160, 140), tg = tmp.getContext("2d");
+const tmp = canvasOf(200, 200), tg = tmp.getContext("2d");
 const masks = [];
 for (let k = 0; k <= 16; k++) {
   const c = canvasOf(4, 4), cg = c.getContext("2d");
@@ -126,62 +128,56 @@ function draw(sh, frame, x, y, o = {}) {
   }
 }
 
-// ------------------------------------------------------------------ the static layers
+// ------------------------------------------------------------------ the scene
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
+const FEET = 0.785; // where the painting's path is, as a share of its height
 
-// near ground strip (tiles every 160 px): grass lip, dirt road with pebbles, dark grass in front
-const ground = canvasOf(160, H - 196);
-{
-  const gg = ground.getContext("2d"), r = rng(7), px = (c, x, y, w = 1, h = 1) => { gg.fillStyle = c; gg.fillRect(x, y, w, h); };
-  px("#4f8a2e", 0, 0, 160, 18); px("#3f7426", 0, 10, 160, 8);
-  for (let x = 0; x < 160; x++) { const h = 2 + Math.floor(r() * 5); px(r() < .5 ? "#6aa33a" : "#8bc34a", x, 6 - h, 1, h); }
-  px("#8a5a32", 0, 18, 160, 30); px("#6e4526", 0, 18, 160, 2); px("#a87040", 0, 30, 160, 1);
-  for (let i = 0; i < 40; i++) { const x = Math.floor(r() * 158), y = 21 + Math.floor(r() * 24); px("#5c4a52", x, y, 2, 1); px("#7d6a6e", x, y - 1, 1, 1); }
-  for (let i = 0; i < 90; i++) px(r() < .5 ? "#a87040" : "#76492a", Math.floor(r() * 160), 20 + Math.floor(r() * 27));
-  px("#2f5a1e", 0, 48, 160, H - 196 - 48);
-  for (let x = 0; x < 160; x++) { const h = 2 + Math.floor(r() * 6); px(r() < .5 ? "#3f7426" : "#4f8a2e", x, 48 - h + 2, 1, h); }
-  for (let i = 0; i < 12; i++) { const x = Math.floor(r() * 156), y = 52 + Math.floor(r() * 16); px("#e8d36a", x, y); px("#f0f0e0", x + 2, y + 1); }
+/** The place's painting, its path under everyone's feet. */
+function backdrop(flip) {
+  const img = W <= 460 && GROUND <= FEET * 460 && H - GROUND <= (1 - FEET) * 460 ? imgs["orchard-460"] : imgs["orchard-720"];
+  const x = Math.round((W - img.width) / 2), y = GROUND - Math.round(img.height * FEET);
+  if (!flip) { g.drawImage(img, x, y); return; }
+  g.save(); g.translate(x + img.width, 0); g.scale(-1, 1); g.drawImage(img, 0, y); g.restore();
 }
 
-// scenery on two more planes: a middle row (tree, fence, ruin, grass) and dark grass passing in front
-const DISTANT = 0.42, MID = 0.6, FRONT = 1.5;
-const midProps = [], fgProps = [];
-{
-  const r = rng(11), kinds = ["tree", "fence", "grass", "ruin", "fence", "grass", "grass"];
-  let prev = "";
-  for (let x = 30; x < 20000; x += 60 + Math.floor(r() * 120)) {
-    let k = kinds[Math.floor(r() * kinds.length)];
-    if (k === prev) k = k === "tree" ? "fence" : "tree";   // never two of a kind side by side
-    midProps.push({ k, x, flip: r() < .5 }); prev = k;
-    if (k === "tree" || k === "ruin") x += 60;
-  }
-  for (let x = 60; x < 30000; x += 180 + Math.floor(r() * 260)) fgProps.push({ x, flip: r() < .5, dy: Math.floor(r() * 10) });
-}
-function drawProp(img, x, bottom, flip) {
-  x = Math.round(x); if (x > W || x + img.width < 0) return;
-  if (!flip) { g.drawImage(img, x, bottom - img.height); return; }
-  g.save(); g.translate(x + img.width, 0); g.scale(-1, 1); g.drawImage(img, 0, bottom - img.height); g.restore();
-}
+/** Covers the scene in the dark, k of 16 (between two places). */
+function cover(k) { g.fillStyle = masks[Math.max(0, Math.min(16, Math.round(k)))]; g.fillRect(0, 0, W, H); }
 
 // the null: dithers in from the right edge, with a faint wire grid deepest in
-const nullEdge = canvasOf(W, H);
-{
-  const ng = nullEdge.getContext("2d"), r = rng(3);
-  const id = ng.createImageData(W, H);
+let nullEdge = canvasOf(1, 1);
+function makeNull() {
+  nullEdge = canvasOf(W, H);
+  const ng = nullEdge.getContext("2d"), r = rng(3), id = ng.createImageData(W, H), wide = Math.min(66, W * 0.15);
   for (let y = 0; y < H; y++) {
-    const wob = Math.sin(y / 9) * 6 + Math.sin(y / 23) * 9;
-    for (let x = 360; x < W; x++) {
-      const t = (x - 380 + wob) / 80, b = BAYER[(y % 4) * 4 + (x % 4)] / 16;
-      if (t > b + (r() - .5) * .15) {
-        const o = (y * W + x) * 4;
-        const wire = x > 425 && (((x + 3) % 12 === 0) || (y % 12 === 0)) && r() < .8;
-        const [R, G, B, A] = wire ? [63, 200, 208, 130] : [16, 10, 30, 255];
-        id.data[o] = R; id.data[o + 1] = G; id.data[o + 2] = B; id.data[o + 3] = A;
+    const wob = Math.sin(y / 9) * 5 + Math.sin(y / 23) * 8;
+    for (let x = Math.max(0, Math.floor(W - wide * 2.2)); x < W; x++) {
+      const t = (x - (W - wide * 1.23) + wob) / wide, b = BAYER[(y % 4) * 4 + (x % 4)] / 16;
+      if (t > b) {
+        const o = (y * W + x) * 4, wire = x > W - wide * 0.5 && (x % 14 === 0 || y % 14 === 0) && r() < .8;
+        const [R, G, B] = wire ? [63, 170, 180] : [22, 13, 40];
+        id.data[o] = R; id.data[o + 1] = G; id.data[o + 2] = B; id.data[o + 3] = 255;
       }
     }
   }
   ng.putImageData(id, 0, 0);
 }
+
+let scale = 3; // screen pixels per art pixel
+function fit() {
+  const dpr = devicePixelRatio || 1, w = Math.round(view.clientWidth * dpr), h = Math.round(view.clientHeight * dpr);
+  if (!w || !h) return;
+  // about 300 art pixels high, but never so big that two fighters don't fit side by side
+  scale = Math.max(1, Math.min(Math.round(h / 300), Math.floor(w / 230)));
+  // nor so small that the biggest painting can't fill the window
+  scale = Math.max(scale, Math.ceil(w / 720), Math.ceil(h / 700));
+  view.width = w; view.height = h; W = Math.ceil(w / scale); H = Math.ceil(h / scale);
+  art.width = W; art.height = H;
+  vg.imageSmoothingEnabled = false; g.imageSmoothingEnabled = false;
+  GROUND = Math.min(H - 15, Math.round(FEET * (W <= 460 ? 460 : 720))); HERO_X = Math.round(W * 0.26); FOE_X = Math.round(W * 0.68);
+  makeNull();
+}
+new ResizeObserver(fit).observe(view);
+fit();
 
 // ------------------------------------------------------------------ pixel digits and icons
 const DIG = {
@@ -213,4 +209,4 @@ function icon(name, x, y, s = 2) {
 }
 
 const mute = (m) => (muted = m);
-export { W, H, GROUND, HERO_X, view, vg, art, g, imgs, S, sfx, mute, canvasOf, draw, rng, ground, DISTANT, MID, FRONT, midProps, fgProps, drawProp, nullEdge, digits, icon };
+export { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, draw, rng, backdrop, cover, nullEdge, digits, icon };

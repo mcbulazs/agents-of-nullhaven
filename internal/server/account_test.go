@@ -207,7 +207,7 @@ func TestSignUpAndAccount(t *testing.T) {
 	if rec := anna.do("GET", "/", ""); rec.Header().Get("Location") != "/guild" {
 		t.Errorf("guild player's landing: %s", rec.Header().Get("Location"))
 	}
-	if body := anna.do("GET", "/account", "").Body.String(); strings.Contains(body, "being rebuilt") || !strings.Contains(body, `href="/guild/buildings"`) {
+	if body := anna.do("GET", "/account", "").Body.String(); strings.Contains(body, "being rebuilt") || !strings.Contains(body, `href="/guild/town"`) {
 		t.Error("a guild player's account page")
 	}
 

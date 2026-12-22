@@ -7,7 +7,7 @@ const [base = "http://localhost:8097", out = "/tmp"] = process.argv.slice(2);
 const browser = await chromium.launch();
 const errors = [];
 const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) errors.push(what); };
-for (const [tag, width, height] of [["d", 1280, 1000], ["m", 390, 844]]) {
+for (const [tag, width, height] of [["d", 1600, 900], ["m", 390, 844]]) {
   const ctx = await browser.newContext({ viewport: { width, height } });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${tag}: ${e}`));

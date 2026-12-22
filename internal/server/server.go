@@ -64,7 +64,8 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("GET /guild/state", s.getGuildState)
 	s.mux.HandleFunc("GET /guild/stream", s.getGuildStream)
 	s.mux.HandleFunc("GET /guild", s.guildPageOf(guildTmpl, "guild"))
-	s.mux.HandleFunc("GET /guild/buildings", s.guildPageOf(buildingsTmpl, "buildings"))
+	s.mux.HandleFunc("GET /guild/town", s.guildPageOf(townTmpl, "town"))
+	s.mux.Handle("GET /guild/buildings", http.RedirectHandler("/guild/town", http.StatusMovedPermanently)) // its name until 2026-12-22
 	s.mux.HandleFunc("POST /guild/trees", s.postGuildTrees)
 	s.mux.HandleFunc("GET /guild/v/", serveGuildFiles())
 	s.mux.HandleFunc("POST /guild/target", s.postGuildTarget)

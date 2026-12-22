@@ -1,0 +1,107 @@
+{{define "gamecss"}}
+  /* The game's frame (docs/design/guild.md, "The look"): the whole window, a menu on the left and one
+     scene beside it. All art is pixel art on one grid: --p is one art pixel. Text is never pixelated:
+     IM Fell English SC for names and titles, Alegreya for the rest (self-hosted, the CSP allows no outside fonts). */
+  @font-face { font-family: "Fell"; src: url({{ui "font-fell-sc.woff2"}}) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Alegreya"; src: url({{ui "font-alegreya.woff2"}}) format("woff2"); font-weight: 400 900; font-display: swap; }
+  :root { color-scheme: dark; --p: 3px; --f: calc(var(--p) * 3 + 9px); --gold: #f3c95c; --cream: #f3e6c8; --dim: #a9c0bd; --ink: #38200f; --ink-dim: #6d4522;
+    --fell: "Fell", "Palatino Linotype", Georgia, serif; --serif: "Alegreya", "Palatino Linotype", Georgia, serif; }
+  @media (max-width: 1500px), (max-height: 760px) { :root { --p: 2px; } }
+  @media (min-width: 2300px) and (min-height: 1250px) { :root { --p: 4px; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--cream); background: #0b2027; font: 500 var(--f)/1.35 var(--serif);
+    display: grid; grid-template: "side scene" 100% / calc(108 * var(--p)) 1fr; }
+  .i { display: block; width: calc(var(--w) * var(--p)); height: calc(var(--h) * var(--p)); image-rendering: pixelated; flex: none; }
+  h1, h2, h3, p, ul { margin: 0; } a { color: var(--gold); }
+  .dim { color: var(--dim); }
+  .fell { font-family: var(--fell); font-weight: 400; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* frames: dark stained wood in a thin gold line, parchment in the same, and a plain paper slip */
+  .box, .paper, .slip, button, .btn { image-rendering: pixelated; border-style: solid; border-color: transparent; }
+  .box { border-width: calc(5 * var(--p)); border-image: url({{ui "g-box.png"}}) 7 fill / calc(7 * var(--p)) repeat; text-shadow: 0 1px 2px #06141a; }
+  .paper { border-width: calc(7 * var(--p)); border-image: url({{ui "g-paper.png"}}) 7 fill / calc(7 * var(--p)) repeat; color: var(--ink); }
+  .slip { border-width: calc(2 * var(--p)) calc(5 * var(--p)); border-image: url({{ui "g-slip.png"}}) 4 fill / calc(4 * var(--p)) repeat; color: var(--ink); }
+  /* the frame's own colour under its middle: at odd zooms the pieces of a border-image leave hairline gaps */
+  .box, .paper, .slip, button, .btn, .side nav a, .tool { --in: calc(100% - 8 * var(--p)); background: linear-gradient(var(--under, #134250), var(--under, #134250)) 50% 50% / var(--in) var(--in) no-repeat border-box; }
+  .paper, .slip { --under: #f5d99b; } .paper > *, .slip > * { --under: initial; }
+  .paper, .slip { text-shadow: none; } /* also inside a .box, whose shadow would smudge dark ink */
+  .box h3, .paper h3 { font: 400 calc(var(--f) * 1.45)/1.2 var(--fell); color: var(--gold); } .paper h3 { color: var(--ink); text-align: center; }
+  button, .btn { display: inline-block; font: 700 calc(var(--f) * .92)/1.2 var(--serif); color: var(--gold); text-decoration: none; cursor: pointer; text-shadow: 0 1px 0 #06141a;
+    padding: 0 calc(3 * var(--p)); border-width: calc(4 * var(--p)); border-image: url({{ui "g-box.png"}}) 7 fill / calc(7 * var(--p)) repeat; }
+  button:hover:not(:disabled), button.on { color: #ffe9a0; border-image-source: url({{ui "g-box-on.png"}}); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid #ffe9a0; outline-offset: 2px; }
+  .bar { position: relative; display: block; height: calc(9 * var(--p)); background: #08161c; border: var(--p) solid #c4923a; border-top-color: #f6d682; border-bottom-color: #704a1e; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 100%; transition: width .25s; background: linear-gradient(#9ccc50 calc(2 * var(--p)), #5f9a2c 0); }
+  .bar i.low { background: linear-gradient(#f0c860 calc(2 * var(--p)), #b8781f 0); }
+  .bar i.foe { inset: 0 0 0 auto; background: linear-gradient(#dc6450 calc(2 * var(--p)), #a8302a 0); }
+  .bar b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 calc(var(--p) * 2 + 9px)/1 var(--serif); color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+
+  /* the menu */
+  .side { grid-area: side; position: relative; display: flex; flex-direction: column; min-height: 0; padding: calc(5 * var(--p)) calc(11 * var(--p)) calc(6 * var(--p)) calc(4 * var(--p));
+    background: url({{ui "g-vine.png"}}) 100% 0 / calc(7 * var(--p)) auto repeat-y, #0d2c36 url({{ui "g-panel.png"}}) 0 0 / calc(101 * var(--p)) 100% no-repeat; image-rendering: pixelated; }
+  .who { display: grid; grid-template-columns: auto 1fr; gap: 0 calc(4 * var(--p)); align-items: start; }
+  .crest { position: relative; grid-row: 1 / 3; } .crest b { position: absolute; inset: 0 0 12%; display: grid; place-items: center; font: 400 calc(11 * var(--p))/1 var(--fell); color: #fff0c0; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+  .who .name { font: 400 calc(var(--p) * 9)/1.15 var(--fell); color: var(--gold); overflow-wrap: anywhere; text-shadow: 0 2px 3px #06141a; margin-bottom: var(--p); }
+  .purse { grid-column: 2; display: flex; align-items: center; gap: calc(3 * var(--p)); margin-top: calc(2 * var(--p)); font-weight: 700; font-size: calc(var(--f) * 1.15); color: #fff; }
+  .side .rule { margin: calc(4 * var(--p)) auto; }
+  .side nav { display: grid; gap: calc(3 * var(--p)); }
+  .side nav a { position: relative; display: flex; align-items: center; height: calc(18 * var(--p)); text-decoration: none; color: var(--gold); font: 700 calc(var(--p) * 7 + 1px)/1 var(--serif); letter-spacing: 1px; text-transform: uppercase;
+    text-shadow: 0 2px 0 #06141a, 0 0 4px #06141a; border: 0 solid transparent; border-image: url({{ui "g-box.png"}}) 7 fill / calc(7 * var(--p)) repeat; }
+  .side nav a:hover, .side nav a.on { color: #ffe9a0; border-image-source: url({{ui "g-box-on.png"}}); }
+  .side nav .pic { width: calc(26 * var(--p)); display: grid; place-items: center; flex: none; } .side nav .t { flex: 1; text-align: center; padding-right: calc(8 * var(--p)); }
+  .side nav .up { position: absolute; right: 0; top: calc(-2 * var(--p)); }
+  .foot { margin-top: auto; } .foot .tools { display: flex; justify-content: center; gap: calc(4 * var(--p)); }
+  #link { text-align: center; font-size: calc(var(--f) * .82); color: var(--dim); }
+  .tool { display: grid; place-items: center; width: calc(22 * var(--p)); height: calc(20 * var(--p)); padding: 0; border-width: 0; cursor: pointer; list-style: none; border-image: url({{ui "g-box.png"}}) 7 fill / calc(7 * var(--p)) repeat; }
+  .tool::-webkit-details-marker { display: none; }
+  .tool:hover, .menu[open] .tool, .tool[aria-pressed=true] { border-image-source: url({{ui "g-box-on.png"}}); }
+  .menu { position: relative; } .drop { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: max-content; }
+  .drop a, .drop button { display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; color: var(--cream); font: 500 var(--f)/1.3 var(--serif); text-decoration: none; }
+  .drop a:hover, .drop button:hover { color: #ffe9a0; }
+
+  .scenes { grid-area: scene; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+
+  /* phones: who you are on top, the scene, and the menu as a bar at the bottom */
+  @media (max-width: 760px) {
+    body { grid-template: "who foot" auto "scene scene" minmax(0, 1fr) "nav nav" auto / 1fr auto; background: #0d2c36 url({{ui "g-panel.png"}}) 0 0 / 100% 100%; }
+    .side { display: contents; } .rule { display: none; }
+    .who { grid-area: who; grid-template-columns: auto minmax(0, 170px) auto; padding: 6px 0 6px 8px; align-items: center; }
+    .crest { --p: 1.5px; } .crest b { font-size: 18px; } .crest { grid-row: 1; } .purse { grid-column: 3; margin: 0; }
+    .foot { grid-area: foot; margin: 0; padding: 6px 8px; align-self: center; } #link { display: none; }
+    .drop { left: auto; right: 0; bottom: auto; top: calc(100% + 6px); }
+    .side nav { grid-area: nav; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+    .side nav a { flex-direction: column; height: 58px; justify-content: center; font-size: 12px; letter-spacing: 0; } .side nav .t { flex: none; padding: 0; } .side nav .pic { height: 38px; }
+  }
+{{end}}
+
+{{define "gameside"}}<aside class="side">
+  <div class="who">
+    <div class="crest"><img class="i" style="--w:25;--h:34" src="{{ui "g-crest.png"}}" alt=""><b title="Guild level"><span class="sr">Level </span><span id="level"></span></b></div>
+    <div><div class="name">{{.Name}}'s Guild</div><span class="bar"><i id="xpfill" style="width:0"></i><b id="xptext"></b></span></div>
+    <div class="purse"><img class="i" style="--w:10;--h:10" src="{{ui "g-coin.png"}}" alt="Gold"><span id="purse"></span></div>
+  </div>
+  <img class="i rule" style="--w:54;--h:8" src="{{ui "g-flourish.png"}}" alt="">
+  <nav aria-label="The game">
+    <a href="/guild#battle" data-scene="battle"><span class="pic"><img class="i" style="--w:20;--h:21" src="{{ui "g-battle.png"}}" alt=""></span><span class="t">Battle</span></a>
+    <a href="/guild#map" data-scene="map"><span class="pic"><img class="i" style="--w:25;--h:21" src="{{ui "g-map.png"}}" alt=""></span><span class="t">Map</span></a>
+    <a href="/guild/town" data-scene="town"{{if eq .Tab "town"}} class="on" aria-current="page"{{end}}><span class="pic"><img class="i" style="--w:19;--h:20" src="{{ui "g-town.png"}}" alt=""></span><span class="t">Town</span><span class="up" id="points" hidden><img class="i" style="--w:9;--h:9" src="{{ui "g-up.png"}}" alt=""><span class="sr"></span></span></a>
+    <a href="/guild#hall" data-scene="hall"><span class="pic"><img class="i" style="--w:19;--h:20" src="{{ui "g-hall.png"}}" alt=""></span><span class="t">Hall</span></a>
+  </nav>
+  <div class="foot">
+    <p id="link" role="status"></p>
+    <img class="i rule" style="--w:54;--h:8" src="{{ui "g-flourish.png"}}" alt="">
+    <div class="tools">
+      {{if eq .Tab "guild"}}<button class="tool" id="sound" type="button" aria-pressed="false" aria-label="Sound" title="Sound: off"><img class="i" style="--w:10;--h:8" src="{{ui "g-sound.png"}}" alt=""></button>{{end}}
+      <details class="menu"><summary class="tool" aria-label="Menu" title="Menu"><img class="i" style="--w:10;--h:10" src="{{ui "g-gear.png"}}" alt=""></summary><div class="drop box">
+        <a href="/account">My computers</a>
+        <a href="/account#data">My data</a>
+        <a href="/account#leave">Delete or leave</a>
+        <a href="/account#about">Who runs this</a>
+        <form method="post" action="/logout"><button>Log out</button></form>
+      </div></details>
+    </div>
+  </div>
+</aside>{{end}}

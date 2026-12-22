@@ -3,7 +3,7 @@
 > **Now: Agents of Nullhaven, the guild** (`docs/design/guild.md`, `docs/plans/guild-p1.md`).
 > Your Claude Code sessions are your guild's adventurers: the hook (`hooks/`) sends each action's
 > kind live (`docs/design/work-report.md`), the server plays it in Go (`internal/guild`) and
-> the owner watches and steers it at `/guild` (the lane, the map) and `/guild/buildings` (the
+> the owner watches and steers it at `/guild` (the lane, the map) and `/guild/town` (the
 > trees); the pages' scripts are in `internal/guildui`. The server also serves the installers
 > (`/install.sh`, `/install.ps1`), GitHub sign-in, install-code joins (`/api/join`) and the
 > account page (`/account`). Admin: `aon players`, `aon guild <player> on|off`.

@@ -404,3 +404,26 @@ Carry into the build (the two findings above):
   Then a failure still feels special, but the slot is never dead on a day without failures.
 - **Better plate:** smaller (+12 → about +7 health) and with a cost, e.g. heavy: the first strike of each
   push is weaker. To be fitted with the check, aiming for it to be in at most half the best sets.
+
+## The look (decided 2026-12-22)
+
+After five refused mockups (too cartoony, too modern, too dark, smooth paint, loud wood), the user
+approved this one ("right now i like it"). The mockups and the scripts that bake the art are in
+`proto/painted/` (`bake_game.py`).
+
+- **A game, not a web page:** the whole window, never scrolling. A menu on the left and one scene
+  beside it: **Battle**, **Map**, **Town** (the buildings' trees; called Buildings until then) and
+  **Hall** (the chronicle and the adventurers). Phones: who you are on top, the menu as a bar below.
+- **The menu** takes its structure from the old Shakes & Fidget one: dark blue-green stained wood, thin gold
+  lines, crest, XP and gold on top, slim buttons with a picture each, a green arrow where something
+  can be bought, sound and settings at the bottom. There is room for about five more entries.
+- **Art:** every piece is a generated picture turned into pixel art, on one grid (3 screen pixels per
+  art pixel on a common screen, always a whole number), with grown-up proportions. No code-drawn
+  vector shapes, no smooth paint.
+- **Text is never pixelated:** IM Fell English SC for names and titles, Alegreya for the rest.
+- **On the lane** the adventurer acting is the one drawn (three figures so far, by first name:
+  `figures.js`); an enemy's cloak shows its trait. One painting serves every place for now, mirrored
+  for half of them and tinted by land. The guild no longer walks along a scrolling road: the scene goes dark and opens at the next place.
+
+Undecided: players design their own guild shield (shape, division, colours, symbol), shown in the
+menu and the hall.
