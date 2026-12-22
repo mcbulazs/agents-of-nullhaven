@@ -1,0 +1,88 @@
+# Guild core · phase 1 — plan (2026-12-22)
+
+Source: `docs/design/guild.md` (2, 3.1, 3.2, 4, 4.1–4.3, 7, 9, 10.1). Goal: the user's own Claude
+sessions play the guild for real, on the live site, side by side with the hero game. What a real
+day looks like (places per day, how often failures matter, which trees get picked) is measured
+here, before limits, loot and staff are designed.
+
+Conventions as in `phase-a.md`: everything runs in Docker (`docker compose run --rm test`), one
+commit per task, tests green, results and the user's verdicts into guild.md and memory. Every task
+passes the rule check (guild.md 7): never reward working differently, never a tracker, zero agent
+tokens, trust by design. The live fight test (`live` container, the laptop's temporary hooks) keeps
+running untouched until the user ends it.
+
+## Decided before planning (the user, 2026-12-22)
+
+- Only the user's account, by a per-player switch; the hero game, the colleague and their hook are
+  untouched. Old heroes are kept.
+- No daily place limit yet (measure first). Seasons refused. No retiring.
+- Trees: one per building, PoE2-like; guild level-ups give points (XP per level grows, no cap); you
+  start with the town hall, whose tree unlocks the houses; nothing exclusive; respec costs gold.
+- Most places give only XP; loot is rare (phase 1 has none besides XP and gold).
+- Places of five pushes on the endless map of the map test (its look and defaults kept).
+- The two 10.1 fixes: Infirmary failure nodes work always and more on a failure; Better plate
+  smaller, with a cost. Both are already in the test trees and carry over.
+- The fight is the fair one of 3.2 (commit 034c40a).
+
+- **Two halves** (the user, 2026-12-22): 1a the engine, then the user's review, then 1b.
+- **Run mode: Native** for 1a (the user's pick): Claude builds each task, then one final review on
+  the most capable model.
+- **Laptop and Windows** both drive the guild (the user): `tw-hook.sh` and `tw-hook.ps1` get the
+  guild mode in 1b.
+
+## Claude's choices (change freely)
+
+- **One health for the whole party at a place.** Each adventurer having its own health would make
+  more sessions stronger (guild.md 2: opening more sessions gains nothing).
+- **Sessions running at once each fight their own push**, side by side on the lane, each weighing
+  one push; the fifth push to finish decides the place. An adventurer is the session's id hashed on
+  the machine, never the id itself; its name comes from that hash.
+- **The player picks the next place on the map;** with nothing picked, a push goes to the nearest
+  open place next to held land.
+- **Everything runs on the server in Go:** fight, trees, map generation (ported from the JS with
+  parity tests against fixtures the JS writes). The pages draw and send choices; they decide nothing.
+- **Starting numbers** (to be measured, not tuned up front): XP for a won place 10, +1 per land out,
+  half for a lost one; level n needs 20 + 10·n XP; one point per level; gold 3 per won place, 1 per
+  lost one; giving a node back costs 2 gold. The enemy's strength follows distance from home, fitted
+  so the measured days' best build wins about 80% at that distance's expected points.
+- **No catch-up from past turns, Claude Code only, staff and deeds wait for phase 2** (said before).
+
+## Phase 1a · the engine (server only, nothing visible yet)
+
+Done when: replayed event streams (made-up Claudes, and the live test's real state) play through
+the server into stored places, XP, levels and points, with the same results as the JS rules.
+
+- **G1 Fight in Go** (`internal/guild/fight.go`): a port of `guildfight.js`. A node script writes
+  fixtures (event streams, stats, traits, seeds → every beat and the result); the Go test matches
+  them exactly. `fairtune.mjs` stays the tuner; the JS stays the reference until phase 1 ends.
+- **G2 Trees, retuned.** Tree data moves to `trees.json` (written by the test's JS, embedded by Go):
+  stats, frontier, refund. A tree tuner (node, on the fast fight) scales node values so every made-up
+  Claude's best build at 8/16/24 points is within ~10 points of the others and their builds lean on
+  different houses; `treecheck.js` green or the misses written down. Time-boxed: what's still off
+  is listed for the user.
+- **G3 Map in Go** (`internal/guild/worldgen.go`): a port of `worldgen.js` (chunks, places, links,
+  five lands, sight, watchtowers). Parity fixtures like G1. Chunks are made when first seen and
+  stored, never regenerated.
+- **G4 Store and engine:** migration (guild per player: XP, level, points, gold, nodes; adventurers;
+  stored chunks and held places; the open place with its push log). The engine takes one event
+  (adventurer, kind, ok), runs it through the fight, ends places, gives XP and gold, levels up,
+  moves on. Replay tests.
+- **G5 Event endpoint:** `POST /api/guild/event` with the player's existing machine token, only for
+  players with the switch on; rate limited; a stream (SSE) of what happened for the page.
+
+## Phase 1b · the hook and the pages
+
+Done when: the user's real sessions move adventurers on the live site, the user picks places and
+spends points, and has played a few days.
+
+- **G6 Hook live mode:** `tw-hook.sh` and `tw-hook.ps1` gets an opt-in
+  guild mode, set by the installer (`--guild`): per action only its kind, whether it worked and the
+  hashed session go out. `work-report.md` and the privacy page say so before it's switched on.
+  Golden tests like the report's.
+- **G7 Guild page:** the map (from `worldmap.js`), the open place live on the lane (from `live.js`),
+  the recap of a decided place, picking the next place.
+- **G8 Buildings page:** the town hall and the houses' trees (from `treepage.js`): plan, save,
+  give back for gold, through the server.
+- **G9 Switch on, deploy, measure:** the user's account switched, the public page hidden for guild
+  players, deployed; a few real days; numbers (places a day, pushes, falls, picked nodes) into
+  guild.md for the limit and loot design of phase 2.
