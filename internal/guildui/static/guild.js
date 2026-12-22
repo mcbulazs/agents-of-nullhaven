@@ -28,6 +28,7 @@ function take(v) {
   view = v;
   byId = new Map(v.places.map((p) => [p.id, p]));
   if (v.state.place) v.state.place = atPlace(v.state.place);
+  lane.learn(v.state);
   map.show(v, pick);
   stats();
   past();
@@ -125,22 +126,54 @@ function again(ms = 400) {
   }, ms);
 }
 
+function news(n) {
+  lane.play(n);
+  if (n.next) lane.arrive(atPlace(n.next));
+  if (view) {
+    view.state.level = n.level; view.state.gold = n.gold;
+    if (n.new || n.decided || n.next) again(); else stats();
+    view.state.tally.Events++;
+    remember(view.state.tally.Events);
+  }
+}
+
 function listen() {
   const es = new EventSource("/guild/stream");
-  es.onopen = () => { $("link").textContent = "Listening to your Claude"; again(0); };
+  let opened = false;
+  es.addEventListener("hello", () => { opened = true; $("link").textContent = "Listening to your Claude"; again(0); });
   es.onerror = () => { $("link").textContent = "Lost the server, trying again…"; };
   es.addEventListener("news", (e) => {
     let n;
     try { n = JSON.parse(e.data); } catch { return; }
-    lane.play(n);
-    if (n.next) lane.arrive(atPlace(n.next));
-    if (view) {
-      view.state.level = n.level; view.state.gold = n.gold;
-      if (n.new || n.decided || n.next) again(); else stats();
-      view.state.tally.Events++;
-      remember(view.state.tally.Events);
-    }
+    news(n);
   });
+  // Some proxies hold a stream back (Cloudflare's quick tunnels): then ask for the state now and
+  // then, and play the beats added since.
+  setTimeout(() => { if (!opened) { es.close(); poll(); } }, 5000);
+  // (a stream that reconnects says hello again, which loads the state again)
+}
+
+async function poll() {
+  $("link").textContent = "Following your Claude (every few seconds)";
+  for (;;) {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    if (document.hidden) continue;
+    let v;
+    try { v = await load(); } catch { $("link").textContent = "Lost the server, trying again…"; continue; }
+    $("link").textContent = "Following your Claude (every few seconds)";
+    const was = view.state, now = v.state, beatsWere = was.place?.beats?.length || 0;
+    if (now.tally.Events === was.tally.Events) continue;
+    take(v);
+    if (now.place && was.place && now.place.id === was.place.id) {
+      // the same place: the beats past the ones already played (the server keeps the last 600)
+      const fresh = (now.place.beats || []).slice(Math.min(beatsWere, now.place.beats.length));
+      if (fresh.length) lane.play({ adv: fresh[fresh.length - 1].adv, beats: fresh });
+    } else if (now.place) {
+      lane.arrive(now.place);
+      lane.play({ adv: "", beats: now.place.beats || [] });
+    }
+    remember(now.tally.Events);
+  }
 }
 
 $("sound").onclick = (e) => {

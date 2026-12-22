@@ -130,6 +130,9 @@ export function sync(st) {
   plates();
 }
 
+/** Learns the adventurers' names from the server's state. */
+export function learn(st) { for (const [id, a] of Object.entries(st.adventurers || {})) names[id] = a.name; }
+
 /** Plays what an action did. */
 export function play(news) {
   if (news.name) names[news.adv] = news.name;

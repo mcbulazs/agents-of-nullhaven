@@ -156,10 +156,10 @@ func TestGuildStream(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 	lines := bufio.NewScanner(resp.Body)
-	lines.Scan() // ": hello"
+	lines.Scan() // "event: hello"
 	e.guildEvent(tok, gev("prompt", true))
 	for lines.Scan() {
-		if l := lines.Text(); strings.HasPrefix(l, "data: ") {
+		if l := lines.Text(); strings.HasPrefix(l, "data: ") && l != "data: {}" {
 			var news struct {
 				Adv, Name string
 				Beats     []struct{ B string }
