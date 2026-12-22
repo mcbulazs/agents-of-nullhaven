@@ -59,6 +59,7 @@ func main() {
 		log.Fatal(err)
 	}
 	srv := server.New(st, h, nil)
+	srv.DebugPlayers = []string{p.Name}
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)

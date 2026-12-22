@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -32,6 +33,8 @@ func serve() error {
 	handler := server.New(st, h, nil)
 	handler.PublicURL = os.Getenv("PUBLIC_URL")
 	handler.Operator = os.Getenv("OPERATOR")
+	// DEBUG_PLAYERS=name,name: who gets the guild's debug panel, on their own guild
+	handler.DebugPlayers = strings.FieldsFunc(os.Getenv("DEBUG_PLAYERS"), func(r rune) bool { return r == ',' || r == ' ' })
 	if id, secret := os.Getenv("GITHUB_CLIENT_ID"), os.Getenv("GITHUB_CLIENT_SECRET"); id != "" && secret != "" {
 		handler.GitHub = &ghauth.Client{ClientID: id, ClientSecret: secret}
 	}

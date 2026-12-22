@@ -84,6 +84,23 @@
   <section class="box"><h3>Places decided</h3><ul id="past"></ul></section>
   <section class="box"><h3>Adventurers</h3><p class="dim" style="margin:0 0 6px">Each of your Claude sessions is one. Their strength is the guild's.</p><ul id="advs"></ul></section>
 </div>
+{{if .Debug}}<details class="box" id="debug" style="margin-top:14px">
+  <summary><b>Debug</b> <span class="dim">made-up Claude turns, and a fresh start</span></summary>
+  <div class="row" style="margin-top:10px">
+    <label>Session <select id="dwho"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+    <label>Claude <select id="dstyle"><option value="mixed">does a bit of everything</option><option value="reader">mostly reads</option><option value="builder">mostly edits</option><option value="talker">mostly talks</option><option value="failer">keeps failing</option></select></label>
+    <label>Speed <select id="dspeed"><option value="1500">like a real one</option><option value="100">fast</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="dturn" type="button">Play one turn</button><button id="dplace" type="button">Play until the place is decided</button><button id="dauto" type="button">Keep playing</button><button id="dstop" type="button" disabled>Stop after this turn</button>
+  </div>
+  <div class="row" id="dacts" style="margin-top:10px"><span class="dim">One action:</span>
+    <button type="button" data-k="prompt">Prompt</button><button type="button" data-k="look">Read</button><button type="button" data-k="strike">Edit or run</button><button type="button" data-k="strike" data-fail>Failed action</button><button type="button" data-k="ally">Subagent</button><button type="button" data-k="other">Other tool</button><button type="button" data-k="quiet">Thinking</button><button type="button" data-k="end">End of turn</button>
+  </div>
+  <div class="row" style="margin-top:10px"><button id="dreset" type="button">Reset the guild</button><span class="dim">Levels, gold, buildings, adventurers and the map go; a new map is made.</span></div>
+  <p class="dim" id="dnote" role="status" style="margin:8px 0 0"></p>
+</details>
+<script type="module" src="/guild/v/{{.Version}}/debug.js"></script>{{end}}
 <script type="module" src="/guild/v/{{.Version}}/guild.js"></script>
 </main>
 </body>

@@ -31,6 +31,9 @@ type Server struct {
 	// machine's turns), the old /api/events and the shelved factory UI. Off on a server with
 	// players (game-loop.md 7: nobody sees how much or when a colleague works).
 	Dev bool
+	// DebugPlayers names the players who get the guild's debug panel (reset, made-up Claude
+	// turns), on their own guild only. On a dev server everyone has it.
+	DebugPlayers []string
 	// PublicURL is the address players reach the server at (installers and sign-in links);
 	// empty: the request's host.
 	PublicURL string
@@ -65,6 +68,8 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("POST /guild/trees", s.postGuildTrees)
 	s.mux.HandleFunc("GET /guild/v/", serveGuildFiles())
 	s.mux.HandleFunc("POST /guild/target", s.postGuildTarget)
+	s.mux.HandleFunc("POST /guild/debug/reset", s.postGuildDebugReset)
+	s.mux.HandleFunc("POST /guild/debug/event", s.postGuildDebugEvent)
 	for _, name := range []string{"install.sh", "install.ps1"} {
 		s.mux.HandleFunc("GET /"+name, s.getScript(name))
 	}

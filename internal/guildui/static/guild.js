@@ -126,7 +126,14 @@ function again(ms = 400) {
   }, ms);
 }
 
+// the guild was reset (the debug panel): nothing on this page is true any more
+function startOver() {
+  try { localStorage.removeItem(KEY); } catch { /* private window */ }
+  location.reload();
+}
+
 function news(n) {
+  if (n.reset) { startOver(); return; }
   lane.play(n);
   if (n.next) lane.arrive(atPlace(n.next));
   if (view) {
@@ -163,6 +170,7 @@ async function poll() {
     $("link").textContent = "Following your Claude (every few seconds)";
     const was = view.state, now = v.state, beatsWere = was.place?.beats?.length || 0;
     if (now.tally.Events === was.tally.Events) continue;
+    if (now.tally.Events < was.tally.Events) { startOver(); return; }
     take(v);
     if (now.place && was.place && now.place.id === was.place.id) {
       // the same place: the beats past the ones already played (the server keeps the last 600)
@@ -176,6 +184,10 @@ async function poll() {
   }
 }
 
+// the debug panel played turns faster than the lane can show them
+addEventListener("guild-jump", async () => {
+  try { const v = await load(); take(v); lane.jump(v.state); remember(v.state.tally.Events); } catch { /* the next news tries again */ }
+});
 $("sound").onclick = (e) => {
   const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
   e.currentTarget.setAttribute("aria-pressed", on); e.currentTarget.textContent = "Sound: " + (on ? "on" : "off"); lane.setMute(!on);

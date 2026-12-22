@@ -8,6 +8,8 @@
 > (`/install.sh`, `/install.ps1`), GitHub sign-in, install-code joins (`/api/join`) and the
 > account page (`/account`). Admin: `tokenworks players`, `tokenworks guild <player> on|off`.
 > Try the guild locally: `tools/guilddemo` (made-up sessions; smoke test `tools/shot/guild.mjs`).
+> The guild page has a debug panel (reset the guild, play made-up Claude turns) for the players named in
+> `DEBUG_PLAYERS` (comma-separated), on their own guild; with `DEV=1` and in the demo it is always there.
 > The hero game that came before is gone (`docs/plans/hero-removal.md`); `proto/` keeps the
 > prototypes the guild grew from. The debug page, the old event log and the factory below run
 > only with `DEV=1`. Deploy: `docs/design/colleague-test.md`. What follows is the shelved factory

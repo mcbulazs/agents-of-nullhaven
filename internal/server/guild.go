@@ -89,25 +89,38 @@ func (s *Server) postGuildEvent(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusForbidden, "the guild isn't switched on for this player")
 		return
 	}
-	var news guildNews
-	err = s.changeGuild(r.Context(), pid, func(st *guild.State, world func() (*guild.World, error)) error {
-		o, err := st.Event(in.S, in.K, *in.OK, s.now().UTC(), world)
-		if err != nil {
-			return err
-		}
-		news = guildNews{Adv: in.S, Name: st.Adventurers[in.S].Name, Beats: o.Beats, New: o.New, Decided: o.Decided,
-			Next: o.Next, Level: st.Level, Gold: st.Gold}
-		return nil
-	})
-	if err != nil {
+	if _, err := s.playGuild(r.Context(), pid, in.S, in.K, *in.OK); err != nil {
 		s.internal(w, err)
 		return
 	}
-	s.guildHub.publish(pid, news)
 	if err := s.store.TouchMachine(r.Context(), m.ID, s.now()); err != nil {
 		slog.Error("touch machine", "err", err)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// playGuild plays one action on a player's guild and tells the open pages.
+func (s *Server) playGuild(ctx context.Context, pid int64, adv, kind string, ok bool) (guildNews, error) {
+	var news guildNews
+	err := s.changeGuild(ctx, pid, func(st *guild.State, world func() (*guild.World, error)) error {
+		o, err := st.Event(adv, kind, ok, s.now().UTC(), world)
+		if err != nil {
+			return err
+		}
+		news = guildNews{Adv: adv, Beats: o.Beats, New: o.New, Decided: o.Decided, Next: o.Next, Level: st.Level, Gold: st.Gold}
+		if a := st.Adventurers[adv]; a != nil { // none: an action outside a turn, before any prompt
+			news.Name = a.Name
+		}
+		return nil
+	})
+	if news.Beats == nil {
+		news.Beats = []guild.Beat{} // the page reads a list
+	}
+	// an action outside a turn plays nothing: no news, unless the guild moved on
+	if err == nil && (len(news.Beats) > 0 || news.Next != nil) {
+		s.guildHub.publish(pid, news)
+	}
+	return news, err
 }
 
 // changeGuild loads a guild (a new one the first time), lets fn change it and stores it with the
@@ -412,6 +425,7 @@ type guildPage struct {
 	Waiting  int
 	Name     string
 	GuildOn  bool
+	Debug    bool // show the debug panel (guild_debug.go)
 	Version  string
 	Operator string
 }
@@ -437,7 +451,7 @@ func (s *Server) guildPageOf(tmpl *template.Template, tab string) http.HandlerFu
 			http.Redirect(w, r, "/account", http.StatusSeeOther)
 			return
 		}
-		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
+		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Debug: s.canDebug(p), Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
 	}
 }
 

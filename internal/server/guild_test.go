@@ -156,8 +156,11 @@ func TestGuildStream(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 	lines := bufio.NewScanner(resp.Body)
-	lines.Scan() // "event: hello"
+	lines.Scan()                           // "event: hello"
+	e.guildEvent(tok, gev("strike", true)) // moves the guild to its first place, plays nothing
+	e.guildEvent(tok, gev("strike", true)) // outside a turn: no news at all
 	e.guildEvent(tok, gev("prompt", true))
+	first := true
 	for lines.Scan() {
 		if l := lines.Text(); strings.HasPrefix(l, "data: ") && l != "data: {}" {
 			var news struct {
@@ -166,6 +169,13 @@ func TestGuildStream(t *testing.T) {
 				New       bool
 			}
 			json.Unmarshal([]byte(l[6:]), &news)
+			if first {
+				first = false
+				if news.Beats == nil || len(news.Beats) != 0 {
+					t.Errorf("an action that plays nothing must send an empty list: %s", l)
+				}
+				continue
+			}
 			if news.Adv != adv || !news.New || news.Name == "" || len(news.Beats) != 1 || news.Beats[0].B != "out" {
 				t.Errorf("news: %s", l)
 			}

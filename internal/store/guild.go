@@ -111,6 +111,19 @@ func (s *Store) ChangeGuild(ctx context.Context, playerID int64,
 	})
 }
 
+// ResetGuild deletes a player's guild and its map; the next look or action starts a new one. The
+// switch and the computers stay.
+func (s *Store) ResetGuild(ctx context.Context, playerID int64) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		for _, table := range []string{"guild_chunks", "guilds"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE player_id = ?", playerID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // MachinePlayer is the player a machine belongs to (ErrNotFound for a deleted one).
 func (s *Store) MachinePlayer(ctx context.Context, machineID int64) (int64, error) {
 	var id sql.NullInt64

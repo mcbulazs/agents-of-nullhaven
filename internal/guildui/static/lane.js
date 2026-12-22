@@ -145,6 +145,9 @@ export function arrive(at) {
   queue.push({ b: "arrive", place: { id: at.id, name: at.name, trait: at.trait, land: at.land || "margin", type: at.type || "place", foeMax: at.fight.FoeMax, hp: at.fight.HP, max: at.fight.Max } });
 }
 
+/** Drop what is still to be played and stand where the state says (the debug panel's fast turns). */
+export function jump(st) { queue = []; replaying = false; later.length = 0; wait = 0; sync(st); }
+
 /** After an absence: a summary of what happened instead of playing it all. */
 export function recap(lines, beats) {
   $("rlist").replaceChildren(...lines.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
