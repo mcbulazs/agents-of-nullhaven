@@ -242,3 +242,48 @@ Before the refactor: a throwaway live page on the laptop. One adventurer driven 
 one place of five pushes, two houses with a few discoveries, a recap. A day or two beside normal work,
 then three questions: did you look at it without reminding yourself, did a failure feel like it
 happened to *your* Claude, and did you want to change the guild afterwards?
+
+### 10.1 Live fight test (built 2026-12-22, being tried, no verdict yet)
+
+A throwaway page, `proto/battle/live.html`, at http://192.168.0.20:8089/live.html. Rules in
+`js/pushes.js`, receiver in `live/server.js`, hook in `live/live-hook.sh`; how to run and remove it is in
+`proto/battle/README.md`. Not on the live site.
+
+Asked for by the user: one adventurer, one enemy, five turns a place; strikes, looks, falls, getting up,
+gathering, the last blow; Smithy and Infirmary with limited slots; a recap; only the action's type and
+whether it worked leaves the hook.
+
+Claude's choices while building, to be judged:
+
+- **How a push always weighs the same:** each action spends 16% of what's left of the push, a quiet
+  spell 8%, and the last blow all the rest. The enemy answers in the same shares. So a turn without
+  tools is one big blow and one big answer, and sixty actions are many small ones.
+- **All sessions drive the one adventurer.** The hook sends no session id. Every finished turn is one
+  push; an interrupted turn goes on with the next prompt.
+- **A fall** costs 9 health, getting up gives 3 back and a harder next blow; later falls in the same push
+  count half. The check holds falling to within 15 points of not falling.
+- **The enemy can't fall before the fifth push.** Beaten down early, it stands on its last legs and hits
+  40% weaker, so hitting harder still pays. No health left means beaten back at once.
+- **Three places in turn,** one per trait (Relentless, Cruel, Thick hide). A lost place stays and is tried
+  again. Difficulty doesn't grow.
+- **Four discoveries a house, two slots.** All are known from the start: no loot, gold or ranks here.
+  Changes count from the next place.
+- **Did my choices matter?** The turns of a decided place are played again without the guild ("beaten back
+  in push 4"), and changing a house shows how the last place would have gone with it.
+- **The fight runs in the receiver, not the page,** so it goes on unwatched. The page plays it from there.
+- **Every command counts as a strike,** even one that only reads: telling them apart would mean looking
+  at the command.
+
+What the check found, for the real game (`livecheck.js`, made-up days like the measured ones):
+
+- With nothing practised the guild almost never wins; the best choices win 80–95%, the worst 10–20%.
+- **The Infirmary's two failure discoveries are weak,** because failures are rare: Hot broth and Bitter
+  tonic, which work in any fight, are better almost everywhere. Only against a Cruel enemy do Smelling
+  salts match them. The house needs effects that don't wait for a failure.
+- Better plate is in nearly every best set. It should be weaker, or cost something.
+
+Real sessions on 2026-12-22: running ones pick the hooks up without a restart, an action shows about
+30 ms after it happens, and the hook adds nothing to Claude's context.
+
+First look, 2026-12-22: the user watched a staged failure live and said "looks good to me". The three
+questions above are still open, to be asked after a day or two of normal work.

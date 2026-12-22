@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The live fight · test</title>
+<style>
+  @font-face { font-family: Cinzel; src: url(art/ui/font-cinzel.woff2); font-weight: 400 900; }
+  @font-face { font-family: Alegreya; src: url(art/ui/font-alegreya.woff2); font-weight: 400 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0a12; color: #f6e7c4; font: 17px/1.4 Alegreya, Georgia, serif; }
+  main { max-width: 976px; margin: 0 auto; padding: 12px 8px 40px; }
+  h1, h2, h3, button, .plate b, #banner { font-family: Cinzel, Georgia, serif; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  h1 { margin: 0; font-size: 20px; color: #f2c66d; letter-spacing: 1px; }
+  #link { margin-left: auto; color: #d8c19c; font-size: 15px; }
+  .lane { position: relative; }
+  canvas { display: block; width: 100%; aspect-ratio: 16/9; image-rendering: pixelated; border: 3px solid #3a2212; border-radius: 8px; }
+  .plate { position: absolute; top: 12px; width: min(270px, 42%); background: linear-gradient(#3a2212f2, #22130af2); border: 2px solid #120903;
+    border-radius: 6px; box-shadow: inset 0 0 0 1px #ffd69638; padding: 6px 10px 8px; line-height: 1.25; }
+  .plate b { color: #f2c66d; font-size: 15px; } .plate small { color: #d8c19c; font-size: 14px; display: block; }
+  #pl { left: 14px; } #pr { right: 14px; text-align: right; }
+  .bar { height: 10px; background: #120903; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(#e8604a, #a82a1c); transition: width .25s; }
+  #hhp { background: linear-gradient(#7ec85a, #3f7426); } #hhp.low { background: linear-gradient(#e8b040, #a86a1c); }
+  #pips { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 8px; }
+  #pips i { width: 18px; height: 18px; transform: rotate(45deg); border: 2px solid #120903; background: #22130a; box-shadow: inset 0 0 0 1px #ffd69638; }
+  #pips i.done { background: #c89a45; } #pips i.now { background: #ffe9a8; box-shadow: 0 0 12px #ffd98a; }
+  #banner { position: absolute; left: 0; right: 0; top: 33%; text-align: center; pointer-events: none; font-weight: 900; font-size: clamp(22px, 5vw, 42px);
+    color: #fff2c0; text-shadow: 0 0 12px #000, 2px 2px 0 #2a1408, -2px 2px 0 #2a1408, 2px -2px 0 #2a1408, -2px -2px 0 #2a1408; opacity: 0; transition: opacity .2s; }
+  #banner.on { opacity: 1; }
+  #say { min-height: 1.4em; margin: 8px 4px 14px; text-align: center; font-size: 18px; color: #f6e7c4; }
+  button { font-size: 14px; font-weight: 700; color: #f6e7c4; background: linear-gradient(#7a4b24, #4a2b14); border: 1px solid #1f1006;
+    border-radius: 5px; padding: 8px 14px; cursor: pointer; box-shadow: inset 0 1px 0 #ffdca040; }
+  button:hover { background: linear-gradient(#935b2d, #5a3418); }
+  button:focus-visible { outline: 2px solid #f2c66d; outline-offset: 2px; }
+  .box { background: linear-gradient(#2c1a0e, #1c1008); border: 2px solid #120903; border-radius: 8px; box-shadow: inset 0 0 0 1px #ffd69626; padding: 12px 16px 14px; }
+  .houses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  h2 { margin: 0; font-size: 18px; color: #f2c66d; } h2 span { float: right; font: 15px Alegreya, serif; color: #d8c19c; }
+  .box p { margin: 2px 0 8px; color: #d8c19c; }
+  .disc { display: block; width: 100%; text-align: left; margin-top: 6px; background: #1a0f07; padding: 8px 12px; }
+  .disc:hover { background: #2a190c; }
+  .disc small { display: block; font: 15px Alegreya, serif; color: #d8c19c; }
+  .disc[aria-pressed=true] { background: linear-gradient(#6b4a1c, #46300f); box-shadow: inset 0 0 0 2px #f2c66d; }
+  .disc em { float: right; font: italic 15px Alegreya, serif; color: #ffd98a; }
+  #note { text-align: center; margin: 10px 0 18px; color: #ffd98a; min-height: 1.4em; }
+  #past { margin: 0; padding: 0; list-style: none; } #past li { padding: 8px 0; border-top: 1px solid #ffd69622; }
+  #past b { color: #9fd67a; } #past li.lost b { color: #f08a70; } #past small { display: block; font-size: 15px; color: #d8c19c; }
+  #recap { position: absolute; inset: 0; display: grid; place-items: center; background: #0b0a12b0; border-radius: 8px; padding: 10px; }
+  #recap .box { max-width: 440px; max-height: 100%; overflow: auto; } #recap ul { margin: 6px 0 12px; padding-left: 20px; } #recap button { margin-right: 6px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 700px) { .houses { grid-template-columns: 1fr; } .plate small { font-size: 12px; } .plate b { font-size: 12px; } #recap { position: fixed; z-index: 2; border-radius: 0; } }
+</style>
+<main>
+  <header><h1>The live fight</h1><span id="link" role="status">Connecting…</span><button id="sound" aria-pressed="false">Sound: off</button></header>
+  <div class="lane">
+    <canvas id="c" width="960" height="540" aria-label="The fight"></canvas>
+    <div class="plate" id="pl"><b>Maren</b><small id="hsub"></small><div class="bar"><i id="hhp"></i></div></div>
+    <div class="plate" id="pr"><b id="fname"></b><small id="fsub"></small><div class="bar"><i id="fhp"></i></div></div>
+    <div id="banner"></div>
+    <div id="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="recap" hidden><div class="box"><h2>While you were away</h2><ul id="rlist"></ul><button id="rplay">Play it back</button><button id="rclose">Close</button></div></div>
+  </div>
+  <p id="say" aria-live="polite"></p>
+  <div class="houses" id="houses"></div>
+  <p id="note" role="status"></p>
+  <section class="box"><h2>Places decided</h2><ul id="past"></ul></section>
+</main>
+<script type="module" src="js/live.js"></script>
+</html>

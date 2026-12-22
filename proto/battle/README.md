@@ -86,3 +86,27 @@ Lessons from tuning (they apply to the real game):
 `worldmap.html`, `js/worldgen.js` (the generator, pure), `js/worldmap.js` (the page): the map of
 `docs/design/guild.md` 4.1 and 4.2. Check: `docker compose run --rm protocheck node worldcheck.js`.
 Fonts in `art/ui/` are OFL (`fonts-OFL.txt`).
+
+## The live fight test (2026-12-22)
+
+`live.html`: one adventurer against one enemy, moved by the real Claude sessions on this laptop
+(`docs/design/guild.md` 10.1). `js/pushes.js` (rules, pure), `js/live.js` (page), `js/stage.js` (the
+rule-free half of `lane.js`, copied), `live/server.js` (receiver, runs the fight; state in the gitignored
+`data/live/`), `live/live-hook.sh` (sends the action's type and whether it worked, nothing else).
+
+```bash
+docker compose --profile proto up -d proto live            # http://192.168.0.20:8089/live.html
+docker compose run --rm protocheck node livecheck.js       # the rules' balance
+```
+
+`tools/shot/proto-live.mjs` is the page's smoke test. It plays made-up turns, so run it against a
+throwaway copy of the receiver (`BASE`, `INGEST`), never the real one.
+
+**The hooks** are four entries in `~/.claude/settings.json` (UserPromptSubmit, PostToolUse,
+PostToolUseFailure, Stop) that run `live-hook.sh`, async. To end the test, take out only those, then
+stop the receiver:
+
+```bash
+cd ~/.claude && cp settings.json settings.json.bak-live-end && jq '.hooks |= (map_values(map(select(any(.hooks[]; .command | endswith("/live-hook.sh")) | not))) | with_entries(select(.value != [])))' settings.json.bak-live-end > settings.json
+cd ~/Projects/agents-of-nullhaven && docker compose --profile proto rm -sf live
+```

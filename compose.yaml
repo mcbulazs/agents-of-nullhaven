@@ -117,6 +117,22 @@ services:
     restart: unless-stopped
     profiles: ["proto"]
 
+  # Receiver of the live fight test (throwaway): the hook posts to :8090 on this machine only,
+  # the page reads it through proto's nginx at /live/.
+  live:
+    image: node:24-alpine
+    init: true
+    user: "1000:1000"
+    working_dir: /app
+    volumes:
+      - ./proto/battle:/app:ro
+      - ./data/live:/data
+    command: ["node", "live/server.js"]
+    ports:
+      - "127.0.0.1:8090:8090"
+    restart: unless-stopped
+    profiles: ["proto"]
+
   protocheck:
     image: node:24-alpine
     working_dir: /src/proto/battle
