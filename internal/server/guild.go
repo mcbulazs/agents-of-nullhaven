@@ -209,6 +209,7 @@ type guildView struct {
 	State  *guild.State   `json:"state"`
 	Need   int            `json:"need"`   // XP to the next level
 	Points int            `json:"points"` // tree points to spend
+	Refund int            `json:"refund"` // gold for giving one node back
 	Places []guildPlace   `json:"places"`
 	Chunks []*guild.Chunk `json:"chunks"`
 }
@@ -248,7 +249,7 @@ func viewOf(st *guild.State, wd *guild.World) (guildView, error) {
 		}
 		view.Chunks = append(view.Chunks, out)
 	}
-	view.State, view.Need, view.Points = st, guild.XPNeeded(st.Level), st.Points()
+	view.State, view.Need, view.Points, view.Refund = st, guild.XPNeeded(st.Level), st.Points(), guild.RefundGold
 	return view, nil
 }
 
@@ -326,11 +327,64 @@ func (s *Server) postGuildTarget(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
+// postGuildTrees saves the owner's build ({"taken": [node ids]}): it must hang together, fit the
+// guild's points, and every node given back costs gold. It counts from the next place.
+func (s *Server) postGuildTrees(w http.ResponseWriter, r *http.Request) {
+	if !s.sameOrigin(w, r) {
+		return
+	}
+	if !s.allowPage() {
+		w.Header().Set("Retry-After", "1")
+		httpError(w, http.StatusTooManyRequests, "rate limited")
+		return
+	}
+	p, ok := s.guildPlayer(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Taken []string `json:"taken"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Taken == nil {
+		in.Taken = []string{}
+	}
+	var view guildView
+	var refused error
+	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, world func() (*guild.World, error)) error {
+		if err := st.SaveTrees(in.Taken); err != nil {
+			refused = err
+			return err
+		}
+		wd, err := world()
+		if err != nil {
+			return err
+		}
+		view, err = viewOf(st, wd)
+		return err
+	})
+	if refused != nil {
+		msg := "that build can't be saved"
+		if _, cost, ok := strings.Cut(refused.Error(), ": giving back"); ok {
+			msg = "giving back" + cost
+		}
+		httpError(w, http.StatusBadRequest, msg)
+		return
+	} else if err != nil {
+		s.internal(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, view)
+}
+
 // readJSON reads a small, strict JSON body (unknown fields refused) into v.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
 	if err != nil {
-		httpError(w, http.StatusRequestEntityTooLarge, "body over 4 KiB")
+		httpError(w, http.StatusRequestEntityTooLarge, "body over 16 KiB")
 		return false
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -347,6 +401,8 @@ const guildPageCSP = "default-src 'none'; script-src 'self'; connect-src 'self';
 
 var guildTmpl = template.Must(template.New("guild.html").Funcs(heroFuncs).
 	ParseFS(templates, "templates/guild.html", "templates/style.css.html"))
+var buildingsTmpl = template.Must(template.New("buildings.html").Funcs(heroFuncs).
+	ParseFS(templates, "templates/buildings.html", "templates/style.css.html"))
 
 type guildPage struct {
 	Tab      string
@@ -357,27 +413,29 @@ type guildPage struct {
 	Operator string
 }
 
-// getGuildPage is the owner's guild: the lane, the map, the places decided.
-func (s *Server) getGuildPage(w http.ResponseWriter, r *http.Request) {
-	if !s.allowPage() {
-		s.tooMany(w)
-		return
+// guildPageOf serves one of the guild's pages (the guild, the buildings) to its owner.
+func (s *Server) guildPageOf(tmpl *template.Template, tab string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.allowPage() {
+			s.tooMany(w)
+			return
+		}
+		p, ok := s.signedIn(w, r)
+		if !ok {
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		on, err := s.store.GuildOn(r.Context(), p.ID)
+		if err != nil {
+			s.internal(w, err)
+			return
+		}
+		if !on {
+			http.Redirect(w, r, "/hero", http.StatusSeeOther)
+			return
+		}
+		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
 	}
-	p, ok := s.signedIn(w, r)
-	if !ok {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	on, err := s.store.GuildOn(r.Context(), p.ID)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if !on {
-		http.Redirect(w, r, "/hero", http.StatusSeeOther)
-		return
-	}
-	s.htmlCSP(w, guildTmpl, guildPage{Tab: "guild", Name: p.Name, GuildOn: true, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
 }
 
 // serveGuildFiles serves the guild page's scripts and art from /guild/v/<version>/.

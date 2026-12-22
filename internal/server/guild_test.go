@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mcbulazs/tokenworks/internal/guild"
 	"github.com/mcbulazs/tokenworks/internal/guildui"
 )
 
@@ -315,4 +316,59 @@ func TestGuildPage(t *testing.T) {
 	if rr.Code != 200 || view.State.Target != "" {
 		t.Errorf("back to the nearest: %d %q", rr.Code, view.State.Target)
 	}
+}
+
+// The buildings page (G8): saving a build checks it on the server, and giving nodes back costs gold.
+func TestGuildTrees(t *testing.T) {
+	e := newEnv(t)
+	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
+	p, _ := e.st.PlayerByName(context.Background(), "anna")
+	e.st.SetGuildOn(context.Background(), p.ID, true)
+	if rr := anna.do("GET", "/guild/buildings", ""); rr.Code != 200 || !strings.Contains(rr.Body.String(), "/buildings.js") {
+		t.Fatalf("page: %d", rr.Code)
+	}
+	set := func(level, gold int) {
+		if err := e.srv.changeGuild(context.Background(), p.ID, func(st *guild.State, _ func() (*guild.World, error)) error {
+			st.Level, st.Gold = level, gold
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(3, 1)
+	type view struct {
+		State struct {
+			Taken []string
+			Gold  int
+		}
+		Points, Refund int
+	}
+	save := func(b *browser, body string, code int) view {
+		t.Helper()
+		rr := b.do("POST", "/guild/trees", body)
+		if rr.Code != code {
+			t.Fatalf("%s: %d %s", body, rr.Code, rr.Body)
+		}
+		var v view
+		json.Unmarshal(rr.Body.Bytes(), &v)
+		return v
+	}
+	if v := save(anna, `{"taken":["h1","h2"]}`, 200); v.Points != 0 || len(v.State.Taken) != 2 || v.Refund != guild.RefundGold {
+		t.Errorf("saved: %+v", v)
+	}
+	save(anna, `{"taken":["h1","h2","h3"]}`, 400) // more than the points
+	save(anna, `{"taken":["h7"]}`, 400)           // doesn't hang together
+	save(anna, `{"taken":["hall"]}`, 400)         // a root
+	save(anna, `{"taken":["h1","h1"]}`, 400)
+	save(anna, `{"taken":["h1"],"gold":99}`, 400)
+	if rr := anna.do("POST", "/guild/trees", `{"taken":["h1"]}`); rr.Code != 400 || !strings.Contains(rr.Body.String(), "giving back costs 2 gold") {
+		t.Errorf("giving back without the gold: %d %s", rr.Code, rr.Body)
+	}
+	set(3, 5)
+	if v := save(anna, `{"taken":["h1"]}`, 200); v.State.Gold != 3 || v.Points != 1 {
+		t.Errorf("given back: %+v", v)
+	}
+	cross := e.browser()
+	cross.cookies, cross.origin = anna.cookies, "https://evil.example"
+	save(cross, `{"taken":[]}`, 403)
 }

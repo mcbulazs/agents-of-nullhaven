@@ -169,3 +169,11 @@ spends points, and has played a few days.
     `tools/shot/guild.mjs` (desktop and phone smoke test) — both pass.
   - Seen: place names repeat a lot ("Sunken Ford" twice in view). worldgen's name lists are
     short; to widen in the real game (changing them changes the parity fixtures).
+- **G8** (buildings page, `/guild/buildings`): the trees test page's tree (tabs, chain planning,
+  undo, cancel, hover tips), with the guild's real level, points and gold; Save sends the build to
+  `POST /guild/trees` (same-origin, strict JSON), where `SaveTrees` checks it (hangs together, fits
+  the points, gold for each node given back: 2). `trees.js` is a byte copy of the test's (kept
+  equal by a test, like `worldgen.js`). Dropped from the test page: the points slider, the enemy
+  slider and "Play 300 places" (real places decide now). Seen: gold piles up (36 after 60 made-up
+  turns) with only giving back to spend it on; its use is still open (guild.md 3.1). On a phone
+  the tree's labels are small.

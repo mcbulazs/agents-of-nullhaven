@@ -54,6 +54,24 @@ for (const [tag, width, height, mobile] of [["d", 1280, 1100, false], ["m", 390,
     await page.waitForTimeout(500);
   } else errors.push(`${tag}: no seen place to pick in view`);
   await page.screenshot({ path: `${out}/guild-${tag}-full.png`, fullPage: true });
+
+  // the buildings: plan the first node the guild can take, save it
+  await page.goto(base + "/guild/buildings");
+  await page.waitForFunction(() => window.trees?.ready);
+  const wide2 = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (wide2 > 1) errors.push(`${tag} buildings: the page is ${wide2}px too wide`);
+  const pts = Number(await page.textContent("#pts"));
+  const id = await page.evaluate(() => [...document.querySelectorAll("#tree g[data-id]")].map((g) => g.dataset.id).find((x) => x !== "hall" && !window.trees.taken.includes(x)));
+  if (pts > 0 && id) {
+    await page.hover(`#tree g[data-id="${id}"]`);
+    await page.screenshot({ path: `${out}/guild-${tag}-tip.png` });
+    await page.click(`#tree g[data-id="${id}"]`);
+    await page.click("#save");
+    await page.waitForFunction(() => /Saved/.test(document.getElementById("note").textContent), null, { timeout: 5000 }).catch(() => errors.push(`${tag}: saving ${id} didn't say Saved: ${""}`));
+    const now = Number(await page.textContent("#pts"));
+    if (now >= pts) errors.push(`${tag}: points ${pts} → ${now} after saving ${id}`);
+  } else errors.push(`${tag}: nothing to take (points ${pts}, node ${id})`);
+  await page.screenshot({ path: `${out}/guild-${tag}-buildings.png`, fullPage: true });
   await ctx.close();
 }
 await browser.close();
