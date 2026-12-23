@@ -711,3 +711,8 @@ func (f *Fight) Why() string {
 	}
 	return end
 }
+
+// ShellMost is what a stronghold's shell takes in every push while it is whole (0: no shell).
+func (f *Fight) ShellMost() float64 {
+	return RulesOf(f.Rules).Shell * math.Pow(f.Tier, T.HPGrow)
+}

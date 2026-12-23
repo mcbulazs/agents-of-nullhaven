@@ -33,7 +33,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8096", "listen address")
 	every := flag.Duration("every", 1500*time.Millisecond, "time between made-up actions (0: none)")
 	turns := flag.Int("turns", 0, "turns played before the server starts (fills the map and the places decided)")
-	gate := flag.Int("gate", 0, "start before the Shut Gate with this many points to spend, every building grown")
+	gate := flag.Int("gate", 0, "start before the Shut Gate with this many points (the first 25 already spent on an ordinary guild), every building grown")
 	seed := flag.Uint("seed", 20261222, "the map's seed with -gate")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "guilddemo")
@@ -97,6 +97,9 @@ func main() {
 	}
 }
 
+// ordinary is a good guild for the places on the way (treesearch.js grew it), not for the gate.
+var ordinary = []string{"h4", "u_infirmary", "i13", "i14", "i15", "i16", "iSpite", "iLearn", "iBandages", "i32", "iStub", "i31", "i9", "iWall", "i10", "iStand", "i8", "iTonic", "i1", "i2", "i3", "i4", "iOver", "i11", "iNot"}
+
 // atTheGate stores a guild that has fought its way to the first stronghold and stands next to it.
 func atTheGate(ctx context.Context, st *store.Store, player int64, seed uint32, points int) error {
 	return st.ChangeGuild(ctx, player, func(string, func() ([]store.GuildChunk, error)) (string, []store.GuildChunk, error) {
@@ -104,6 +107,9 @@ func atTheGate(ctx context.Context, st *store.Store, player int64, seed uint32, 
 		g.Level, g.Gold, g.Growth = points+1, 60, map[string]float64{}
 		for t := range g.Buildings() {
 			g.Growth[t] = guild.GrowthFor(8)
+		}
+		if err := g.SaveTrees(ordinary[:min(points, len(ordinary))]); err != nil {
+			return "", nil, err
 		}
 		var to *guild.Place
 		for _, p := range w.Chunk(w.First[0], w.First[1]).Places {

@@ -259,6 +259,7 @@ type guildPlace struct {
 // viewOf builds the page's view of a guild (the first look chooses its first place).
 func viewOf(st *guild.State, wd *guild.World) (guildView, error) {
 	var view guildView
+	st.Settle(wd)
 	if st.Place == nil {
 		if err := st.SetTarget(st.Target, wd); err != nil {
 			return view, err

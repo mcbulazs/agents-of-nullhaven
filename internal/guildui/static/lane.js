@@ -56,12 +56,15 @@ function banner(text, ms = 1300) { const b = $("banner"); b.textContent = text; 
 // Archers and mages fight from a distance: they never go further than FAR.
 const FAR = 16, cls = () => classOf(cur.adv, names[cur.adv]), spot = () => (cls() === "fighter" ? hero.x : Math.min(hero.x, FAR));
 
+/** What of a blow got past the shell. */
+const past = (b) => b.n - Math.max(0, Math.min(b.n, (shells[b.adv] || 0) - (b.shell || 0)));
+
 /** The blow of the one acting: a fighter runs in and swings, an archer shoots, a mage throws a glowing orb. */
 function attack(b, big) {
   fx.weak = false;
   const cracks = fx.cracks; fx.cracks = false;
   const land = () => {
-    const kept = cracks ? 0 : Math.max(0, Math.min(b.n, (shells[b.adv] || 0) - (b.shell || 0))); // what the shell took of it
+    const kept = cracks ? 0 : b.n - past(b); // what the shell took of it
     if (cracks) { fx.shake = 0.5; sparks(FOE_X - 40, GROUND - 100, 50, SHELL); banner("The shell cracks!"); sfx("slam"); }
     if (kept >= b.n / 2) { // it glances off: the enemy doesn't even flinch
       fx.ring = 0.25; fx.freeze = 0.04; sparks(FOE_X - 92, GROUND - 84, big ? 16 : 7, SHELL); num(b.n - kept, FOE_X - 10, GROUND - 112, "#c8d4e0"); sfx("interrupt"); show(b); return;
@@ -123,9 +126,9 @@ const DO = {
   rise(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Back up!"); },
   second(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Second wind!"); show(b); },
   rest(b) { num(b.n, along(0), GROUND - 122, "#9fe67a"); sfx("pop"); },
-  echo(b) { anim(foe, "hurt"); foe.kb += 6; sparks(FOE_X - 22, GROUND - 84, 12, ["#bfe8ff", "#ffffff"]); num(b.n, FOE_X + 8, GROUND - 124, "#bfe8ff"); sfx("hit"); show(b); },
+  echo(b) { const n = past(b); anim(foe, "hurt"); foe.kb += 6; sparks(FOE_X - 22, GROUND - 84, 12, ["#bfe8ff", "#ffffff"]); num(n, FOE_X + 8, GROUND - 124, "#bfe8ff"); sfx("hit"); show(b); },
   bleed(b) { anim(foe, "hurt"); sparks(FOE_X - 10, GROUND - 70, 10, ["#c8302a", "#ff8070"], 1); num(b.n, FOE_X - 4, GROUND - 100, "#ff8070"); sfx("hurt"); show(b); },
-  shatter(b) { anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(b.n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
+  shatter(b) { const n = past(b); anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
   won(b) { if (b.relic) setTimeout(() => banner(`${b.relic} is yours`, 3000), 2700); foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
   lost() { hero.wantDown = true; banner("Beaten back", 2600); sfx("defeat"); },
@@ -184,6 +187,7 @@ export function sync(st) {
   Object.assign(cur, { id: place.id, name: place.name, trait: place.trait, land: place.land || cur.land, type: place.type || cur.type,
     hp: f.HP, max: f.Max, foe: f.Foe, foeMax: f.FoeMax, ended: f.Ended, opened: f.Opened, push: f.Opened, open, pushes: place.pushes || PUSHES, rules: f.Rules || "" });
   shells = Object.fromEntries(Object.entries(f.open || {}).map(([id, p]) => [id, p.Shell || 0]));
+  shells.most = place.shell || 0;
   if (!names[cur.adv]) cur.adv = Object.keys(f.open || {})[0] || Object.entries(st?.adventurers || {}).sort(([, a], [, b]) => (a.last < b.last ? 1 : -1))[0]?.[0] || "";
   setScene(); scene.dark = scene.want = 0;
   const down = Object.values(f.open || {}).some((p) => p.Down);

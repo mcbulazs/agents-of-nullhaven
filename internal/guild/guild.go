@@ -75,13 +75,14 @@ type State struct {
 
 // AtPlace is the place being fought.
 type AtPlace struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Trait  string `json:"trait"`
-	Danger int    `json:"danger"`
-	Pushes int    `json:"pushes,omitempty"` // that decide it
-	Fight  *Fight `json:"fight"`
-	Beats  []Beat `json:"beats"` // the last of them, for the lane and the recap
+	ID     string  `json:"id"`
+	Name   string  `json:"name"`
+	Trait  string  `json:"trait"`
+	Danger int     `json:"danger"`
+	Pushes int     `json:"pushes,omitempty"` // that decide it (0: stored before places had rules, see Settle)
+	Fight  *Fight  `json:"fight"`
+	Shell  float64 `json:"shell,omitempty"` // a stronghold's shell when it is whole
+	Beats  []Beat  `json:"beats"`           // the last of them, for the lane and the recap
 }
 
 // Adventurer is a session. Its strength is the guild's; it has only a name and a count.
@@ -161,6 +162,14 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		}
 		if out.Next = st.moveOn(w); out.Next == nil {
 			return out, nil // nowhere to go: the action is played nowhere, the next one tries again
+		}
+	} else if st.Place.Pushes == 0 {
+		w, err := world()
+		if err != nil {
+			return out, err
+		}
+		if out.Next = st.Settle(w); st.Place == nil {
+			return out, nil
 		}
 	}
 	a := st.Adventurers[adv]
@@ -279,12 +288,12 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 				delete(st.Barred, id)
 			}
 		}
-		if R.Relic != "" && !slices.Contains(st.Relics, R.Relic) {
-			st.Relics = append(st.Relics, R.Relic)
-			d.Relic = TheTrees.Relics[R.Relic].Name
+		pl := w.Place(p.ID)
+		if pl != nil {
+			d.Relic = st.earn(w, pl)
 		}
 		st.Tally.Won++
-		if pl := w.Place(p.ID); pl != nil && st.Realm(w).Take(pl) != nil {
+		if pl != nil && st.Realm(w).Take(pl) != nil {
 			st.Held = append(st.Held, p.ID)
 		}
 		if st.Target == p.ID {
@@ -298,9 +307,9 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 				st.Barred = map[string]int{}
 			}
 			st.Barred[p.ID] = WinsToRetry
-			if st.Target == p.ID { // the next try is the player's to start
-				st.Target = ""
-			}
+		}
+		if pl := w.Place(p.ID); pl != nil && pl.Type == "stronghold" && st.Target == p.ID { // the next try is the player's to start
+			st.Target = ""
 		}
 	}
 	st.Gold += d.Gold
@@ -330,6 +339,39 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 	return &d
 }
 
+// earn gives the relic a won place holds and returns its name ("": none, or the guild has it).
+func (st *State) earn(w *World, p *Place) string {
+	key := RulesOf(w.RulesAt(p)).Relic
+	if key == "" || slices.Contains(st.Relics, key) {
+		return ""
+	}
+	st.Relics = append(st.Relics, key)
+	return TheTrees.Relics[key].Name
+}
+
+// Settle fits a guild stored before strongholds had rules to today's: one that holds a stronghold
+// with a relic gets the relic, and one that waits at a stronghold it wasn't sent to, or that has rules
+// its fight doesn't know, chooses again. A fight that has begun ends as it began. It returns the
+// place the guild moved to, if it did.
+func (st *State) Settle(w *World) *AtPlace {
+	for _, id := range st.Held {
+		if p := w.Place(id); p != nil {
+			st.earn(w, p)
+		}
+	}
+	at := st.Place
+	if at == nil || at.Pushes != 0 {
+		return nil
+	}
+	at.Pushes = RulesOf(at.Fight.Rules).Pushes
+	p := w.Place(at.ID)
+	if at.Fight.Opened > 0 || p == nil || p.Type != "stronghold" || st.Target == at.ID && w.RulesAt(p) == at.Fight.Rules {
+		return nil
+	}
+	st.Place = nil
+	return st.moveOn(w)
+}
+
 // moveOn starts the next place.
 func (st *State) moveOn(w *World) *AtPlace {
 	n := st.next(w)
@@ -345,6 +387,7 @@ func (st *State) moveOn(w *World) *AtPlace {
 	}
 	st.Place = &AtPlace{ID: n.ID, Name: name, Trait: n.Trait, Danger: n.Danger, Pushes: RulesOf(rules).Pushes,
 		Fight: NewFight(st.Stats(), n.Trait, tierAt(n, rules), seed, rules)}
+	st.Place.Shell = st.Place.Fight.ShellMost()
 	return st.Place
 }
 
@@ -422,7 +465,7 @@ func (st *State) SetTarget(id string, w *World) error {
 			return fmt.Errorf("%w: win %s first", ErrTarget, places(n))
 		}
 		if r.Toward(p) == nil {
-			return fmt.Errorf("%w: the only way there leads through a stronghold", ErrTarget)
+			return fmt.Errorf("%w: there is no way there yet that keeps clear of the other strongholds", ErrTarget)
 		}
 		if st.Shy == id { // the player wants it again
 			st.Shy = ""

@@ -107,7 +107,7 @@ async function steer(path, body) {
   take(v);
   const now = v.state.place;
   if (now && now.id !== was) lane.arrive(atPlace(now));
-  $("note").textContent = !v.state.target ? `Your adventurers choose their own ground: ${v.state.order || "even"} fights, near the hall first.` : now && now.id === v.state.target
+  $("note").textContent = !v.state.target && v.state.shy ? `After the loss your adventurers take safe ground once, then ${v.state.order || "even"} fights.` : !v.state.target ? `Your adventurers choose their own ground: ${v.state.order || "even"} fights, near the hall first.` : now && now.id === v.state.target
     ? `Your adventurers fight at ${now.name} next.` : `Your adventurers go there place by place, after ${now?.name || "this place"}.`;
 }
 

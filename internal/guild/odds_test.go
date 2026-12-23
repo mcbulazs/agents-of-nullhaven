@@ -3,6 +3,7 @@ package guild
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 // The four words follow the enemy's strength, and stay the same for the same guild.
@@ -269,6 +270,52 @@ func TestStrongholdNeedsAWord(t *testing.T) {
 			t.Errorf("won %+v, relics %v", won, st.Relics)
 		}
 	}
+}
+
+// A guild stored before strongholds had rules: it could wait at one, fight at one or hold one.
+func TestSettleOldGuild(t *testing.T) {
+	t.Parallel()
+	old := func(st *State, w *World, gate string) { // as the version before stored it
+		p := w.Place(gate)
+		st.Place = &AtPlace{ID: gate, Name: p.Name, Trait: p.Trait, Danger: p.Danger, Fight: NewFight(st.Stats(), p.Trait, TierFor(p.Danger), 1, "")}
+	}
+	s, gate := gateServer(t, 7)
+	s.with(func(st *State, w *World) {
+		old(st, w, gate)
+		if next := st.Settle(w); next == nil || next.ID == gate {
+			t.Errorf("a guild nobody sent there still waits at the gate: %+v", next)
+		}
+		st.Target = gate
+		old(st, w, gate)
+		if st.Settle(w); st.Place.ID != gate || st.Place.Fight.Rules != Gate || st.Place.Pushes != 10 || st.Place.Shell <= 0 {
+			t.Errorf("a guild sent there: %+v", st.Place)
+		}
+		old(st, w, gate)
+		st.Place.Fight.Opened = 1
+		if st.Settle(w); st.Place.ID != gate || st.Place.Fight.Rules != "" || st.Place.Pushes != Pushes {
+			t.Errorf("a fight that has begun was changed: %+v", st.Place)
+		}
+		st.Place.Fight.Result = "won"
+		if d := st.decide(w, time.Now()); d.Relic == "" || len(st.Relics) != 1 {
+			t.Errorf("no relic for an old fight won: %+v", d)
+		}
+		st.Relics = nil
+		if st.Settle(w); len(st.Relics) != 1 {
+			t.Error("a guild that holds the gate has no relic")
+		}
+		st.Settle(w)
+		if len(st.Relics) != 1 {
+			t.Error("the relic was given twice")
+		}
+	})
+	s, gate = gateServer(t, 1)
+	s.with(func(st *State, w *World) {
+		old(st, w, gate)
+		out, err := st.Event("a", Prompt, true, time.Now(), func() (*World, error) { return w, nil })
+		if err != nil || out.Next == nil || st.Place.ID == gate || st.Place.Fight.Opened != 1 {
+			t.Errorf("the first action after the change: %+v, %v", st.Place, err)
+		}
+	})
 }
 
 func contains(l []string, x string) bool {

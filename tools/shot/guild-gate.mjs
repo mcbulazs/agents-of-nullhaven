@@ -13,11 +13,19 @@ await ctx.addCookies([{ name: "aon_s", value: "ls_demo_login_for_the_smoke_test"
 const page = await ctx.newPage();
 page.setDefaultTimeout(6000);
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && !/400/.test(m.text()) && errors.push(m.text()));
-page.on("response", (r) => r.status() >= 400 && r.status() !== 400 && errors.push(`${r.status()} ${r.url()}`));
+page.on("console", (m) => m.type() === "error" && !/400|429/.test(m.text()) && errors.push(m.text()));
+page.on("response", (r) => r.status() >= 400 && r.status() !== 400 && r.status() !== 429 && errors.push(`${r.status()} ${r.url()}`));
 const shot = (name) => page.screenshot({ path: `${out}/gate-${name}.png` });
 const post = (path, body) => page.evaluate(async ([p, b]) => { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return { code: r.status, body: await r.json() }; }, [path, body]);
-const state = () => page.evaluate(async () => (await fetch("/guild/state")).json());
+const state = async () => { // turns this fast can meet the page's rate limit
+  for (let i = 0; i < 20; i++) {
+    const r = await page.evaluate(async () => { const r = await fetch("/guild/state"); return { code: r.status, body: await r.json() }; });
+    if (r.code === 200) return r.body;
+    if (r.code !== 429) throw new Error("state " + r.code + " " + JSON.stringify(r.body));
+    console.log("rate limited"); await page.waitForTimeout(500);
+  }
+  throw new Error("still rate limited");
+};
 const act = (k, ok = true) => post("/guild/debug/event", { session: 1, k, ok });
 /** Plays turns until the place is decided; slow leaves the lane time to show it. */
 async function place(slow, turn = ["prompt", "look", "strike", "strike", "look", "strike", "end"]) {
@@ -45,7 +53,7 @@ await page.goto(base + "/guild"); await page.waitForFunction(() => window.lane?.
 for (const k of ["prompt", "strike"]) await act(k);
 await page.waitForTimeout(1900); await shot("shell");
 await place(0);
-const lost = (await state()).state.recent.at(-1); need(!lost.won && lost.why, "a guild without nodes should lose and say why: " + JSON.stringify(lost)); console.log("lost:", lost.why);
+const lost = (await state()).state.recent.at(-1); need(!lost.won && lost.why, "an ordinary guild should lose and say why: " + JSON.stringify(lost)); console.log("lost:", lost.why);
 await page.goto(base + "/guild#hall"); await page.waitForTimeout(1500); await shot("chronicle");
 await page.goto("about:blank"); await page.goto(base + "/guild#map"); await page.waitForFunction(() => window.guildmap?.world); await page.waitForTimeout(800);
 need((await post("/guild/target", { id: gate })).code === 400, "the gate can be tried again at once");

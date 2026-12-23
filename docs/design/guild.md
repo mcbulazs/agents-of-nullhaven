@@ -213,8 +213,8 @@ nodes turn one into another, across buildings:
 
 - At 25 points the six kinds of Claude grow guilds that lean on four different buildings, and each one's best
   wins 63–89%. A guild made for one kind often does badly with another.
-- 95 pairs of big nodes do clearly more together than apart, 60 of them across two buildings; 74 of 123
-  big nodes have such a partner.
+- 97 pairs of big nodes do clearly more together than apart, 61 of them across two buildings; 64 of 123
+  big nodes have such a partner, fewer than the 74 `treecheck.js` asks for (so on `main` too).
 - **Failing never pays,** against any single enemy (`failcheck.mjs`). It did until now, in the live fight
   too: with no nodes, one failed call added to every push took wins against an enemy without a trait from 72%
   to 91%. An average over the traits had hidden it, since Cruel enemies punish falls so hard. Now getting back up in
@@ -360,7 +360,7 @@ and their paper test: `progression-ideas.md` 5). If it doesn't, there will be no
 - **The Red Hinge,** its relic, is a node that costs a point: the last blow leaves wounds, as strikes do, and wounds are 10% of a
   blow deeper. It has a socket in the Weapon hall's and in the Quiet tower's tree, and sits in one of them at a time.
 
-**Claude's choices, to be judged:** the odds' limits; *even* as the first order; the step back after a loss; double pay for the gate;
+**Claude's choices, to be judged:** a guild that already held its first stronghold is given the relic; the odds' limits; *even* as the first order; the step back after a loss; double pay for the gate;
 the relic's extra wounds (without them it was no better than an ordinary node); the other strongholds have no rules yet, so losing
 one doesn't bar it.
 
