@@ -38,14 +38,17 @@ function take(v) {
   going();
 }
 
+// a stronghold with rules goes by its own name
+const v0 = (p) => view.gates?.[p.id]?.name || p.name;
 function going() {
   const st = view.state, at = st.place, to = st.target && byId.get(st.target);
   const parts = [];
   if (at) parts.push(`Fighting at ${at.name}`);
   else parts.push("Nowhere to go yet: take the places around you.");
-  if (to && (!at || to.id !== at.id)) parts.push(`on the way to ${to.name}`);
+  if (to && (!at || to.id !== at.id)) parts.push(`on the way to ${v0(to)}`);
   $("going").textContent = parts.join(", ") + ".";
   $("nearest").hidden = !st.target;
+  for (const b of $("order").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.order === (st.order || "even"));
 }
 
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -55,7 +58,7 @@ function past() {
   const recent = [...(view.state.recent || [])].reverse();
   $("past").replaceChildren(...(recent.length ? recent.map((d) => row(d.won ? "won" : "lost", el("b", d.name),
     el("span", d.levels ? (d.levels > 1 ? `${d.levels} new levels!` : "A new level!") : `${d.xp} XP, ${d.gold} gold`),
-    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left` : "Beaten back, it stays with the enemy")))
+    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left${d.relic ? `. ${d.relic} is yours: set it in a tree in the town` : ""}` : `Beaten back${d.why ? `. ${d.why}` : ", it stays with the enemy"}`)))
     : [row("empty", "None yet. Five turns of your Claude sessions decide one.")]));
 }
 
@@ -85,24 +88,31 @@ function recapSince(v) {
   // the places decided since: those after the last one this browser could know about are not
   // told apart by time here, so the recap names the latest few
   const fresh = (st.recent || []).slice(-Math.min(4, Math.ceil(acts / 10) + 1));
-  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left.` : `Beaten back at ${d.name}.`);
+  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left.${d.relic ? ` ${d.relic} is yours: set it in a tree in the town.` : ""}` : `Beaten back at ${d.name}. ${d.why || ""}`);
   const f = st.place?.fight;
-  if (f) lines.push(`Now: ${st.place.name}, ${f.Opened ? `push ${f.Opened} of ${lane.PUSHES}, ${Math.ceil(f.HP * SHOWN)} health` : "not started"}.`);
+  if (f) lines.push(`Now: ${st.place.name}, ${f.Opened ? `push ${f.Opened} of ${st.place.pushes || lane.PUSHES}, ${Math.ceil(f.HP * SHOWN)} health` : "not started"}.`);
   const key = new Set(["out", "fall", "rise", "last", "won", "lost"]);
   lane.recap(lines, (st.place?.beats || []).filter((b) => key.has(b.b)).slice(-10));
 }
 
-async function pick(id) {
+/** Tells the server where the guild goes: a place, or the order it follows on its own. */
+async function steer(path, body) {
   $("note").textContent = "";
-  const r = await fetch("/guild/target", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null);
-  if (!r?.ok) { $("note").textContent = r?.status === 400 ? "You can't go there." : "That didn't reach the server. Try again."; return; }
+  const r = await fetch("/guild/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  if (!r?.ok) {
+    const why = r?.status === 400 ? (await r.json().catch(() => ({}))).error : "";
+    $("note").textContent = why ? why[0].toUpperCase() + why.slice(1) + "." : "That didn't reach the server. Try again."; return;
+  }
   const was = view.state.place?.id, v = await r.json();
   take(v);
   const now = v.state.place;
   if (now && now.id !== was) lane.arrive(atPlace(now));
-  $("note").textContent = !v.state.target ? "Your adventurers go to the nearest open place." : now && now.id === v.state.target
+  $("note").textContent = !v.state.target ? `Your adventurers choose their own ground: ${v.state.order || "even"} fights, near the hall first.` : now && now.id === v.state.target
     ? `Your adventurers fight at ${now.name} next.` : `Your adventurers go there place by place, after ${now?.name || "this place"}.`;
 }
+
+const pick = (id) => steer("target", { id });
+$("order").onclick = (e) => { const o = e.target.closest("button")?.dataset.order; if (o) steer("order", { order: o }); };
 
 // ------------------------------------------------------------------ listening
 let refetch = null;

@@ -22,6 +22,7 @@
   #fname { font: 400 calc(var(--p) * 9 + 3px)/1.05 var(--fell); color: #fff0c0; text-shadow: 0 2px 3px #3a0508, 0 0 5px #3a0508; height: calc(21 * var(--p)); display: grid; place-items: center; }
   #pips { display: flex; justify-content: center; gap: calc(3 * var(--p)); margin-top: calc(2 * var(--p)); }
   #pips i { width: calc(6 * var(--p)); height: calc(6 * var(--p)); background: #4a0a10; border: var(--p) solid #c4923a; } #pips i.done { background: #f3c95c; } #pips i.now { background: #fff6d8; box-shadow: 0 0 8px #ffd98a; }
+  #pips.many { gap: var(--p); } #pips.many i { width: calc(5 * var(--p)); height: calc(5 * var(--p)); }
   #say { position: absolute; left: 50%; top: calc(62 * var(--p)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); text-align: center; } #say:empty { display: none; }
   #banner { position: absolute; left: 0; right: 0; top: 36%; text-align: center; pointer-events: none; font: 400 clamp(30px, 5vw, 68px)/1.1 var(--fell); color: #fff0c0; text-shadow: 0 0 14px #000, 0 3px 6px #000, 0 0 4px #000; opacity: 0; transition: opacity .2s; }
   #banner.on { opacity: 1; }
@@ -32,8 +33,11 @@
   .mapbox { position: absolute; inset: 0; background: #0e0d18; }
   #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } #map.drag { cursor: grabbing; } #map.point { cursor: pointer; }
   #mtop { position: absolute; left: calc(5 * var(--p)); top: calc(5 * var(--p)); max-width: calc(100% - 10 * var(--p)); } #mtop .row { margin-top: 6px; } #note:not(:empty) { margin-top: 6px; }
-  #card { position: absolute; left: 50%; bottom: calc(6 * var(--p)); transform: translateX(-50%); width: min(440px, calc(100% - 20px)); pointer-events: none; }
+  #card { position: absolute; left: 50%; bottom: calc(6 * var(--p)); transform: translateX(-50%); width: min(440px, calc(100% - 20px)); padding: 4px 8px 6px; pointer-events: none; }
   #card b { display: block; font: 400 calc(var(--f) * 1.45)/1.2 var(--fell); } #card .do { color: #8a1f1a; font-weight: 700; }
+  #card.pinned { pointer-events: auto; max-height: calc(100% - 20px); overflow: auto; } #card ul { margin: 4px 0 8px; padding-left: 20px; } #card .row { margin-top: 8px; }
+  #card .odds { font-weight: 700; } #card .odds::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; background: var(--odds); border: 2px solid #3a2416; }
+  #order button[aria-pressed="true"] { color: #fff6d8; border-image-source: url({{ui "g-box-on.png"}}); text-decoration: underline; text-underline-offset: 4px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
   /* hall */
@@ -70,7 +74,7 @@
     <canvas id="lane" aria-label="The fight at the open place"></canvas>
     <div class="hud">
       <div class="plate" id="pl"><div class="face box"><img class="i" id="pface" style="--w:34;--h:34" alt=""></div><div class="in box"><div class="name" id="pname">Your adventurers</div><span class="bar"><i id="hhp"></i><b id="hsub"></b></span></div></div>
-      <div class="flag"><div id="fname"></div><div id="pips" role="img" aria-label="Pushes"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="flag"><div id="fname"></div><div id="pips" role="img" aria-label="Pushes"></div></div>
       <div class="plate r" id="pr"><div class="face box"><img class="i" id="fface" style="--w:34;--h:34" alt=""></div><div class="in box"><div class="name" id="ename"></div><span class="bar"><i class="foe" id="fhp"></i></span><small id="fsub"></small></div></div>
     </div>
     <p id="say" class="slip" aria-live="polite"></p>
@@ -81,7 +85,7 @@
   <section class="scene" id="mapscene" aria-label="Map">
     <div class="mapbox">
       <canvas id="map" aria-label="The map: drag to move, scroll or pinch to zoom, click a place to send your adventurers there"></canvas>
-      <div class="box" id="mtop"><div id="going" aria-live="polite"></div><div class="row"><button id="home" type="button">To the hall</button><button id="here" type="button">To the fight</button><button id="nearest" type="button" hidden>Nearest place</button></div><p class="dim" id="note" role="status"></p></div>
+      <div class="box" id="mtop"><div id="going" aria-live="polite"></div><div class="row"><button id="home" type="button">To the hall</button><button id="here" type="button">To the fight</button><button id="nearest" type="button" hidden>Let them choose</button></div><div class="row" id="order" role="group" aria-label="The ground they choose on their own"><span class="dim">On their own they take</span><button type="button" data-order="safe" title="Fights they nearly always win">safe</button><button type="button" data-order="even" title="Fights that can go either way">even</button><button type="button" data-order="risky" title="Fights they mostly lose">risky</button><span class="dim">ground, never a stronghold</span></div><p class="dim" id="note" role="status"></p></div>
       <div class="paper" id="card" hidden></div>
     </div>
   </section>

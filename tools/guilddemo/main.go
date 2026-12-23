@@ -4,12 +4,14 @@
 // cookie to use. Never for a real server: the login is made up and printed.
 //
 //	go run ./tools/guilddemo                          (127.0.0.1:8096)
+//	go run ./tools/guilddemo -addr 0.0.0.0:8096 -every 0 -gate 25   (before the Shut Gate; play turns from the debug panel)
 //	go run ./tools/guilddemo -addr 0.0.0.0:8096 -every 2s   (then open http://<host>:8096/demo)
 package main
 
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -22,6 +24,7 @@ import (
 	"time"
 
 	"github.com/mcbulazs/agents-of-nullhaven/internal/auth"
+	"github.com/mcbulazs/agents-of-nullhaven/internal/guild"
 	"github.com/mcbulazs/agents-of-nullhaven/internal/server"
 	"github.com/mcbulazs/agents-of-nullhaven/internal/store"
 )
@@ -30,6 +33,8 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8096", "listen address")
 	every := flag.Duration("every", 1500*time.Millisecond, "time between made-up actions (0: none)")
 	turns := flag.Int("turns", 0, "turns played before the server starts (fills the map and the places decided)")
+	gate := flag.Int("gate", 0, "start before the Shut Gate with this many points to spend, every building grown")
+	seed := flag.Uint("seed", 20261222, "the map's seed with -gate")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "guilddemo")
 	if err != nil {
@@ -58,6 +63,11 @@ func main() {
 	if err := st.CreateLogin(ctx, p.ID, h.Hash(tok), now, now.Add(store.LoginTTL)); err != nil {
 		log.Fatal(err)
 	}
+	if *gate > 0 {
+		if err := atTheGate(ctx, st, p.ID, uint32(*seed), *gate); err != nil {
+			log.Fatal(err)
+		}
+	}
 	srv := server.New(st, h, nil)
 	srv.DebugPlayers = []string{p.Name}
 	ln, err := net.Listen("tcp", *addr)
@@ -85,6 +95,46 @@ func main() {
 	for {
 		c.turn(*every, c.rng.IntN(2))
 	}
+}
+
+// atTheGate stores a guild that has fought its way to the first stronghold and stands next to it.
+func atTheGate(ctx context.Context, st *store.Store, player int64, seed uint32, points int) error {
+	return st.ChangeGuild(ctx, player, func(string, func() ([]store.GuildChunk, error)) (string, []store.GuildChunk, error) {
+		g, w := guild.NewState(seed), guild.NewWorld(seed, guild.DefaultWorld, nil)
+		g.Level, g.Gold, g.Growth = points+1, 60, map[string]float64{}
+		for t := range g.Buildings() {
+			g.Growth[t] = guild.GrowthFor(8)
+		}
+		var to *guild.Place
+		for _, p := range w.Chunk(w.First[0], w.First[1]).Places {
+			if w.RulesAt(p) != "" {
+				to = p
+			}
+		}
+		if to == nil {
+			return "", nil, fmt.Errorf("the map of seed %d has no first stronghold", seed)
+		}
+		for r := g.Realm(w); !r.Open(to); {
+			n := r.Toward(to)
+			if n == nil || r.Take(n) == nil {
+				return "", nil, fmt.Errorf("no way to the gate on the map of seed %d", seed)
+			}
+			g.Held = append(g.Held, n.ID)
+		}
+		state, err := json.Marshal(g)
+		if err != nil {
+			return "", nil, err
+		}
+		var chunks []store.GuildChunk
+		for _, c := range w.Chunks() {
+			b, err := json.Marshal(c.Places)
+			if err != nil {
+				return "", nil, err
+			}
+			chunks = append(chunks, store.GuildChunk{CX: c.CX, CY: c.CY, Places: string(b)})
+		}
+		return string(state), chunks, nil
+	})
 }
 
 type claude struct {

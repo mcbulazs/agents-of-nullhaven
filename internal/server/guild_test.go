@@ -459,3 +459,63 @@ func TestGuildPlayerPages(t *testing.T) {
 		t.Errorf("no install command:\n%s", rr.Body)
 	}
 }
+
+// The standing order and the first stronghold on the map: its rules, its relic and how it looks for
+// the guild can be read while it is only a shape in the fog, and nothing else about it.
+func TestGuildOrderAndGate(t *testing.T) {
+	e := newEnv(t)
+	anna := e.signedUp(e.github(), "anna", 11, "anna-gh")
+	ctx := context.Background()
+	p, _ := e.st.PlayerByName(ctx, "anna")
+	e.st.SetGuildOn(ctx, p.ID, true)
+	for _, body := range []string{`{"order":"reckless"}`, `{"order":""}`, `{}`, `{"order":"safe","x":1}`} {
+		if rr := anna.do("POST", "/guild/order", body); rr.Code != 400 {
+			t.Errorf("%s: %d %s", body, rr.Code, rr.Body)
+		}
+	}
+	cross := e.browser()
+	cross.cookies, cross.origin = anna.cookies, "https://evil.example"
+	if rr := cross.do("POST", "/guild/order", `{"order":"safe"}`); rr.Code != 403 {
+		t.Errorf("cross-site order: %d", rr.Code)
+	}
+	var view guildView
+	rr := anna.do("POST", "/guild/order", `{"order":"risky"}`)
+	json.Unmarshal(rr.Body.Bytes(), &view)
+	if rr.Code != 200 || view.State.Order != guild.Risky {
+		t.Fatalf("order: %d, %q", rr.Code, view.State.Order)
+	}
+	for _, pl := range view.Places {
+		if (pl.Odds == "") != pl.Held {
+			t.Errorf("%s (held %v) looks %q", pl.Name, pl.Held, pl.Odds)
+		}
+	}
+	// make the land around the first stronghold, as marching near it would
+	e.srv.changeGuild(ctx, p.ID, func(st *guild.State, world func() (*guild.World, error)) error {
+		w, err := world()
+		if err == nil {
+			w.Chunk(w.First[0], w.First[1])
+		}
+		return err
+	})
+	rr = anna.do("GET", "/guild/state", "")
+	view = guildView{}
+	json.Unmarshal(rr.Body.Bytes(), &view)
+	if len(view.Gates) != 1 {
+		t.Fatalf("%d gates to read", len(view.Gates))
+	}
+	for id, g := range view.Gates {
+		if g.Name != "The Shut Gate" || len(g.Text) < 4 || g.Relic != "The Red Hinge" || g.Gives == "" || g.Odds != guild.Hopeless || g.Wins != 0 {
+			t.Errorf("the gate reads %+v", g)
+		}
+		for _, c := range view.Chunks {
+			for _, pl := range c.Places {
+				if pl.ID == id && (pl.Name != "" || pl.Trait != "" || pl.Danger != 0) {
+					t.Errorf("the fog tells %+v", pl)
+				}
+			}
+		}
+		if rr := anna.do("POST", "/guild/target", `{"id":"`+id+`"}`); rr.Code != 400 {
+			t.Errorf("sent into the fog: %d", rr.Code)
+		}
+	}
+}

@@ -91,7 +91,7 @@ const S = Object.fromEntries(FIGHTERS.map((k) => [k, sheet(imgs[k], meta[k], met
 
 // Bayer 4×4 masks: level k (0..16) keeps the pixels whose threshold is below k
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const tmp = canvasOf(200, 200), tg = tmp.getContext("2d");
+const tmp = canvasOf(260, 220), tg = tmp.getContext("2d");
 const masks = [];
 for (let k = 0; k <= 16; k++) {
   const c = canvasOf(4, 4), cg = c.getContext("2d");

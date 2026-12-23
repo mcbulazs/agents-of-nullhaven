@@ -8,12 +8,14 @@ import { FRAMES } from "./look.js";
 import { SHOWN } from "./trees.js"; // health is shown bigger than the rules count it
 
 const $ = (id) => document.getElementById(id), rand = Math.random;
-export const PUSHES = 5;
+export const PUSHES = 5; // unless the place says otherwise
 const TRAITS = { relentless: "Hits more often", cruel: "Being knocked down hurts far more", hide: "Blows do little until a weak spot is found" };
 let queue = [], missed = [], replaying = false, place = null, names = {};
 // what the plates show: the place, the latest push, the party's and the enemy's health
-const cur = { id: "", name: "", land: "margin", type: "place", trait: "", push: 0, ended: 0, opened: 0, hp: 100, max: 100, foe: 100, foeMax: 100, open: false, adv: "" };
-const fx = { nums: [], sparks: [], bits: [], arcs: [], shots: [], shake: 0, freeze: 0, flash: 0, walk: 0, aura: 0, weak: false };
+const cur = { id: "", name: "", land: "margin", type: "place", trait: "", push: 0, ended: 0, opened: 0, hp: 100, max: 100, foe: 100, foeMax: 100, open: false, adv: "", pushes: PUSHES, rules: "" };
+let shells = {}; // adventurer → what is left of a stronghold's shell in their push
+
+const fx = { nums: [], sparks: [], bits: [], arcs: [], shots: [], shake: 0, freeze: 0, flash: 0, walk: 0, aura: 0, weak: false, dome: 0, ring: 0, cracks: false };
 const hero = { anim: "idle", at: 0, x: 0, down: 0, wantDown: false, back: 0, glow: 0 };
 const foe = { anim: "idle", at: 0, lunge: 0, kb: 0, k: 16, want: 16, flash: 0, dead: false };
 
@@ -21,7 +23,8 @@ const foe = { anim: "idle", at: 0, lunge: 0, kb: 0, k: 16, want: 16, flash: 0, d
 // land; an enemy by its trait (a gatekeeper holds a stronghold)
 const TINT = { road: "rgba(90,60,20,.12)", marsh: "rgba(16,64,64,.30)", ash: "rgba(80,30,16,.30)", edge: "rgba(40,24,84,.42)" };
 const FOES = { relentless: ["foe-relentless", "Relentless one"], cruel: ["foe-cruel", "Cruel one"], hide: ["foe-hide", "Thick hide"] };
-const foeOf = () => (cur.type === "stronghold" ? ["foe-gate", "Gatekeeper"] : FOES[cur.trait] || ["foe-hide", "Null walker"]);
+const KEEPERS = { gate: ["foe-vorrak", "Gate-Lord Vorrak"] }; // a stronghold with rules has its own
+const foeOf = () => KEEPERS[cur.rules] || (cur.type === "stronghold" ? ["foe-gate", "Gatekeeper"] : FOES[cur.trait] || ["foe-hide", "Null walker"]);
 const scene = { flip: false, tint: "", dark: 0, want: 0 };
 function setScene() { let h = 0; for (const c of cur.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; scene.flip = h % 2 === 1; scene.tint = TINT[cur.land] || ""; }
 
@@ -29,16 +32,18 @@ function setScene() { let h = 0; for (const c of cur.id) h = (h * 31 + c.charCod
 const who = () => names[cur.adv] || "An adventurer";
 const SAY = {
   arrive: () => `The guild reaches ${cur.name}.`,
-  out: (b) => `Push ${b.push} of ${PUSHES}: ${who()} goes in.`,
+  out: (b) => `Push ${b.push} of ${cur.pushes}: ${who()} goes in.`,
   look: () => `${who()} looks for a weak spot.`, other: () => `${who()} circles, looking for an opening.`, quiet: () => `${who()} gathers strength.`,
   strike: () => `${who()} ${{ fighter: "strikes", archer: "shoots", mage: "casts" }[cls()]}.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => "The enemy hits back.",
   fall: () => `${who()} is knocked down!`, stumble: () => `${who()} tries to get up, and slips.`, rise: () => `${who()} is back up, and angry.`,
   second: () => "A second wind.", last: () => `${who()} lands the last blow of this push.`, rest: () => "A short rest.",
   echo: () => "The blow rings on.", bleed: () => "The enemy bleeds from its wounds.", shatter: () => "The barrier bursts in the enemy's face.",
   home: () => `${who()} rests until that Claude's next turn.`,
-  won: () => `${cur.name} is taken!`, lost: () => `Beaten back. ${cur.name} stays with the enemy.`,
+  shell: () => "The shell closes over the gate.", mend: () => "What heals you mends the gate.",
+  won: (b) => `${cur.name} is taken!${b.relic ? ` ${b.relic} is yours: set it in a tree in the town.` : ""}`,
+  lost: (b) => `Beaten back. ${b.why || `${cur.name} stays with the enemy.`}`,
 };
-const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, echo: 600, bleed: 700, shatter: 600, home: 700, won: 3000, lost: 3000 };
+const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, echo: 600, bleed: 700, shatter: 600, home: 700, won: 3000, lost: 3000, shell: 700, crack: 1, mend: 500 };
 
 const sparks = (x, y, n, c, dir = -1) => { for (let i = 0; i < n; i++) { const a = rand() * 2 - 1, v = 60 + rand() * 140; fx.sparks.push({ x, y, vx: dir * v * (0.4 + rand() * 0.6), vy: a * v - 40, t: 0, life: 0.2 + rand() * 0.25, c: c[i % c.length] }); } };
 const num = (n, x, y, colour, s = 3) => { if (Math.round(n * SHOWN) > 0) fx.nums.push({ text: String(Math.round(n * SHOWN)), x: x + (rand() - 0.5) * 12, y, t: 0, colour, s }); };
@@ -54,10 +59,16 @@ const FAR = 16, cls = () => classOf(cur.adv, names[cur.adv]), spot = () => (cls(
 /** The blow of the one acting: a fighter runs in and swings, an archer shoots, a mage throws a glowing orb. */
 function attack(b, big) {
   fx.weak = false;
+  const cracks = fx.cracks; fx.cracks = false;
   const land = () => {
+    const kept = cracks ? 0 : Math.max(0, Math.min(b.n, (shells[b.adv] || 0) - (b.shell || 0))); // what the shell took of it
+    if (cracks) { fx.shake = 0.5; sparks(FOE_X - 40, GROUND - 100, 50, SHELL); banner("The shell cracks!"); sfx("slam"); }
+    if (kept >= b.n / 2) { // it glances off: the enemy doesn't even flinch
+      fx.ring = 0.25; fx.freeze = 0.04; sparks(FOE_X - 92, GROUND - 84, big ? 16 : 7, SHELL); num(b.n - kept, FOE_X - 10, GROUND - 112, "#c8d4e0"); sfx("interrupt"); show(b); return;
+    }
     anim(foe, "hurt"); foe.kb += big ? 14 : 5; fx.freeze = big ? 0.14 : 0.05; if (big) { fx.flash = 0.08; fx.shake = 0.25; }
     sparks(FOE_X - 22, GROUND - 84, big ? 22 : 9, ["#fff6c8", "#ffe066", "#ffffff"]);
-    num(b.n, FOE_X - 10, GROUND - 112, big ? "#ffc53a" : "#fff2c0", big ? 4 : 3); sfx(big ? "crit" : "hit"); show(b);
+    num(b.n - kept, FOE_X - 10, GROUND - 112, big ? "#ffc53a" : "#fff2c0", big ? 4 : 3); sfx(big ? "crit" : "hit"); show(b);
   };
   anim(hero, "windup"); hero.glow = 0;
   if (cls() === "fighter") {
@@ -86,7 +97,10 @@ const DO = {
     after(0.55, () => { setScene(); scene.want = 0; heroX = -150; fx.walk = 1.3; });
     after(1.75, () => { foe.want = 16; sfx("bossEmerge"); }); banner(cur.name, 2000);
   },
-  out(b) { hero.x = 70; banner(`Push ${b.push} of ${PUSHES}`, 900); },
+  out(b) { hero.x = 70; banner(`Push ${b.push} of ${cur.pushes}`, 900); },
+  shell() { sfx("windup", 0.3); },
+  crack() { fx.cracks = true; }, // seen when the blow that did it lands, in the next beat
+  mend(b) { num(b.n, FOE_X, GROUND - 130, "#9fe67a"); sfx("pop"); },
   look() { fx.weak = true; hero.x = 50; sfx("emerge"); },
   other() { hero.x = 60; },
   quiet() { hero.glow = 1; fx.aura = 0.9; },
@@ -113,26 +127,28 @@ const DO = {
   bleed(b) { anim(foe, "hurt"); sparks(FOE_X - 10, GROUND - 70, 10, ["#c8302a", "#ff8070"], 1); num(b.n, FOE_X - 4, GROUND - 100, "#ff8070"); sfx("hurt"); show(b); },
   shatter(b) { anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(b.n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
-  won() { foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
+  won(b) { if (b.relic) setTimeout(() => banner(`${b.relic} is yours`, 3000), 2700); foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
   lost() { hero.wantDown = true; banner("Beaten back", 2600); sfx("defeat"); },
 };
 
-function show(b) { if (b.hp !== undefined) Object.assign(cur, { hp: b.hp, max: b.max, foe: b.foe }); plates(); }
+const SHELL = ["#dfe8f2", "#9fb0c4", "#5f7188"];
+function show(b) { if (b.adv) shells[b.adv] = b.shell || 0; if (b.hp !== undefined) Object.assign(cur, { hp: b.hp, max: b.max, foe: b.foe }); plates(); }
 
 let wait = 0;
 function nextBeat() {
   const b = queue.shift();
   if (!b) { if (replaying) { replaying = false; sync(); } return; }
+  if (b.b === "arrive") shells = {};
   if (b.b === "arrive") Object.assign(cur, b.place, { push: 0, ended: 0, opened: 0, foe: b.place.foeMax, foeMax: b.place.foeMax, hp: b.place.hp ?? cur.hp, max: b.place.max ?? cur.max });
   if (b.adv) cur.adv = b.adv;
   if (b.b === "out") cur.opened = Math.max(cur.opened, b.push);
   if (b.b === "home" || b.b === "won" || b.b === "lost") cur.ended++;
   if (b.push) cur.push = b.push;
-  const hold = ["strike", "ally", "last", "blow", "fall"].includes(b.b); // these change the bars when they land
+  const hold = ["strike", "ally", "last", "blow", "fall", "crack"].includes(b.b); // these change the bars when they land
   if (!hold) show(b);
   DO[b.b]?.(b); if (SAY[b.b]) $("say").textContent = SAY[b.b](b);
   plates();
-  wait = (TIME[b.b] || 500) / 1000;
+  wait = (b.why || b.relic ? 7000 : TIME[b.b] || 500) / 1000;
 }
 
 const text = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
@@ -149,10 +165,12 @@ function plates() {
   text("pname", names[cur.adv] || "Your adventurers"); portrait();
   text("hsub", `${Math.ceil(cur.hp * SHOWN)} / ${Math.round(cur.max * SHOWN)}`); $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < cur.max / 2);
   text("fname", cur.name || "…"); text("ename", kind); face("fface", art);
-  text("fsub", cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : TRAITS[cur.trait] || "No trait");
+  text("fsub", cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : cur.rules && shells[cur.adv] > 0 ? "Behind its shell" : cur.rules && shells[cur.adv] === 0 ? "Its shell is broken" : TRAITS[cur.trait] || "No trait");
   $("fhp").style.width = Math.max(0, (100 * cur.foe) / cur.foeMax) + "%";
+  if ($("pips").children.length !== cur.pushes) $("pips").replaceChildren(...Array.from({ length: cur.pushes }, () => document.createElement("i")));
+  $("pips").classList.toggle("many", cur.pushes > 5);
   [...$("pips").children].forEach((e, i) => { e.className = i < cur.ended ? "done" : i < cur.opened ? "now" : ""; });
-  $("pips").setAttribute("aria-label", cur.opened ? `Push ${cur.opened} of ${PUSHES}` : "No push yet");
+  $("pips").setAttribute("aria-label", cur.opened ? `Push ${cur.opened} of ${cur.pushes}` : "No push yet");
 }
 
 /** The place being fought, from the server's state: jump straight to it, nothing left to play. */
@@ -164,7 +182,8 @@ export function sync(st) {
   if (!place) { $("say").textContent = "Nowhere to go yet."; return; }
   const f = place.fight, open = Object.keys(f.open || {}).length > 0;
   Object.assign(cur, { id: place.id, name: place.name, trait: place.trait, land: place.land || cur.land, type: place.type || cur.type,
-    hp: f.HP, max: f.Max, foe: f.Foe, foeMax: f.FoeMax, ended: f.Ended, opened: f.Opened, open });
+    hp: f.HP, max: f.Max, foe: f.Foe, foeMax: f.FoeMax, ended: f.Ended, opened: f.Opened, push: f.Opened, open, pushes: place.pushes || PUSHES, rules: f.Rules || "" });
+  shells = Object.fromEntries(Object.entries(f.open || {}).map(([id, p]) => [id, p.Shell || 0]));
   if (!names[cur.adv]) cur.adv = Object.keys(f.open || {})[0] || Object.entries(st?.adventurers || {}).sort(([, a], [, b]) => (a.last < b.last ? 1 : -1))[0]?.[0] || "";
   setScene(); scene.dark = scene.want = 0;
   const down = Object.values(f.open || {}).some((p) => p.Down);
@@ -181,13 +200,15 @@ export function learn(st) { for (const [id, a] of Object.entries(st.adventurers 
 export function play(news) {
   if (news.name) names[news.adv] = news.name;
   if (names[news.adv]) figure(news.adv, names[news.adv]).catch(() => {}); // ready before the beats play
+  const d = news.decided, end = d && [...news.beats].reverse().find((b) => b.b === "won" || b.b === "lost");
+  if (end) Object.assign(end, { why: d.why, relic: d.relic });
   queue.push(...news.beats);
 }
 
 /** The guild moved on: walk to the next place. */
 export function arrive(at) {
   place = at;
-  queue.push({ b: "arrive", place: { id: at.id, name: at.name, trait: at.trait, land: at.land || "margin", type: at.type || "place", foeMax: at.fight.FoeMax, hp: at.fight.HP, max: at.fight.Max } });
+  queue.push({ b: "arrive", place: { id: at.id, name: at.name, trait: at.trait, land: at.land || "margin", type: at.type || "place", pushes: at.pushes || PUSHES, rules: at.fight.Rules || "", foeMax: at.fight.FoeMax, hp: at.fight.HP, max: at.fight.Max } });
 }
 
 /** Drop what is still to be played and stand where the state says (the debug panel's fast turns). */
@@ -233,6 +254,9 @@ function step(dt) {
   if (foe.anim === "hurt" && foe.at > 0.12) anim(foe, "idle");
   foe.k = near(foe.k, foe.want, dt, 14); hero.down = near(hero.down, hero.wantDown ? 1 : 0, dt, 6);
   if (fx.walk > 0) fx.walk -= dt;
+  // the shell is as whole as what is left of it in the push of the one acting
+  const full = Math.max(shells.most || 0, shells[cur.adv] || 0); if (full) shells.most = full;
+  fx.dome = near(fx.dome, !foe.dead && shells[cur.adv] > 0 ? 0.35 + 0.65 * shells[cur.adv] / full : 0, dt, 3); fx.ring = Math.max(0, fx.ring - dt);
   if ((hero.glow || fx.aura > 0) && rand() < dt * 30) fx.bits.push({ x: along(heroX) + (rand() - 0.5) * 50, y: GROUND - rand() * 20, vx: 0, vy: -50 - rand() * 40, t: 0.4, c: rand() < 0.5 ? "#ffe066" : "#fff6c8" });
   if (fx.gather) { // light runs together at the head of the staff
     const a = rand() * 6.3, r = 26; fx.bits.push({ x: along(heroX) - 8 + Math.cos(a) * r, y: GROUND - 150 + Math.sin(a) * r, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, t: 0.8, c: fx.gather.c });
@@ -243,6 +267,23 @@ function step(dt) {
   for (const p of fx.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; } fx.sparks = fx.sparks.filter((p) => p.t < p.life);
   for (const p of fx.bits) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; } fx.bits = fx.bits.filter((p) => p.t < 1.2);
   for (const a of fx.arcs) a.t += dt; fx.arcs = fx.arcs.filter((a) => a.t < 0.2);
+}
+
+/** The shell over the gate: plates in a dome, fewer of them the more it has taken. */
+function dome() {
+  if (fx.dome <= 0.02) return;
+  const rx = 128 * (1.15 - 0.15 * fx.dome), ry = 212, X = FOE_X - 4 + Math.round(foe.kb);
+  for (let ring = 0; ring < 5; ring++) for (let i = 0; i < 18; i++) {
+    const a = Math.PI * ((i + 0.5 * (ring % 2)) / 18), k = 1 - ring * 0.19;
+    if (((i * 7 + ring * 5) % 18) / 18 > fx.dome * 1.05) continue; // this plate has gone
+    const px = X - Math.cos(a) * rx * k, py = GROUND - Math.sin(a) * ry * (1 - ring * 0.03) * (0.35 + 0.65 * k), w = 13 - ring, h = 9;
+    if (py > GROUND - 4) continue;
+    g.globalAlpha = (ring ? 0.2 : 0.85) + (fx.ring > 0 ? 0.35 : 0) * (i < 9 ? 1 : 0.3); if (g.globalAlpha > 1) g.globalAlpha = 1;
+    g.fillStyle = SHELL[2]; g.fillRect(Math.round(px - w / 2), Math.round(py - h / 2), w, h);
+    g.fillStyle = fx.ring > 0 && i < 9 ? "#ffffff" : SHELL[1]; g.fillRect(Math.round(px - w / 2) + 1, Math.round(py - h / 2) + 1, w - 2, h - 3);
+    g.fillStyle = SHELL[0]; g.fillRect(Math.round(px - w / 2) + 1, Math.round(py - h / 2) + 1, w - 2, 1);
+  }
+  g.globalAlpha = 1;
 }
 
 function render(t) {
@@ -267,6 +308,7 @@ function render(t) {
     draw(fsh, foe.anim === "idle" ? (low ? "exposed" : Math.floor(t * 2) % 2 ? "idle2" : "idle") : foe.anim, bx, GROUND, { k: foe.k, wire });
     if (fx.weak && foe.k >= 16) icon("open", bx - 8, GROUND - fsh.h - 20);
   }
+  if (foe.k >= 16) dome();
   for (const s of fx.shots) {
     const X = Math.round(s.x), Y = Math.round(s.y);
     if (s.bow) for (const [c, dx, dy, w, h] of [["#3a2416", -30, 0, 30, 2], ["#e8eef2", 0, -1, 5, 4], ["#b8322e", -32, -2, 6, 2], ["#b8322e", -32, 2, 6, 2]]) { g.fillStyle = c; g.fillRect(X + dx, Y + dy, w, h); }

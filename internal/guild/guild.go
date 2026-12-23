@@ -79,6 +79,7 @@ type AtPlace struct {
 	Name   string `json:"name"`
 	Trait  string `json:"trait"`
 	Danger int    `json:"danger"`
+	Pushes int    `json:"pushes,omitempty"` // that decide it
 	Fight  *Fight `json:"fight"`
 	Beats  []Beat `json:"beats"` // the last of them, for the lane and the recap
 }
@@ -342,7 +343,7 @@ func (st *State) moveOn(w *World) *AtPlace {
 	if rules != "" {
 		name = RuleSets[rules].Name
 	}
-	st.Place = &AtPlace{ID: n.ID, Name: name, Trait: n.Trait, Danger: n.Danger,
+	st.Place = &AtPlace{ID: n.ID, Name: name, Trait: n.Trait, Danger: n.Danger, Pushes: RulesOf(rules).Pushes,
 		Fight: NewFight(st.Stats(), n.Trait, tierAt(n, rules), seed, rules)}
 	return st.Place
 }

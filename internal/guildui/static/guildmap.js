@@ -12,11 +12,14 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const HOUSE = { smithy: "Smithy", weapons: "Weapon hall", scouts: "Scouts' lodge", infirmary: "Infirmary", tower: "Quiet tower" };
 const TRAIT = { hide: "Thick hide: strikes do little until a weak spot is found", relentless: "Relentless: hits more often", cruel: "Cruel: being knocked down hurts more" };
 const COLOUR = { smithy: "#e0813c", weapons: "#c9cdd6", scouts: "#8fc46a", infirmary: "#e2696a", tower: "#9a8df0" };
+// how a place looks for this guild, in the server's words (guild/odds.go)
+const ODDS = { safe: ["#8fc46a", "Safe: your guild nearly always wins here."], even: ["#ffe3a0", "Even: it can go either way."], risky: ["#e8903c", "Risky: your guild mostly loses here."], hopeless: ["#c8402e", "Hopeless as your guild is now."] };
 const STEP = 200; // ms per step when a tower clears the fog
 const RADIUS = 450, SIGHT = 2; // before the server says what the guild sees (guild.State.Sees)
 
 let patched = null; // the closed-in patches, worked out again after each change
-let world = null, realm = null, target = null, fight = null, hover = null, onPick = () => {};
+let world = null, realm = null, target = null, fight = null, hover = null, pinned = null, onPick = () => {};
+let odds = new Map(), gates = {}, recent = []; // place id → a word; strongholds with rules; the places decided last
 const born = new Map(); // place id → when it came out of the fog
 const won = new Map(); // place id → when it was taken
 const cam = { x: 0, y: 0, z: 1 };
@@ -74,9 +77,11 @@ export function show(view, pick) {
   target = st.target ? world.nodes.get(st.target) || null : null;
   fight = st.place ? world.nodes.get(st.place.id) || null : null;
   if (hover) hover = world.nodes.get(hover.id) || null;
+  if (pinned) pinned = world.nodes.get(pinned.id) || null;
+  odds = new Map(view.places.map((p) => [p.id, p.odds])); gates = view.gates || {}; recent = st.recent || [];
   patched = null; inks.clear(); scenery.clear(); pixels = 0; dirty = true;
   if (first) centre(fight || world.hall, 0.9);
-  card(hover);
+  card(pinned || hover);
 }
 
 /** Moves the view to a place. */
@@ -475,7 +480,7 @@ function place(n, known, grow) {
   grow ??= Math.min(1.7, Math.max(1, 0.55 / cam.z));
   g.scale(grow, grow);
   g.fillStyle = "#0008"; g.beginPath(); g.ellipse(0, r * 0.75, r * 1.05, r * 0.55, 0, 0, 7); g.fill();
-  if (open) { g.strokeStyle = "#ffe3a0"; g.lineWidth = 2; g.globalAlpha = 0.75; g.beginPath(); g.arc(0, 0, r + 6, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  if (open) { g.strokeStyle = (ODDS[odds.get(n.id)] || ODDS.even)[0]; g.lineWidth = 3; g.globalAlpha = 0.9; g.beginPath(); g.arc(0, 0, r + 6, 0, 7); g.stroke(); g.globalAlpha = 1; }
   g.beginPath(); g.arc(0, 0, r, 0, 7);
   g.fillStyle = held ? "#c08a33" : open ? "#3b2a1c" : "#2a2230"; g.fill();
   g.lineWidth = 3; g.strokeStyle = held ? "#ffe3a0" : open ? "#d9a441" : "#75654f"; g.stroke();
@@ -521,7 +526,9 @@ function card(n) {
   c.replaceChildren();
   c.hidden = !n;
   if (!n) return;
-  const line = (text, tag = "div", cls = "") => { const e = document.createElement(tag); e.textContent = text; e.className = cls; c.append(e); };
+  const line = (text, tag = "div", cls = "") => { const e = document.createElement(tag); e.textContent = text; e.className = cls; c.append(e); return e; };
+  c.classList.toggle("pinned", n === pinned);
+  if (gates[n.id]) return gateCard(n, gates[n.id], line);
   if (!realm.seen.has(n)) {
     line(n.type === "stronghold" ? "Something huge in the fog" : "A tall shape in the fog", "b");
     line("Take the places around it to see what it is.");
@@ -536,9 +543,41 @@ function card(n) {
   line("Reward: " + HOUSE[n.house]);
   if (realm.held.has(n)) return line("Yours.", "div", "do");
   if (n.trait) line("Enemy: " + TRAIT[n.trait]);
+  const [colour, words] = ODDS[odds.get(n.id)] || [];
+  if (words) line(words, "div", "odds").style.setProperty("--odds", colour);
   if (n === fight) return line("Your adventurers are fighting here.", "div", "do");
   if (n === target) return line("Your adventurers are on their way here.", "div", "do");
-  line(realm.open(n) ? "Click to fight here next." : "Click to go there, place by place.", "div", "do");
+  if (n === pinned) return buttons(n, "Fight here");
+  line(n.type === "stronghold" ? "Click to read more. Nobody goes there unless you say so." : realm.open(n) ? "Click to fight here next." : "Click to go there, place by place.", "div", "do");
+}
+
+function buttons(n, go) {
+  const row = document.createElement("div"); row.className = "row";
+  const add = (text, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = f; row.append(b); };
+  if (go) add(go, () => { pin(null); onPick(n.id); });
+  add("Close", () => pin(null));
+  $("card").append(row);
+}
+function pin(n) { pinned = n; card(n); }
+
+/** A stronghold with rules: they and its relic can be read from as far as its shape shows. */
+function gateCard(n, gate, line) {
+  line(gate.name, "b");
+  if (realm.held.has(n)) { line("Yours.", "div", "do"); if (n === pinned) buttons(n); return; }
+  const list = document.createElement("ul"); $("card").append(list);
+  for (const t of gate.text) { const li = document.createElement("li"); li.textContent = t; list.append(li); }
+  line(`It holds a relic, ${gate.relic}: ${gate.gives[0].toLowerCase()}${gate.gives.slice(1)}`);
+  const [colour, words] = ODDS[gate.odds] || [];
+  if (words) line(words, "div", "odds").style.setProperty("--odds", colour);
+  const last = [...recent].reverse().find((d) => d.id === n.id && d.why);
+  if (last) line("Last time: " + last.why);
+  const can = realm.seen.has(n) && !gate.wins && n !== fight && n !== target;
+  if (n === fight) line("Your adventurers are fighting here.", "div", "do");
+  else if (n === target) line("Your adventurers are on their way here.", "div", "do");
+  else if (gate.wins) line(`Beaten back. Win ${gate.wins === 1 ? "one more place" : gate.wins + " more places"} before the next try.`, "div", "do");
+  else if (!realm.seen.has(n)) line("Still in the fog: take the places on the way to reach it.", "div", "do");
+  else if (n !== pinned) line("Nobody goes there unless you say so. Click to decide.", "div", "do");
+  if (n === pinned) buttons(n, can ? (realm.open(n) ? "Storm the gate" : "March there and storm it") : "");
 }
 
 function under(x, y) {
@@ -558,6 +597,9 @@ function under(x, y) {
 }
 
 function click(n) {
+  // a stronghold is never a slip of the finger: its card stays, with a button
+  if (n && n.type === "stronghold" && (gates[n.id] || (realm.seen.has(n) && !realm.held.has(n)))) { pin(n); return; }
+  pinned = null;
   if (!n || !realm.seen.has(n) || realm.held.has(n) || n === target) return;
   onPick(n.id);
 }
@@ -571,7 +613,7 @@ cv.tabIndex = 0;
 cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, local(e)); if (fingers.size === 1) moved = 0; else moved = 99; });
 cv.addEventListener("pointermove", (e) => {
   const was = fingers.get(e.pointerId), now = local(e);
-  if (!was) { const n = under(...now); if (n !== hover) { hover = n; card(n); cv.classList.toggle("point", !!n); dirty = true; } return; }
+  if (!was) { const n = under(...now); if (n !== hover) { hover = n; if (!pinned) card(n); cv.classList.toggle("point", !!n); dirty = true; } return; }
   if (fingers.size === 1) {
     moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
     if (moved > 5) { cam.x -= (now[0] - was[0]) / cam.z; cam.y -= (now[1] - was[1]) / cam.z; cv.classList.add("drag"); }
@@ -587,10 +629,11 @@ cv.addEventListener("pointermove", (e) => {
 const up = (e) => {
   if (!fingers.delete(e.pointerId)) return;
   cv.classList.remove("drag");
-  if (e.type === "pointerup" && moved <= 5) { const n = under(...local(e)); hover = n; click(n); card(n); }
+  if (e.type === "pointerup" && moved <= 5) { const n = under(...local(e)); hover = n; click(n); card(pinned || n); }
 };
 cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-cv.addEventListener("pointerleave", () => { if (!fingers.size && hover) { hover = null; card(null); dirty = true; } });
+cv.addEventListener("pointerleave", () => { if (!fingers.size && hover) { hover = null; if (!pinned) card(null); dirty = true; } });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && pinned) pin(null); });
 cv.addEventListener("wheel", (e) => { e.preventDefault(); const [x, y] = local(e); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0012)), x, y); }, { passive: false });
 function zoom(f, x, y) {
   const px = wx(x), py = wy(y);
