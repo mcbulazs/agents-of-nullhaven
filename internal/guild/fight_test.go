@@ -282,3 +282,31 @@ func TestWhyLost(t *testing.T) {
 		t.Errorf("%s, %q", f.Result, f.Why())
 	}
 }
+
+// When the enemy's answer to the blow that fells it brings the guild down too, the reason says so, not "0% still to go".
+func TestWhyFellTogether(t *testing.T) {
+	together := 0
+	for seed := int64(0); seed < 400; seed++ {
+		f := NewFight(Stats{}, "", 1.05, seed, "")
+		for f.Result == "" {
+			for _, k := range []string{Prompt, Look, Strike, Strike, End} {
+				if f.Result == "" {
+					f.Play("a", k, true)
+				}
+			}
+		}
+		why := f.Why()
+		if strings.Contains(why, " 0% ") {
+			t.Fatalf("seed %d: %s", seed, why)
+		}
+		if f.Result == "lost" && f.Foe <= 0 {
+			together++
+			if !strings.Contains(why, "fell together") {
+				t.Errorf("seed %d: %s", seed, why)
+			}
+		}
+	}
+	if together == 0 {
+		t.Error("no fight ended with both down: the test checks nothing")
+	}
+}

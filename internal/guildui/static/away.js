@@ -25,7 +25,7 @@ export function summary(was, view) {
   else lines.push(`Your Claude made ${many(d("pushes"), "push", "pushes")}. No place is decided yet.`);
   if (d("level") > 0) lines.push(`Your guild rose from level ${was.level} to ${is.level}.`);
   if (view.points) lines.push(`You have ${many(view.points, "point", "points")} to spend in the town.`);
-  lines.push(...grown(was, is), ...gates(was, is, st));
+  lines.push(...grown(was, is, st.taken || []), ...gates(was, is, st));
   const fresh = (st.recent || []).filter((r) => r.at > was.last);
   for (const r of fresh.filter((r) => r.relic)) lines.push(`${r.relic} is yours: set it in a tree in the town.`);
   for (const r of fresh.filter((r) => !r.won).slice(-2).reverse()) lines.push(`${r.name} was lost. ${r.why || ""}`.trim());
@@ -33,7 +33,7 @@ export function summary(was, view) {
 }
 
 /** Which buildings grew, and whether from Claude's work or from the places won. */
-function grown(was, is) {
+function grown(was, is, taken) {
   const all = HOUSES.map((k) => {
     const by = (is.growth[k] || 0) - (was.growth[k] || 0), land = (is.land[k] || 0) - (was.land[k] || 0);
     return { k, claude: by - land, land, from: levelOf(was.growth[k] || 0), to: levelOf(is.growth[k] || 0) };
@@ -41,7 +41,7 @@ function grown(was, is) {
   const up = all.filter((b) => b.to > b.from);
   const lines = up.map((b) => {
     const why = b.claude >= b.land ? `${b.land ? "mostly " : ""}because your Claude ${DID[b.k]}` : `${b.claude > 0.5 ? "mostly " : ""}thanks to the places won`;
-    return `The ${name(b.k)} grew to level ${b.to}, ${why}.${RINGS.some((r) => r > b.from && r <= b.to) ? " A new ring of its tree is open." : ""}`;
+    return `The ${name(b.k)} grew to level ${b.to}, ${why}.${!taken.includes(TREES[b.k].unlock) ? " It isn't built yet: the Town hall's tree opens it." : RINGS.some((r) => r > b.from && r <= b.to) ? " A new ring of its tree is open." : ""}`;
   });
   const most = all[0];
   if (most.claude > 0 && !up.some((b) => b.claude >= b.land)) lines.push(`What your Claude did helped the ${name(most.k)} most: it ${DID[most.k]}.`);

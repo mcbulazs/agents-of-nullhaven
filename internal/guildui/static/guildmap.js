@@ -329,7 +329,11 @@ function draw(now) {
   for (let cx = c0; cx <= c1; cx++) for (let cy = d0; cy <= d1; cy++) {
     if (!lift && !near.has(cx + "," + cy)) continue;
     // far out a lot of land comes into view at once: make it over a few frames
-    if (!world.has(cx, cy)) continue; // land the server hasn't made: nobody has been near it
+    if (!world.has(cx, cy)) { // land the server hasn't made has no places, but its ground can show at the fog's rim
+      const t = ground.has(cx + "," + cy) && tile(cx, cy);
+      if (t) g.drawImage(t, (cx - 0.5) * W, (cy - 0.5) * W, W + 1, W + 1);
+      continue;
+    }
     const c = world.chunk(cx, cy);
     chunksIn.push([cx, cy]);
     if (painted) { nodes.push(...(c.marks ??= c.nodes.filter((n) => n.type === "watchtower" || n.type === "stronghold"))); }
@@ -515,7 +519,7 @@ function shape(k, fill, ink) { g.lineJoin = "round"; g.lineWidth = 2.4; g.stroke
 function fightMark(now) {
   if (!fight) return;
   const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(now / 300);
-  g.lineWidth = 4 / cam.z; g.strokeStyle = `rgba(255, 96, 64, ${0.55 + 0.4 * pulse})`; g.setLineDash([]);
+  g.lineWidth = 4 / cam.z; g.strokeStyle = `rgba(236, 246, 255, ${0.55 + 0.4 * pulse})`; g.setLineDash([]);
   const grow = Math.min(1.7, Math.max(1, 0.55 / cam.z));
   g.beginPath(); g.arc(fight.x, fight.y, (SIZE[fight.type] + 12) * grow + 4 * pulse / cam.z, 0, 7); g.stroke();
   if (!still) busyUntil = Math.max(busyUntil, now + 100);

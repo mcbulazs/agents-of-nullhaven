@@ -718,6 +718,9 @@ func (f *Fight) Why() string {
 	if f.HP > 0 {
 		why = fmt.Sprintf("You ran out of pushes: after %d, the enemy still had %d%% of its health.", f.Ended, left)
 	}
+	if f.HP <= 0 && left <= 0 {
+		why = fmt.Sprintf("Your guild and the enemy fell together in push %d: its answer to your last blow brought your guild down.", min(f.Ended+1, RulesOf(f.Rules).Pushes))
+	}
 	switch {
 	case f.Blows > 0 && f.Shut*2 >= f.Blows:
 		why += fmt.Sprintf(" The shell took %d of %d blows.", f.Shut, f.Blows)

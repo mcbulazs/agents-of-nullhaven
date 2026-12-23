@@ -23,7 +23,7 @@ tool, the person and the span to play. Use the same people again to compare:
 |---|---|---|---|
 | Nina | 27, junior frontend developer, cosy games, no patience for text, never saw a skill tree | first day, slowly, and a look the next morning; phone size once | newbie, 11 |
 | Tomi | 34, backend developer, Shakes & Fidget and idle games, skips fights and story, wants something to do every visit | 5–7 days, 2–3 visits a day | mixed, 12 |
-| Reka | 41, tech lead, two minutes a visit, does the obvious thing | 3–4 weeks, a visit every 1–4 days | light, 13 (talker in the first run) |
+| Reka | 41, tech lead, two minutes a visit, does the obvious thing | 3–4 weeks, a visit every 1–4 days | talker, 13 (both runs so far; light is the truer two-minute player) |
 | Gabor | 30, 3000 hours of Path of Exile, plans builds, hates fake choices and hidden numbers | about 6 weeks, one respec comparison, the first stronghold | builder, 14 |
 | Dora | 38, Civilization, Factorio and OGame, needs a long-term goal, quits when months look alike | 120 days, with a table of level, gold, won and lost | reader, 15 |
 
