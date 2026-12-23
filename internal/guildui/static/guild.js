@@ -59,7 +59,7 @@ function past() {
   $("past").replaceChildren(...(recent.length ? recent.map((d) => row(d.won ? "won" : "lost", el("b", d.name),
     el("span", d.levels ? (d.levels > 1 ? `${d.levels} new levels!` : "A new level!") : `${d.xp} XP, ${d.gold} gold`),
     el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left${d.relic ? `. ${d.relic} is yours: set it in a tree in the town` : ""}` : `Beaten back${d.why ? `. ${d.why}` : ", it stays with the enemy"}`)))
-    : [row("empty", "None yet. Five turns of your Claude sessions decide one.")]));
+    : [row("empty", "None yet. Up to five turns of your Claude sessions decide one.")]));
 }
 
 function advs() {

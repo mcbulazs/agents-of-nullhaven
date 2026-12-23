@@ -220,9 +220,10 @@ func TestGuildTogether(t *testing.T) {
 		}
 	}
 	st := s.get()
-	// a's push ends the first place in round 3; b's push there is cut, and the rest of b's turn
-	// is a push at the next place: 6 pushes begun at the first, 5 at the second
-	if st.Tally.Pushes != 11 || st.Tally.Won+st.Tally.Lost != 2 || len(st.Adventurers) != 2 {
+	// a's push ends the first place in round 3 (the fifth); b's push there is cut, and the rest of b's
+	// turn is a push at the next place. There the enemy falls to the fourth push, a's in round 5, and b
+	// is cut again: 6 pushes begun at the first, 5 at the second, 1 at the third
+	if st.Tally.Pushes != 12 || st.Tally.Won+st.Tally.Lost != 2 || len(st.Adventurers) != 2 {
 		t.Fatalf("tally %+v, %d adventurers", st.Tally, len(st.Adventurers))
 	}
 	if st.Adventurers["a"].Name == st.Adventurers["b"].Name {

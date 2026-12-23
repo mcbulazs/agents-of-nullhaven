@@ -13,7 +13,8 @@ import (
 	"math"
 )
 
-// Pushes is how many pushes (finished turns) decide a place.
+// Pushes is how many pushes (finished turns) a place takes at most: the enemy falls to the last
+// blow of whichever push beats it.
 const Pushes = 5
 
 const maxOpen = 16 // pushes open at once
@@ -42,6 +43,7 @@ type Rules struct {
 	Grow, Row          int
 	Shell, Crack, Mend float64
 	Clear              int
+	Full               bool // it takes all its pushes, however early the enemy is beaten
 }
 
 // Gate is the first stronghold's rules, the Shut Gate.
@@ -57,7 +59,7 @@ var RuleSets = map[string]Rules{
 		"The gate remembers nothing: rows of strikes, and strength that grows from push to push, don't count.",
 		"What heals you mends the gate, six times over.",
 		"Ten pushes, twice the health on both sides. After the fifth, wounds and barriers are gone.",
-	}, Relic: "hinge", Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5},
+	}, Relic: "hinge", Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5, Full: true},
 }
 
 // RulesOf a fight: the ground's, unless the place has its own.
@@ -107,7 +109,7 @@ type Beat struct {
 
 // Fight is one place being fought. It is plain data so it can be stored between events.
 // Sessions running at once each fight their own push against the same enemy with the same
-// health; the place is decided when the fifth push ends.
+// health; the place is decided when the enemy falls or the last push ends.
 type Fight struct {
 	S                                   Stats   `json:"s"`
 	Trait                               string  `json:"trait"`
@@ -199,7 +201,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		f.FoeRaw -= n
 		floor := 2.0
 		// once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
-		if last && f.Ended == R.Pushes-1 || f.Foe == 0 { // the enemy falls only to the last blow of the deciding push
+		if last && (!R.Full || f.Ended == R.Pushes-1) || f.Foe == 0 { // the enemy falls only to a push's last blow
 			floor = 0
 		}
 		f.Foe = math.Max(floor, f.FoeRaw)
@@ -623,7 +625,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			p.Gathered = 0
 			answer(w, k)
 		case End:
-			// the wounds of the whole place bleed first; only the last blow itself can fell the enemy
+			// the wounds of the whole place bleed first; only a push's last blow can fell the enemy
 			if f.Wound > 0 {
 				strikeFoe(f.Wound, false, true)
 				beat("bleed", f.Wound)
@@ -674,7 +676,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			f.Studied++
 		}
 		f.Ended++
-		if f.Ended == R.Pushes {
+		if f.Ended == R.Pushes || !R.Full && f.Foe <= 0 {
 			f.Result = "lost"
 			if f.Foe <= 0 {
 				f.Result = "won"

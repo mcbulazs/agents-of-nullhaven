@@ -137,13 +137,17 @@ after five pushes. They are in `guildfight.js` RULESETS; `gatecheck.mjs` fails i
 
 | | |
 |---|---|
-| no usual guild wins over 25% (four for each kind of Claude) | at most 23%, most of them 0% |
+| no usual guild wins over 25% (four for each kind of Claude) | at most 23%, most of them 0% (**since places end when the enemy is beaten: 35%, the check fails**, see below) |
 | every kind of Claude has a guild that wins 45% | 48–80% |
 | failing never pays there, against any trait | holds |
 
 - **All three ways in are real, for different Claudes.** With wounds and weak spots ruled out, one great blow wins 71% for the
   Claude that mostly talks. With only wounds ruled out, weak spots win 83% for the reader. The other four need wounds, and all
   of their best guilds start from the same handful of nodes (*Where it hurts*, *Jagged edges*, *Keen edges*).
+- **Open: one usual guild of the talker now wins 35%** (2026-12-23). The gate's fight didn't change; usual guilds are
+  grown on open ground, where a place now ends early, and that search finds a tower guild that suits the gate better.
+  A stronger gate (×1.485–1.495, shell or crack 21–22) only brings it to 31–34% and pushes the weakest guild built for
+  the gate under 45%, so its numbers stay as they were.
 - **It is a gate for about 25 points.** With 20 a guild built for it wins 2–41%. With 30 it wins 80–94%, and the talker's
   usual guild walks through (76–91%), as the tower's last blow is one of the three answers.
 - **The Red Hinge** as built also leaves wounds of its own (10% of a blow). It adds 8 to 23 wins in 100 to a guild built

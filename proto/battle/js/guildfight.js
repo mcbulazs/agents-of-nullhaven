@@ -23,16 +23,17 @@ export const TRAITS = {
 };
 
 // Strongholds: a fight with rules of its own (docs/design/progression-ideas.md 5). A place without rules is GROUND.
-const GROUND = { pushes: PUSHES, health: 1, grow: Infinity, row: Infinity, shell: 0, crack: 0, mend: 0, clear: 0 };
+const GROUND = { pushes: PUSHES, health: 1, grow: Infinity, row: Infinity, shell: 0, crack: 0, mend: 0, clear: 0, full: false };
 /**
- * pushes: how many decide it; health: both sides have this many times as much; grow: what grows from push to push counts
+ * pushes: how many it takes at most; full: it takes them all, else the enemy falls to the last blow of whichever push
+ * beats it; health: both sides have this many times as much; grow: what grows from push to push counts
  * at most this many; row: a row of strikes counts at most this many; shell: closes before every push and stops this much
  * of what isn't a blow on a weak spot or a wound; crack: one blow this hard opens it for the push (both × strength^1.4,
  * as its health); mend: what heals the guild heals it this many times over; clear: after this many pushes wounds and
  * barriers are gone.
  */
 export const RULESETS = {
-  gate: { name: "The Shut Gate", tier: 1.475, pushes: 10, health: 2, grow: 0, row: 0, shell: 20, crack: 20, mend: 6, clear: 5 },
+  gate: { name: "The Shut Gate", tier: 1.475, pushes: 10, health: 2, grow: 0, row: 0, shell: 20, crack: 20, mend: 6, clear: 5, full: true },
 };
 
 function roll(seed, n) {
@@ -74,7 +75,7 @@ export function play(f, k, ok = true) {
   // the shell stops what doesn't go through it (weak spots and wounds do)
   const hitFoe = (n, last, through) => {
     if (f.shell > 0 && !through && n > 0) { const k = Math.min(f.shell, n); f.shell -= k; n -= k; }
-    f.foeRaw -= n; f.foe = Math.max((last && f.push === R.pushes) || f.foe === 0 ? 0 : 2, f.foeRaw);
+    f.foeRaw -= n; f.foe = Math.max((last && (!R.full || f.push === R.pushes)) || f.foe === 0 ? 0 : 2, f.foeRaw);
   };
   let stopped = 0; // what the barrier took of the last blow
   const isLow = () => !!s.door || f.hp < f.max / 2;
@@ -235,7 +236,7 @@ export function play(f, k, ok = true) {
     if (k === "strike" || k === "ally") {
       strike(w + f.gathered, k); f.gathered = 0; answer(w, k);
     } else if (k === "end") {
-      // the wounds of the whole place bleed first; only the last blow itself can fell the enemy
+      // the wounds of the whole place bleed first; only a push's last blow can fell the enemy
       if (f.wound > 0) { hitFoe(f.wound, false, true); beat("bleed", f.wound); }
       // the last blow and the answer trade at once; a guild that falls in the answer still loses
       strike(w + f.gathered, "last"); f.gathered = 0; answer(w, k);
@@ -263,7 +264,7 @@ export function play(f, k, ok = true) {
   if (f.result) { f.open = false; beat("lost"); return beats; }
   if (k === "end") {
     f.open = false; f.down = false; f.chainKept = f.chain; f.marksKept = f.marks;
-    if (f.push === R.pushes) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
+    if (f.push === R.pushes || (!R.full && f.foe <= 0)) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
     if (f.push === R.clear) { f.wound = 0; f.barrier = 0; }
     const r = heal(s.regen || 0);
     if (r > 0) beat("rest", r);

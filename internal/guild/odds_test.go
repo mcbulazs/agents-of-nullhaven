@@ -2,6 +2,7 @@ package guild
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -190,6 +191,45 @@ func TestOrders(t *testing.T) {
 		}
 		if err := st.SetOrder("reckless", w); !errors.Is(err, ErrTarget) {
 			t.Errorf("an unknown order: %v", err)
+		}
+	})
+}
+
+// A guild that has outgrown all it sees takes the hardest of it, unless it was told to stay safe.
+func TestOrdersOutgrown(t *testing.T) {
+	s := newServer(t, 20261222)
+	for range 25 {
+		s.decide(true)
+	}
+	s.with(func(st *State, w *World) {
+		r, near, far := st.Realm(w), math.MaxInt, 0
+		for _, id := range r.SeenIDs() {
+			if p := w.Place(id); p.Type != "stronghold" && r.Open(p) {
+				near, far = min(near, p.Danger), max(far, p.Danger)
+			}
+		}
+		if near == far {
+			t.Fatal("all open places are as hard: nothing to choose")
+		}
+		for _, n := range TheTrees.Nodes { // far stronger than anything in sight
+			if n.FX["power"] > 0 && len(n.FX) == 1 {
+				st.Taken = append(st.Taken, n.ID)
+			}
+		}
+		for _, c := range []struct {
+			order string
+			want  int
+		}{{Even, far}, {Risky, far}, {Safe, near}} {
+			if err := st.SetOrder(c.order, w); err != nil {
+				t.Fatal(err)
+			}
+			p := w.Place(st.Place.ID)
+			if o := st.OddsAt(w, p); o != Safe {
+				t.Fatalf("order %s: %s ground, so not all is outgrown", c.order, o)
+			}
+			if p.Danger != c.want {
+				t.Errorf("order %s went to danger %d, not %d (open: %d to %d)", c.order, p.Danger, c.want, near, far)
+			}
 		}
 	})
 }

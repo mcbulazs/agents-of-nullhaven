@@ -240,7 +240,10 @@ phase 1a, so the port had never been checked with nodes. Fixed, with a test that
 ## 4 · Out there
 
 - You set a route on the map (4.1), and each place shows which house its reward is for.
-- **A turn is one push** at that place. **Five pushes** from any of your sessions decide it, so one
+- **A place is won in the push that beats its enemy** (the user, 2026-12-23: outgrown enemies stood there beaten
+  for half the place). The enemy falls to that push's last blow; five pushes is the most a place takes. The Shut
+  Gate always takes its ten.
+- **A turn is one push** at that place. **Up to five pushes** from any of your sessions decide it, so one
   long session and five short ones get there equally fast.
 - **Live:** the hook sends each action as it happens, and the adventurer does it on the lane.
 
@@ -352,7 +355,8 @@ and their paper test: `progression-ideas.md` 5). If it doesn't, there will be no
 - **The odds in one word.** The server plays an open place 100 times with today's guild and an ordinary, made-up Claude:
   *safe* from 80% won, *even* from 50%, *risky* from 15%, else *hopeless*. The map shows it as a coloured ring and in the card.
 - **The standing order:** safe, even or risky, set on the map. With no place pointed at, the guild takes the nearest ground of
-  that kind. After a loss it steps back to safe ground once, and doesn't go straight back to the same place.
+  that kind; if it wants even or risky ground and all in reach is safe, the hardest of it (since 2026-12-23), so it
+  doesn't linger on enemies it has outgrown. After a loss it steps back to safe ground once, and doesn't go straight back to the same place.
 - **A stronghold only starts on the player's word,** and no path the guild picks for itself leads through one.
 - **The Shut Gate** is the first stronghold of each guild's land. Its rules, its relic and the odds can be read as soon as its shape shows in
   the fog. Losing it means winning five other places before the next try, and one line says why it was lost. Winning pays
@@ -476,7 +480,7 @@ Claude's choices while building, to be judged:
   push; an interrupted turn goes on with the next prompt.
 - **A fall** costs 9 health, getting up gives 3 back and a harder next blow; later falls in the same push
   count half. The check holds falling to within 15 points of not falling.
-- **The enemy can't fall before the fifth push.** Beaten down early, it stands on its last legs and hits
+- **The enemy can't fall before the fifth push** (the live test's rule; the game dropped it on 2026-12-23, section 4). Beaten down early, it stands on its last legs and hits
   40% weaker, so hitting harder still pays. No health left means beaten back at once.
 - **Three places in turn,** one per trait (Relentless, Cruel, Thick hide). A lost place stays and is tried
   again. Difficulty doesn't grow.

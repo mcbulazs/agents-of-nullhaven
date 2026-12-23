@@ -427,8 +427,9 @@ var orders = map[string][]string{
 	Risky: {Risky, Even, Safe, Hopeless},
 }
 
-// byOrder is the open place nearest the hall that looks the way the order wants. It never picks a
-// stronghold: those only start when the player says so.
+// byOrder is the open place nearest the hall that looks the way the order wants. A guild that wants
+// harder ground but sees only safe places takes the hardest of them, not one it has long outgrown.
+// It never picks a stronghold: those only start when the player says so.
 func (st *State) byOrder(w *World, r *Realm, order string) *Place {
 	if orders[order] == nil {
 		order = Even
@@ -440,7 +441,12 @@ func (st *State) byOrder(w *World, r *Realm, order string) *Place {
 			continue
 		}
 		word := OddsWord(st.chance(s, w, p))
-		if b := best[word]; b == nil || math.Hypot(p.X, p.Y) < math.Hypot(b.X, b.Y) {
+		b := best[word]
+		better := b == nil || math.Hypot(p.X, p.Y) < math.Hypot(b.X, b.Y)
+		if b != nil && word == Safe && order != Safe && p.Danger != b.Danger {
+			better = p.Danger > b.Danger
+		}
+		if better {
 			best[word] = p
 		}
 	}

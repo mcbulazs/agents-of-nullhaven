@@ -151,7 +151,7 @@ func TestFightDecided(t *testing.T) {
 }
 
 // Two sessions at once: each fights its own push against the same enemy with the same health,
-// and the place is decided when the fifth push ends, whoever ends it.
+// and the place is decided when the enemy falls or the fifth push ends, whoever ends it.
 func TestFightTogether(t *testing.T) {
 	f := NewFight(Stats{}, Cruel, 0.5, 7, "")
 	turn := []string{Prompt, Look, Strike, Strike, End}
@@ -176,7 +176,7 @@ func TestFightTogether(t *testing.T) {
 			t.Fatal("never decided")
 		}
 	}
-	if f.Ended != Pushes || len(f.Open) != 0 {
+	if f.Ended > Pushes || f.Ended < Pushes && f.Foe > 0 || len(f.Open) != 0 {
 		t.Errorf("decided with %d pushes ended, %d open", f.Ended, len(f.Open))
 	}
 	for i, n := range pushes {
@@ -187,6 +187,28 @@ func TestFightTogether(t *testing.T) {
 	}
 	if f.Result != "won" {
 		t.Errorf("a weak enemy: %s, foe %.1f", f.Result, f.Foe)
+	}
+}
+
+// A place is won in the push that beats its enemy; a stronghold with rules takes all its pushes.
+func TestFightEndsWhenBeaten(t *testing.T) {
+	play := func(rules string) *Fight {
+		f := NewFight(Stats{"power": 900, "hp": 2000}, "", 1, 1, rules)
+		for f.Result == "" {
+			for _, k := range []string{Prompt, Look, Strike, End} {
+				f.Play("", k, true)
+				if k == Strike && f.Result != "" {
+					t.Fatal("decided before the push's last blow")
+				}
+			}
+		}
+		return f
+	}
+	if f := play(""); f.Result != "won" || f.Ended != 1 {
+		t.Errorf("a weak enemy: %s after %d pushes", f.Result, f.Ended)
+	}
+	if f := play(Gate); f.Result != "won" || f.Ended != RuleSets[Gate].Pushes {
+		t.Errorf("the gate: %s after %d pushes", f.Result, f.Ended)
 	}
 }
 
