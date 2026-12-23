@@ -11,13 +11,30 @@ const g = art.getContext("2d");
 /** A lane position (0 the adventurer's own ground, 196 the enemy's) in art pixels. */
 const along = (v) => HERO_X + (v * (FOE_X - HERO_X)) / 196;
 
+import { FRAMES, foeArt, foeInfo, sceneArt } from "./foes.js";
+
 // ------------------------------------------------------------------ assets
-const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
-const at = (f) => new URL("./art/lane/" + f, import.meta.url).href;
-const meta = await (await fetch(at("fighters.json"))).json();
-const imgs = {};
-const FIGHTERS = Object.keys(meta).filter((k) => k !== "_frames");
-await Promise.all([...FIGHTERS, "orchard-460", "orchard-720"].map(async (k) => { imgs[k] = await load(at(k + ".png")); }));
+// Enemies and paintings are fetched when a place needs them; the last few are kept.
+const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+function shelf(keep, fetch) {
+  const kept = new Map();
+  /** What is asked for, or null while it is on its way; one that fails is asked for again after a while. */
+  return (key) => {
+    let e = kept.get(key);
+    if (!e) {
+      e = { got: null, failed: false };
+      const ask = () => fetch(key).then((got) => { e.got = got; }).catch(() => { e.failed = true; setTimeout(() => { if (kept.get(key) === e) ask(); }, 5000); });
+      ask();
+    }
+    kept.delete(key); kept.set(key, e); // the latest asked for goes last
+    while (kept.size > keep) kept.delete(kept.keys().next().value);
+    return e;
+  };
+}
+const foes = shelf(4, async (key) => sheet(await load(foeArt(key)), foeInfo(key), FRAMES));
+const paintings = shelf(4, (name) => { const i = name.lastIndexOf("@"); return load(sceneArt(name.slice(0, i), name.slice(i + 1))); });
+/** An enemy's frames, or null while they load. */
+const foeSheet = (key) => foes(key).got;
 
 // ------------------------------------------------------------------ sound: tiny synth, no files
 let ac = null, muted = true;
@@ -71,12 +88,13 @@ const canvasOf = (w, h) => { const c = document.createElement("canvas"); c.width
 
 /** Cut a strip into frame canvases, plus a white edge ("wire") version of each frame. m: w, h and the feet, ax and ay. */
 function sheet(strip, m, names) {
-  const frames = {}, wires = {};
+  const frames = {}, wires = {}; let front = m.w;
   names.forEach((n, i) => {
     const c = canvasOf(m.w, m.h);
     c.getContext("2d").drawImage(strip, i * m.w, 0, m.w, m.h, 0, 0, m.w, m.h);
     frames[n] = c;
     const d = c.getContext("2d").getImageData(0, 0, m.w, m.h), out = new ImageData(m.w, m.h);
+    if (!i) for (let o = 3; o < d.data.length; o += 4) if (d.data[o]) front = Math.min(front, (o >> 2) % m.w); // the standing one's left edge
     const a = (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h) ? 0 : d.data[(y * m.w + x) * 4 + 3];
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
       if (a(x, y) && (!a(x - 1, y) || !a(x + 1, y) || !a(x, y - 1) || !a(x, y + 1))) {
@@ -85,20 +103,19 @@ function sheet(strip, m, names) {
     }
     const w = canvasOf(m.w, m.h); w.getContext("2d").putImageData(out, 0, 0); wires[n] = w;
   });
-  return { w: m.w, h: m.h, ax: m.ax, ay: m.ay, frames, wires };
+  return { w: m.w, h: m.h, ax: m.ax, ay: m.ay, reach: m.ax - front, frames, wires };
 }
-const S = Object.fromEntries(FIGHTERS.map((k) => [k, sheet(imgs[k], meta[k], meta._frames.foe)]));
 
 // Bayer 4×4 masks: level k (0..16) keeps the pixels whose threshold is below k
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const tmp = canvasOf(260, 220), tg = tmp.getContext("2d");
+const tmp = canvasOf(300, 274), tg = tmp.getContext("2d");
 const masks = [];
 for (let k = 0; k <= 16; k++) {
   const c = canvasOf(4, 4), cg = c.getContext("2d");
   for (let i = 0; i < 16; i++) if (BAYER[i] < k) { cg.fillStyle = "#000"; cg.fillRect(i % 4, i >> 2, 1, 1); }
   masks.push(tg.createPattern(c, "repeat"));
 }
-const tintCache = new Map();
+const tintCache = new WeakMap(); // goes with the frame
 function tinted(c, colour) {
   const key = c; let m = tintCache.get(key);
   if (!m) { m = new Map(); tintCache.set(key, m); }
@@ -133,12 +150,18 @@ function draw(sh, frame, x, y, o = {}) {
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const FEET = 0.785; // where the painting's path is, as a share of its height
 
+const painting = (key) => paintings(`${key}@${W <= 460 && H <= 460 ? 460 : 720}`);
+/** Whether a place can be shown (a painting that can't be had doesn't keep everyone in the dark). */
+const ready = (key, foe) => [painting(key), foes(foe)].every((e) => e.got || e.failed);
+
 /** The place's painting, its path under everyone's feet. */
-function backdrop(flip) {
-  const img = W <= 460 && GROUND <= FEET * 460 && H - GROUND <= (1 - FEET) * 460 ? imgs["orchard-460"] : imgs["orchard-720"];
+function backdrop(key, flip, light) {
+  const img = painting(key).got;
+  if (!img) { g.fillStyle = "#2a2230"; g.fillRect(0, 0, W, H); return; }
   const x = Math.round((W - img.width) / 2), y = GROUND - Math.round(img.height * FEET);
-  if (!flip) { g.drawImage(img, x, y); return; }
-  g.save(); g.translate(x + img.width, 0); g.scale(-1, 1); g.drawImage(img, 0, y); g.restore();
+  if (!flip) g.drawImage(img, x, y);
+  else { g.save(); g.translate(x + img.width, 0); g.scale(-1, 1); g.drawImage(img, 0, y); g.restore(); }
+  if (light) { g.fillStyle = light; g.fillRect(0, 0, W, H); }
 }
 
 /** Covers the scene in the dark, k of 16 (between two places). */
@@ -210,4 +233,4 @@ function icon(name, x, y, s = 2) {
 }
 
 const mute = (m) => (muted = m);
-export { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, sheet, draw, rng, backdrop, cover, nullEdge, digits, icon };
+export { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, foeSheet, ready, sfx, mute, canvasOf, sheet, draw, rng, backdrop, cover, nullEdge, digits, icon };

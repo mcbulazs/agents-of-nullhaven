@@ -2,8 +2,9 @@
 // (proto/battle/js/live.js): the server decides everything and sends beats; this plays them one
 // after another. One party: the adventurers share the guild's health, and each line names the one
 // acting, who is also the one drawn.
-import { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, sheet, draw, backdrop, cover, nullEdge, digits, icon } from "./stage.js";
+import { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, foeSheet, ready, sfx, mute, canvasOf, sheet, draw, backdrop, cover, nullEdge, digits, icon } from "./stage.js";
 import { classOf, faceOf, figure, lookOf, picture } from "./figures.js";
+import { foeFor, foeInfo, sceneFor } from "./foes.js";
 import { FRAMES } from "./look.js";
 import { SHOWN } from "./trees.js"; // health is shown bigger than the rules count it
 
@@ -19,22 +20,19 @@ const fx = { nums: [], sparks: [], bits: [], arcs: [], shots: [], shake: 0, free
 const hero = { anim: "idle", at: 0, x: 0, down: 0, wantDown: false, back: 0, glow: 0 };
 const foe = { anim: "idle", at: 0, lunge: 0, kb: 0, k: 16, want: 16, flash: 0, dead: false };
 
-// how a place looks on the lane: one painting for now, mirrored for half the places and tinted by
-// land; an enemy by its trait (a gatekeeper holds a stronghold)
-const TINT = { road: "rgba(90,60,20,.12)", marsh: "rgba(16,64,64,.30)", ash: "rgba(80,30,16,.30)", edge: "rgba(40,24,84,.42)" };
-const FOES = { relentless: ["foe-relentless", "Relentless one"], cruel: ["foe-cruel", "Cruel one"], hide: ["foe-hide", "Thick hide"] };
-const KEEPERS = { gate: ["foe-vorrak", "Gate-Lord Vorrak"] }; // a stronghold with rules has its own
-const foeOf = () => KEEPERS[cur.rules] || (cur.type === "stronghold" ? ["foe-gate", "Gatekeeper"] : FOES[cur.trait] || ["foe-hide", "Null walker"]);
-const scene = { flip: false, tint: "", dark: 0, want: 0 };
-function setScene() { let h = 0; for (const c of cur.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; scene.flip = h % 2 === 1; scene.tint = TINT[cur.land] || ""; }
+// how a place looks on the lane: its land's paintings and enemies (foes.js)
+const scene = { key: "", flip: false, light: "", foe: "", dark: 16, want: 0 };
+const setFoe = () => { scene.foe = foeFor(cur); };
+const setScene = () => { Object.assign(scene, sceneFor(cur)); };
+const foeName = () => foeInfo(scene.foe)?.name || "The enemy";
 
 // ------------------------------------------------------------------ beats
 const who = () => names[cur.adv] || "An adventurer";
 const SAY = {
-  arrive: () => `The guild reaches ${cur.name}.`,
+  arrive: () => `The guild reaches ${cur.name}. ${foeName()} is waiting.`,
   out: (b) => `Push ${b.push} of ${cur.pushes}: ${who()} goes in.`,
   look: () => `${who()} looks for a weak spot.`, other: () => `${who()} circles, looking for an opening.`, quiet: () => `${who()} gathers strength.`,
-  strike: () => `${who()} ${{ fighter: "strikes", archer: "shoots", mage: "casts" }[cls()]}.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => "The enemy hits back.",
+  strike: () => `${who()} ${{ fighter: "strikes", archer: "shoots", mage: "casts" }[cls()]}.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => `${foeName()} hits back.`,
   fall: () => `${who()} is knocked down!`, stumble: () => `${who()} tries to get up, and slips.`, rise: () => `${who()} is back up, and angry.`,
   second: () => "A second wind.", last: () => `${who()} lands the last blow of this push.`, rest: () => "A short rest.",
   echo: () => "The blow rings on.", bleed: () => "The enemy bleeds from its wounds.", shatter: () => "The barrier bursts in the enemy's face.",
@@ -143,6 +141,7 @@ function nextBeat() {
   if (!b) { if (replaying) { replaying = false; sync(); } return; }
   if (b.b === "arrive") shells = {};
   if (b.b === "arrive") Object.assign(cur, b.place, { push: 0, ended: 0, opened: 0, foe: b.place.foeMax, foeMax: b.place.foeMax, hp: b.place.hp ?? cur.hp, max: b.place.max ?? cur.max });
+  if (b.b === "arrive") setFoe();
   if (b.adv) cur.adv = b.adv;
   if (b.b === "out") cur.opened = Math.max(cur.opened, b.push);
   if (b.b === "home" || b.b === "won" || b.b === "lost") cur.ended++;
@@ -164,10 +163,9 @@ function portrait() { // drawn once per adventurer
 }
 const face = (id, file) => { const src = picture("face-" + file); if ($(id).src !== src) $(id).src = src; };
 function plates() {
-  const [art, kind] = foeOf();
   text("pname", names[cur.adv] || "Your adventurers"); portrait();
   text("hsub", `${Math.ceil(cur.hp * SHOWN)} / ${Math.round(cur.max * SHOWN)}`); $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < cur.max / 2);
-  text("fname", cur.name || "…"); text("ename", kind); face("fface", art);
+  text("fname", cur.name || "…"); text("ename", scene.foe ? foeName() : "…"); if (scene.foe) face("fface", scene.foe);
   text("fsub", cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : cur.rules && shells[cur.adv] > 0 ? "Behind its shell" : cur.rules && shells[cur.adv] === 0 ? "Its shell is broken" : TRAITS[cur.trait] || "No trait");
   $("fhp").style.width = Math.max(0, (100 * cur.foe) / cur.foeMax) + "%";
   if ($("pips").children.length !== cur.pushes) $("pips").replaceChildren(...Array.from({ length: cur.pushes }, () => document.createElement("i")));
@@ -189,7 +187,8 @@ export function sync(st) {
   shells = Object.fromEntries(Object.entries(f.open || {}).map(([id, p]) => [id, p.Shell || 0]));
   shells.most = place.shell || 0;
   if (!names[cur.adv]) cur.adv = Object.keys(f.open || {})[0] || Object.entries(st?.adventurers || {}).sort(([, a], [, b]) => (a.last < b.last ? 1 : -1))[0]?.[0] || "";
-  setScene(); scene.dark = scene.want = 0;
+  const was = scene.key; setScene(); setFoe(); scene.want = 0;
+  scene.dark = was === scene.key && scene.dark < 16 || ready(scene.key, scene.foe) ? 0 : 16; // in the dark until it is there
   const down = Object.values(f.open || {}).some((p) => p.Down);
   hero.wantDown = down; hero.x = open ? 70 : 0; foe.want = 16; foe.k = Math.max(foe.k, 1); foe.dead = false; fx.walk = 0;
   $("say").textContent = open ? (down ? "Down, waiting for something to work." : "In the fight.")
@@ -212,6 +211,8 @@ export function play(news) {
 /** The guild moved on: walk to the next place. */
 export function arrive(at) {
   place = at;
+  const p = { id: at.id, land: at.land, type: at.type, trait: at.trait, rules: at.fight.Rules };
+  ready(sceneFor(p).key, foeFor(p)); // fetched while the last fight plays out
   queue.push({ b: "arrive", place: { id: at.id, name: at.name, trait: at.trait, land: at.land || "margin", type: at.type || "place", pushes: at.pushes || PUSHES, rules: at.fight.Rules || "", foeMax: at.fight.FoeMax, hp: at.fight.HP, max: at.fight.Max } });
 }
 
@@ -254,7 +255,7 @@ function step(dt) {
   for (const l of [...later]) if ((l.t -= dt) <= 0) { later.splice(later.indexOf(l), 1); l.f(); }
   wait -= dt; if (wait <= 0 && !later.length && $("recap").hidden) nextBeat();
   hero.at += dt; foe.at += dt; fx.aura = Math.max(0, fx.aura - dt);
-  heroX = near(heroX, spot(), dt, fx.walk > 0 ? 130 : 420); scene.dark = near(scene.dark, scene.want, dt, 36); lunge = near(lunge, foe.lunge, dt, 900); foe.kb *= Math.exp(-dt * 10);
+  heroX = near(heroX, spot(), dt, fx.walk > 0 ? 130 : 420); scene.dark = near(scene.dark, !scene.key || ready(scene.key, scene.foe) ? scene.want : 16, dt, 36); lunge = near(lunge, foe.lunge, dt, 900); foe.kb *= Math.exp(-dt * 10);
   if (foe.anim === "hurt" && foe.at > 0.12) anim(foe, "idle");
   foe.k = near(foe.k, foe.want, dt, 14); hero.down = near(hero.down, hero.wantDown ? 1 : 0, dt, 6);
   if (fx.walk > 0) fx.walk -= dt;
@@ -291,8 +292,8 @@ function dome() {
 }
 
 function render(t) {
-  backdrop(scene.flip);
-  if (scene.tint) { g.fillStyle = scene.tint; g.fillRect(0, 0, W, H); }
+  if (!scene.key) { vg.fillStyle = "#000"; vg.fillRect(0, 0, view.width, view.height); return; } // nowhere yet
+  backdrop(scene.key, scene.flip, scene.light);
   const shadow = (x, w) => { g.fillStyle = "rgba(16,10,12,.42)"; for (let i = -3; i <= 3; i++) { const half = Math.round((w / 2) * Math.sqrt(1 - (i / 3.6) ** 2)); g.fillRect(Math.round(x) - half, GROUND + i, half * 2, 1); } };
 
   const x = along(heroX), sh = acting();
@@ -304,13 +305,15 @@ function render(t) {
     draw(sh, hero.anim === "idle" ? (Math.floor(t * 2.2) % 2 ? "idle2" : "idle") : hero.anim, x, GROUND - hop, { wire: hero.glow ? { c: "#ffe066", a: 0.35 + 0.3 * Math.sin(t * 8) } : null });
   }
 
-  const fsh = S[foeOf()[0]];
-  if (foe.k > 0) {
-    const bx = FOE_X - (lunge * (FOE_X - HERO_X)) / 196 + Math.round(foe.kb), low = cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 && !foe.dead;
-    if (foe.k > 6) shadow(bx, 78);
+  const fsh = foeSheet(scene.foe);
+  if (fsh && foe.k > 0) {
+    // a big one stands further back, so it isn't on top of the adventurer in a narrow window
+    const stand = Math.max(FOE_X, Math.min(Math.round(W * 0.86), Math.round(HERO_X + 34 + fsh.reach)));
+    const bx = stand - (lunge * (FOE_X - HERO_X)) / 196 + Math.round(foe.kb), low = cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 && !foe.dead;
+    if (foe.k > 6) shadow(bx, Math.max(60, Math.round(fsh.w * 0.5)));
     const wire = foe.k < 16 ? { c: "#6ff0f0", a: 1 - foe.k / 16 } : foe.anim === "windup" ? { c: "#ff5040", a: 0.6 } : fx.weak ? { c: "#ffe066", a: 0.5 + 0.3 * Math.sin(t * 10) } : low ? { c: "#f04ae0", a: 0.4 } : null;
     draw(fsh, foe.anim === "idle" ? (low ? "exposed" : Math.floor(t * 2) % 2 ? "idle2" : "idle") : foe.anim, bx, GROUND, { k: foe.k, wire });
-    if (fx.weak && foe.k >= 16) icon("open", bx - 8, GROUND - fsh.h - 20);
+    if (fx.weak && foe.k >= 16) icon("open", bx - 8, Math.max(4, GROUND - fsh.ay - 20));
   }
   if (foe.k >= 16) dome();
   for (const s of fx.shots) {
@@ -349,6 +352,5 @@ function loop(now) {
   if ($("battle").classList.contains("on")) render(now / 1000); // another scene shows: the fight goes on undrawn
   requestAnimationFrame(loop);
 }
-setScene();
-window.lane = { cur, fx, hero, foe, get queue() { return queue; } };
+window.lane = { cur, scene, fx, hero, foe, get queue() { return queue; } };
 plates(); requestAnimationFrame(loop);

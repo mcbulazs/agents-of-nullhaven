@@ -113,9 +113,7 @@ q=box(64,64,BTN); q.paste(parchment(50,50),(7,7)); ImageDraw.Draw(q).rectangle((
 sl=Image.new("RGBA",(64,64),(74,44,22,255)); sl.paste(parchment(62,62),(1,1)); [sl.putpixel(p,(0,0,0,0)) for p in ((0,0),(63,0),(0,63),(63,63))]; out(sl,UI+"g-slip.png")
 out(p.crop((0,0,100,300)),UI+"g-panel.png"); v=p.crop((101,31,108,31+0+62*3)); out(p.crop((101,0,108,300)),UI+"g-vine.png")
 hl=O("hall"); out(px(hl,455,455,40,sat=1.1,con=1.08).convert("RGB").quantize(40),UI+"g-hall-scene.png")
-# the backdrop at two sizes (the lane takes the smallest that covers); feet stand at .785 of its height
-b2=O("battle2")
-for n in (460,720): out(px(b2,n,n,40,sat=1.1,con=1.08).convert("RGB").quantize(40),f"{ART}lane/orchard-{n}.png")
+# the backdrops and the enemies: bake_lane.py
 # figures: poses are made on the big picture, then pixelated (proto/battle/ART.md, take 4)
 def pose(big,squash,lean,pad):
     w,h=big.size; q=big.resize((w,round(h*squash)),Image.LANCZOS); cv=Image.new("RGBA",(w+2*pad,h+pad)); cv.alpha_composite(q,(pad,h+pad-q.height)); return cv.rotate(-lean,resample=Image.BICUBIC,center=(pad+w/2,h+pad))
@@ -161,11 +159,4 @@ def dye(r,g,b):   # the same guardian in another cloak
     def f(im):
         a=np.asarray(im).astype(float).copy(); l=a[...,:3].mean(-1,keepdims=True); pur=np.clip((a[...,2:3]-a[...,1:2])/30,0,1); a[...,:3]=a[...,:3]*(1-pur)+np.clip(l*np.array([r,g,b]),0,255)*pur; return Image.fromarray(a.astype("uint8"))
     return f
-CY=(63,200,208); S={"_frames":{"foe":["idle","idle2","windup","slam","hurt","exposed"]}}
-# the adventurers are put together from parts now (proto/town3d/people.py)
-for n,h,d in (("foe-hide",146,None),("foe-cruel",146,dye(1.75,.62,.6)),("foe-relentless",138,dye(.72,1.25,.85)),("foe-gate",176,dye(1.15,1.05,1.0))): S[n]=bake(n,"foe-ok",h,22,FOE,True,CY,d)
-json.dump(S,open(ART+"lane/fighters.json","w"),indent=1); print({k:v for k,v in S.items() if k!="_frames"})
-# portraits, without a frame (the page draws it)
-def head(n,bx,bg,name,d=None):
-    im=O(n); im=d(im) if d else im; W,H=im.size; w=int((bx[2]-bx[0])*W); c=im.crop([int(bx[0]*W),int(bx[1]*H),int(bx[0]*W)+w,int(bx[1]*H)+w]); q=Image.new("RGBA",c.size,bg); q.alpha_composite(c); out(pal(px(q,34,34,20),24),f"{ART}figures/face-{name}.png")
-for n,d in (("hide",None),("cruel",dye(1.75,.62,.6)),("relentless",dye(.72,1.25,.85)),("gate",dye(1.15,1.05,1.0))): head("foe-ok",(.13,.02,.58),(86,70,112,255),"foe-"+n,d)
+# the adventurers are put together from parts now (proto/town3d/people.py), the enemies are sculptures (bake_lane.py)

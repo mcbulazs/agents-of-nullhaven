@@ -546,8 +546,11 @@ approved this one ("right now i like it"). The mockups and the scripts that bake
 - **On the lane** the adventurer acting is the one drawn (put together from
   parts in the browser, `look.js`: the session's id and name decide the class, fighter, archer or mage, and the whole
   look, so the same adventurer always looks the same; each class attacks its own way; class and look are only
-  looks, they change no number; the parts come from `proto/town3d/people.py`); an enemy's cloak shows its trait. One painting serves every place for now, mirrored
-  for half of them and tinted by land. The guild no longer walks along a scrolling road: the scene goes dark and opens at the next place.
+  looks, they change no number; the parts come from `proto/town3d/people.py`); each place has its own enemy and scenery
+  (the user, 2026-12-23: "right now we have only the null walker enemy and the scenery is the same every time"), always the same for the same place and only looks:
+  the enemy is one of the 95 sculptures of `proto/town3d/foes` from the place's land, with the place's trait if it has one (a place without
+  a trait takes any), a gatekeeper in a stronghold; Vorrak keeps the Shut Gate. Behind it one of 19 paintings, from either side, by day, evening or dusk.
+  Which themes and paintings belong to which land: `proto/painted/bake_lane.py` and `internal/guildui/static/foes.js`. The guild no longer walks along a scrolling road: the scene goes dark and opens at the next place.
 
 Undecided: players design their own guild shield (shape, division, colours, symbol), shown in the
 menu and the hall.

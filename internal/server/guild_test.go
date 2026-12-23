@@ -227,9 +227,9 @@ func TestGuildPage(t *testing.T) {
 	}
 	for path, code := range map[string]int{
 		"/guild/v/" + ver + "/guild.js":                        200,
-		"/guild/v/" + ver + "/art/lane/foe-hide.png":           200,
+		"/guild/v/" + ver + "/art/foes/wild-millback.png":       200,
 		"/guild/v/" + ver + "/art/parts/mage.weapon-staff.png": 200,
-		"/guild/v/" + ver + "/art/lane/fighters.json":          200,
+		"/guild/v/" + ver + "/art/foes/foes.json":              200,
 		"/guild/v/" + ver + "/nope.js":                         404,
 		"/guild/v/" + ver + "/":                                404,
 		"/guild/v/" + ver + "/art/":                            404,
