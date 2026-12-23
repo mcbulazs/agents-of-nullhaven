@@ -52,7 +52,7 @@
   #past li b, #advs li b { font: 400 calc(var(--f) * 1.4)/1.15 var(--fell); color: var(--ink); } #past li.lost b { color: #8a1f1a; } #past li.empty, #advs li.empty { display: block; }
   #past li span:last-child { grid-column: 1 / -1; }
 
-  #debug { display: none; position: absolute; right: calc(5 * var(--p)); bottom: calc(5 * var(--p)); z-index: 6; max-width: min(620px, calc(100% - 10 * var(--p))); max-height: 80%; overflow: auto; font-size: 15px; } #debug summary { cursor: pointer; } #battle.on ~ #debug { display: block; } #debug:not([open]) summary .dim { display: none; }
+  #debug { position: absolute; right: calc(5 * var(--p)); bottom: calc(5 * var(--p)); z-index: 6; max-width: min(620px, calc(100% - 10 * var(--p))); max-height: 80%; overflow: auto; font-size: 15px; } #debug summary { cursor: pointer; } #debug:not([open]) summary .dim { display: none; }
   select { font: inherit; color: var(--cream); background: #08161c; border: 1px solid #c4923a; max-width: 100%; }
 
   @media (max-width: 760px) {
