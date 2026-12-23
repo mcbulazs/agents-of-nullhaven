@@ -12,13 +12,13 @@ export const T = {
   // a wounded enemy hits weaker, so damage protects too: its answer is (wounded + (1-wounded) * health left)
   wounded: 0,
   // traits: a fall against a Cruel enemy costs this many times more; Thick hide takes this share off unmarked blows
-  cruel: 2, hide: 0.05,
+  cruel: 1.5, hide: 0.05,
   // further out its health grows faster than its blows, so both sides of the race count
   hpGrow: 1.4,
 };
 export const TRAITS = {
   relentless: { name: "Relentless", text: "Hits more often, and a little harder overall." },
-  cruel: { name: "Cruel", text: "Being knocked down hurts far more." },
+  cruel: { name: "Cruel", text: "Being knocked down hurts more." },
   hide: { name: "Thick hide", text: "Blows do less, unless a weak spot was found first." },
 };
 
@@ -113,7 +113,7 @@ export function play(f, k, ok = true) {
     }
     f.hp = Math.max(0, f.hp - n);
     if (f.hp === 0 && s.second && !f.secondUsed) { f.secondUsed = true; f.hp = s.second; beat("second", s.second); }
-    if (f.hp === 0) f.result = "lost";
+    if (f.hp === 0 && f.foe > 0) f.result = "lost"; // an enemy felled by the last blow is gone, whatever its answer does
     return n;
   };
   // the two sides trade at the same time: an answer to a blow meets the enemy halfway through it,
@@ -238,7 +238,7 @@ export function play(f, k, ok = true) {
     } else if (k === "end") {
       // the wounds of the whole place bleed first; only a push's last blow can fell the enemy
       if (f.wound > 0) { hitFoe(f.wound, false, true); beat("bleed", f.wound); }
-      // the last blow and the answer trade at once; a guild that falls in the answer still loses
+      // the last blow and the answer trade at once; an enemy that falls to it is beaten, even if the guild falls in the answer
       strike(w + f.gathered, "last"); f.gathered = 0; answer(w, k);
     } else {
       // looks, quiet spells and other tools gather strength for the next blow
@@ -294,7 +294,7 @@ export function turn(c, r) {
   for (let i = 0; i < n; i++) {
     if (r() < c.quiet) t.push("quiet");
     const x = r(), k = x < c.look ? "look" : x < 1 - c.ally - 0.06 ? "strike" : x < 1 - c.ally ? "other" : "ally";
-    t.push(r() < c.fail ? k + "!" : k);
+    if (r() >= c.fail) t.push(k); else if (!c.skip) t.push(k + "!"); // skip: the calls that would fail are never made
   }
   if (n === 0) t.push("quiet");
   t.push("end");

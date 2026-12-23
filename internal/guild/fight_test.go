@@ -283,8 +283,8 @@ func TestWhyLost(t *testing.T) {
 	}
 }
 
-// When the enemy's answer to the blow that fells it brings the guild down too, the reason says so, not "0% still to go".
-func TestWhyFellTogether(t *testing.T) {
+// An enemy felled by the last blow is beaten, even when its answer brings the guild down too.
+func TestFallingTogetherWins(t *testing.T) {
 	together := 0
 	for seed := int64(0); seed < 400; seed++ {
 		f := NewFight(Stats{}, "", 1.05, seed, "")
@@ -295,15 +295,11 @@ func TestWhyFellTogether(t *testing.T) {
 				}
 			}
 		}
-		why := f.Why()
-		if strings.Contains(why, " 0% ") {
-			t.Fatalf("seed %d: %s", seed, why)
+		if (f.Result == "won") != (f.Foe <= 0) {
+			t.Fatalf("seed %d: %s with the enemy at %v", seed, f.Result, f.Foe)
 		}
-		if f.Result == "lost" && f.Foe <= 0 {
+		if f.HP <= 0 && f.Foe <= 0 {
 			together++
-			if !strings.Contains(why, "fell together") {
-				t.Errorf("seed %d: %s", seed, why)
-			}
 		}
 	}
 	if together == 0 {

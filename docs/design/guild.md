@@ -177,11 +177,16 @@ shrine helps the building that has grown least, and a watchtower or a stronghold
 themselves, guilds feed the Smithy and the Weapon hall about 35% each, the others about 10% (12 maps, 1,160 turns); on a
 normal day turns still give about five times as much growth as places. Checked with `treecheck.js`: no Claude is
 hopeless, a Claude's own guild suits it as well as before, but the measured days' best 25 points fall from 80% to 50% against the
-same enemy, because their Smithy's third ring opens later. Picking anvils mostly (60%) isn't enough to get that back at 25 points.
+same enemy, because their Smithy's third ring opens later (67% since falling together wins, 3.3 below). Picking anvils mostly (60%) isn't enough to get that back at 25 points.
 
 **Fitted on real turns (Claude's choices, to be judged):** only a turn without tools grows the tower
 (counting every turn's answer gave it over half of everything); a turn with a recovery gives half
 its growth to the Infirmary, as recoveries are rare; level n costs 4 × n turns' worth.
+
+**Beating the enemy is a win, even if the guild falls in the same moment** (the user, 2026-12-23: "the enemy that held the region is
+no more"). Before, the enemy's answer to the last blow could still take the place. It helps guilds with one big last blow most, so
+Cruel was softened from ×2 to ×1.5 to keep every kind of Claude within 10 points without any nodes (Claude's choice). Failing still never pays: for
+guilds built on the last blow a failed call can be better than one that worked, but not making it is better still (57% against 52%).
 
 **Rings (OK'd by the user, 2026-12-23):** a building's tree opens its second ring at level 3, the
 third at 8, the outer at 15.

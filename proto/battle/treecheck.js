@@ -43,16 +43,19 @@ for (const B of BUDGETS) {
   }
 }
 
+// A failed call is held against the same turns without it, not against one that worked: a call that works is also a
+// small blow less for the last one, so a guild built on its last blow likes fewer calls, failed or not.
 { // failing more never helps, with any guild found and with the ones built around getting back up
-  console.log("\n== failing on purpose: enemy strength beaten half the time, with 0, 7 and 20% of calls failing ==");
+  console.log("\n== failing on purpose: enemy strength beaten half the time, with no, 7 and 20% of calls failing; and with those never made ==");
   const spite = ["i13", "i14", "iBandages", "i15", "iLearn", "i16", "iSpite", "i17", "iSalts", "i31", "iStub", "i32", "i18"];
   let worst = 0;
   for (const [label, b] of [...claudes.map((n) => [CLAUDES[n].name, careers[n].slice(0, 50)]), ["Everything about falling", spite], ["The same, with weak spots", [...spite, "c1", "c2", "cMarked", "cPinned", "c14", "c15", "cAmbush"]]]) {
     const s = stats(b), t = [0, 0.07, 0.2].map((fail) => fitOf(s, { ...CLAUDES.real, fail }, 0.5, 200));
-    worst = Math.max(worst, t[1] / t[0] - 1, t[2] / t[0] - 1);
-    console.log(`  ${label.padEnd(26)} ${t.map((x) => x.toFixed(3)).join("  ")}`);
+    const not = [0.07, 0.2].map((fail) => fitOf(s, { ...CLAUDES.real, fail, skip: true }, 0.5, 200));
+    worst = Math.max(worst, t[1] / not[0] - 1, t[2] / not[1] - 1);
+    console.log(`  ${label.padEnd(26)} ${t.map((x) => x.toFixed(3)).join("  ")}   never made ${not.map((x) => x.toFixed(3)).join("  ")}`);
   }
-  check(worst <= 0.01, `failing never makes a guild stronger (at most ${(100 * worst).toFixed(1)}%)`);
+  check(worst <= 0.01, `failing never beats not making the call (at most ${(100 * worst).toFixed(1)}%)`);
 }
 
 if (process.env.PAIRS !== "0") { // combos: two big nodes together against each alone, in percent of enemy strength

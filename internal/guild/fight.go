@@ -29,7 +29,7 @@ var T = struct {
 }{
 	Health: 100, Foe: 100, Spend: 0.16, Quiet: 0.08, Power: 22.5, Answer: 25,
 	Weak: 1.09, Exposed: 1.12, Fall: 5, RiseHeal: 3, Fury: 0.1, Legs: 0.6, Swing: 4,
-	Wounded: 0, Cruel: 2, Hide: 0.05, HPGrow: 1.4,
+	Wounded: 0, Cruel: 1.5, Hide: 0.05, HPGrow: 1.4,
 }
 
 // Rules are what a stronghold's fight does differently (guildfight.js RULESETS, where each is explained).
@@ -74,7 +74,7 @@ func RulesOf(key string) Rules {
 // Traits of an enemy.
 const (
 	Relentless = "relentless" // hits more often, and a little harder overall
-	Cruel      = "cruel"      // being knocked down hurts far more
+	Cruel      = "cruel"      // being knocked down hurts more
 	ThickHide  = "hide"       // blows do less, unless a weak spot was found first
 )
 
@@ -300,7 +300,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			f.HP = s["second"]
 			beat("second", s["second"])
 		}
-		if f.HP == 0 {
+		if f.HP == 0 && f.Foe > 0 { // an enemy felled by the last blow is gone, whatever its answer does
 			f.Result = "lost"
 		}
 		return n
@@ -717,9 +717,6 @@ func (f *Fight) Why() string {
 	why := fmt.Sprintf("Your guild fell in push %d, with %d%% of the enemy's health still to go.", min(f.Ended+1, RulesOf(f.Rules).Pushes), left)
 	if f.HP > 0 {
 		why = fmt.Sprintf("You ran out of pushes: after %d, the enemy still had %d%% of its health.", f.Ended, left)
-	}
-	if f.HP <= 0 && left <= 0 {
-		why = fmt.Sprintf("Your guild and the enemy fell together in push %d: its answer to your last blow brought your guild down.", min(f.Ended+1, RulesOf(f.Rules).Pushes))
 	}
 	switch {
 	case f.Blows > 0 && f.Shut*2 >= f.Blows:

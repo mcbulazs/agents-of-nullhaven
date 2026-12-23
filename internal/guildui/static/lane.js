@@ -10,7 +10,7 @@ import { SHOWN } from "./trees.js"; // health is shown bigger than the rules cou
 
 const $ = (id) => document.getElementById(id), rand = Math.random;
 export const PUSHES = 5; // unless the place says otherwise
-const TRAITS = { relentless: "Hits more often", cruel: "Being knocked down hurts far more", hide: "Blows do little until a weak spot is found" };
+const TRAITS = { relentless: "Hits more often", cruel: "Being knocked down hurts more", hide: "Blows do little until a weak spot is found" };
 let queue = [], missed = [], replaying = false, place = null, names = {};
 // what the plates show: the place, the latest push, the party's and the enemy's health
 const cur = { id: "", name: "", land: "margin", type: "place", trait: "", push: 0, ended: 0, opened: 0, hp: 100, max: 100, foe: 100, foeMax: 100, open: false, adv: "", pushes: PUSHES, rules: "" };
@@ -41,7 +41,7 @@ const SAY = {
   echo: () => "The blow rings on.", bleed: () => "The enemy bleeds from its wounds.", shatter: () => "The barrier bursts in the enemy's face.",
   home: () => `${who()} rests until that Claude's next turn.`,
   shell: () => "The shell closes over the gate.", mend: () => "What heals you mends the gate.",
-  won: (b) => `${cur.name} is taken!${b.relic ? ` ${b.relic} is yours: set it in a tree in the town.` : ""}`,
+  won: (b) => `${cur.name} is taken!${b.hp > 0 ? "" : " The enemy fell to the last blow, and your guild with it."}${b.relic ? ` ${b.relic} is yours: set it in a tree in the town.` : ""}`,
   lost: (b) => `${b.hp > 0 ? "It held." : "Beaten back."} ${b.why || `${cur.name} stays with the enemy.`}`,
 };
 const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, echo: 600, bleed: 700, shatter: 600, home: 700, won: 3000, lost: 3000, shell: 700, crack: 1, mend: 500 };
@@ -131,7 +131,7 @@ const DO = {
   bleed(b) { anim(foe, "hurt"); sparks(FOE_X - 10, GROUND - 70, 10, ["#c8302a", "#ff8070"], 1); num(b.n, FOE_X - 4, GROUND - 100, "#ff8070"); sfx("hurt"); show(b); },
   shatter(b) { const n = past(b); anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
-  won(b) { if (b.relic) setTimeout(() => banner(`${b.relic} is yours`, 3000), 2700); foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
+  won(b) { hero.wantDown = !(b.hp > 0); if (b.relic) setTimeout(() => banner(`${b.relic} is yours`, 3000), 2700); foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
   lost(b) { hero.wantDown = !(b.hp > 0); if (b.hp > 0) hero.x = 0; banner(b.hp > 0 ? "Out of pushes: it held" : "Beaten back", 4000); sfx("defeat"); },
 };
 
