@@ -137,13 +137,23 @@ const DO = {
 const SHELL = ["#dfe8f2", "#9fb0c4", "#5f7188"];
 function show(b) { if (b.adv) shells[b.adv] = b.shell || 0; if (b.hp !== undefined) Object.assign(cur, { hp: b.hp, max: b.max, foe: b.foe }); plates(); }
 
+/** Puts the one acting on their feet or on their back, as the server says; false while they still have to get up for a blow. */
+function standing(b) {
+  if (b.adv !== cur.adv) { // someone else steps in: how the last one lay is not theirs
+    cur.adv = b.adv; hero.wantDown = !!b.down && b.b !== "fall"; hero.down = hero.wantDown ? 1 : 0; hero.anim = "idle"; hero.glow = 0;
+  } else if (hero.wantDown && !b.down && ["strike", "ally", "last"].includes(b.b)) { // a push's last blow comes without a "rise"
+    hero.wantDown = false; hero.x = 60; return false;
+  }
+  return true;
+}
+
 let wait = 0;
 function nextBeat() {
   const b = queue.shift();
   if (!b) { if (replaying) { replaying = false; sync(); } return; }
+  if (b.adv && !standing(b)) { queue.unshift(b); wait = 0.35; return; }
   if (b.b === "arrive") shells = {};
   if (b.b === "arrive") Object.assign(cur, b.place, { push: 0, ended: 0, opened: 0, foe: b.place.foeMax, foeMax: b.place.foeMax, hp: b.place.hp ?? cur.hp, max: b.place.max ?? cur.max });
-  if (b.adv) cur.adv = b.adv;
   if (b.b === "out") cur.opened = Math.max(cur.opened, b.push);
   if (b.b === "home" || b.b === "won" || b.b === "lost") cur.ended++;
   if (b.push) cur.push = b.push;
@@ -190,7 +200,7 @@ export function sync(st) {
   shells.most = place.shell || 0;
   if (!names[cur.adv]) cur.adv = Object.keys(f.open || {})[0] || Object.entries(st?.adventurers || {}).sort(([, a], [, b]) => (a.last < b.last ? 1 : -1))[0]?.[0] || "";
   setScene(); scene.dark = scene.want = 0;
-  const down = Object.values(f.open || {}).some((p) => p.Down);
+  const down = !!f.open?.[cur.adv]?.Down; // only the one drawn
   hero.wantDown = down; hero.x = open ? 70 : 0; foe.want = 16; foe.k = Math.max(foe.k, 1); foe.dead = false; fx.walk = 0;
   $("say").textContent = open ? (down ? "Down, waiting for something to work." : "In the fight.")
     : f.Opened ? "Resting until your Claude's next turn." : `At ${place.name}. The first push starts with your Claude's next turn.`;
