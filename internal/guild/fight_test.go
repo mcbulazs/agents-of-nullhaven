@@ -11,6 +11,10 @@ import (
 
 type fixture struct {
 	Stats  Stats    `json:"stats"`
+	Rules  string   `json:"rules"`
+	Blows  int      `json:"blows"`
+	Shut   int      `json:"shut"`
+	Mended float64  `json:"mended"`
 	Trait  string   `json:"trait"`
 	Tier   float64  `json:"tier"`
 	Seed   int64    `json:"seed"`
@@ -39,7 +43,7 @@ func row(b Beat) []any {
 	if b.Down {
 		d = 1
 	}
-	return []any{b.B, b.N, float64(b.Push), b.HP, b.Max, b.Foe, d, float64(b.Marks)}
+	return []any{b.B, b.N, float64(b.Push), b.HP, b.Max, b.Foe, d, float64(b.Marks), b.Shell}
 }
 
 func same(a, b []any) bool {
@@ -80,7 +84,7 @@ func TestFixturesHoldEffects(t *testing.T) {
 // The Go fight plays every fixture place beat for beat like the JS rules.
 func TestFightMatchesJS(t *testing.T) {
 	for i, fx := range loadFights(t) {
-		f := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
+		f := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed, fx.Rules)
 		var got [][]any
 		for _, e := range fx.Events {
 			k, ok := event(e)
@@ -90,6 +94,9 @@ func TestFightMatchesJS(t *testing.T) {
 		}
 		if f.Result != fx.Result {
 			t.Errorf("place %d: result %q, JS %q", i, f.Result, fx.Result)
+		}
+		if f.Blows != fx.Blows || f.Shut != fx.Shut || math.Abs(f.Mended-fx.Mended) > 1e-5 {
+			t.Errorf("place %d: %d blows, %d shut, %f mended; JS %d, %d, %f", i, f.Blows, f.Shut, f.Mended, fx.Blows, fx.Shut, fx.Mended)
 		}
 		if len(got) != len(fx.Beats) {
 			t.Errorf("place %d: %d beats, JS %d", i, len(got), len(fx.Beats))
@@ -106,9 +113,9 @@ func TestFightMatchesJS(t *testing.T) {
 
 // A fight stored between any two events and loaded again plays on the same.
 func TestFightSurvivesStoring(t *testing.T) {
-	for i, fx := range loadFights(t)[:20] {
-		a := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
-		b := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
+	for i, fx := range append(loadFights(t)[:20], loadFights(t)[240:260]...) {
+		a := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed, fx.Rules)
+		b := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed, fx.Rules)
 		for _, e := range fx.Events {
 			k, ok := event(e)
 			a.Play("", k, ok)
@@ -132,7 +139,7 @@ func TestFightSurvivesStoring(t *testing.T) {
 // Events after a place is decided change nothing.
 func TestFightDecided(t *testing.T) {
 	fx := loadFights(t)[0]
-	f := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed)
+	f := NewFight(fx.Stats, fx.Trait, fx.Tier, fx.Seed, fx.Rules)
 	for _, e := range fx.Events {
 		k, ok := event(e)
 		f.Play("", k, ok)
@@ -146,7 +153,7 @@ func TestFightDecided(t *testing.T) {
 // Two sessions at once: each fights its own push against the same enemy with the same health,
 // and the place is decided when the fifth push ends, whoever ends it.
 func TestFightTogether(t *testing.T) {
-	f := NewFight(Stats{}, Cruel, 0.5, 7)
+	f := NewFight(Stats{}, Cruel, 0.5, 7, "")
 	turn := []string{Prompt, Look, Strike, Strike, End}
 	var pushes []int
 	for round := 0; f.Result == ""; round++ {
@@ -189,7 +196,7 @@ func TestFightThornsKeepAWin(t *testing.T) {
 	wins := func(th float64) int {
 		won := 0
 		for seed := int64(1); seed <= 200; seed++ {
-			f := NewFight(Stats{"thorns": th, "hp": 2000}, "", 1, seed)
+			f := NewFight(Stats{"thorns": th, "hp": 2000}, "", 1, seed, "")
 			for f.Result == "" {
 				for _, k := range []string{Prompt, Look, Strike, Quiet, End} {
 					f.Play("", k, true)
@@ -208,7 +215,7 @@ func TestFightThornsKeepAWin(t *testing.T) {
 
 // A session that never finishes its turn doesn't keep pushes open forever.
 func TestFightOpenCapped(t *testing.T) {
-	f := NewFight(Stats{}, "", 1, 1)
+	f := NewFight(Stats{}, "", 1, 1, "")
 	for i := 0; i < 50; i++ {
 		f.Play(fmt.Sprint(i), Prompt, true)
 	}

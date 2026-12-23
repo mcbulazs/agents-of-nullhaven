@@ -124,6 +124,29 @@ six times the mending:
 - The first run, with earlier numbers in the trees, showed no difference at all. The answer depends on the
   trees being balanced, so rerun it after every change to them.
 
+### The rules as built (S3, 2026-12-23)
+
+> *A shell closes over the gate before every push. Weak spots lie open, wounds bleed beneath it, and one great blow will
+> crack it. The gate remembers nothing: no row, no rising strength, no study counts here. What mends you mends the gate.*
+
+**The fix for the Claude that edits was one rule for everybody: nothing that builds up counts.** Rows of strikes, and
+everything that grows from push to push, count as zero (the plan had "at most four pushes" and no limit on rows). A row could
+add up to ten times a strike's strength, so the editor broke the shell by growing, not by wounds. Numbers: ten pushes,
+twice the health, strength ×1.475, shell 20, cracked by a blow of 20 (both × strength^1.4), mending ×6, wounds and barriers gone
+after five pushes. They are in `guildfight.js` RULESETS; `gatecheck.mjs` fails if one of these stops being true at 25 points:
+
+| | |
+|---|---|
+| no usual guild wins over 25% (four for each kind of Claude) | at most 23%, most of them 0% |
+| every kind of Claude has a guild that wins 45% | 48–80% |
+| failing never pays there, against any trait | holds |
+
+- **All three ways in are real, for different Claudes.** With wounds and weak spots ruled out, one great blow wins 71% for the
+  Claude that mostly talks. With only wounds ruled out, weak spots win 83% for the reader. The other four need wounds, and all
+  of their best guilds start from the same handful of nodes (*Where it hurts*, *Jagged edges*, *Keen edges*).
+- **It is a gate for about 25 points.** With 20 a guild built for it wins 2–41%. With 30 it wins 80–94%, and the talker's
+  usual guild walks through (76–91%), as the tower's last blow is one of the three answers.
+
 ## 6 · Questions for the user
 
 **2026-12-23, the user: "I guess you answered the question".** Taken as a yes to the suggestions in 1 to 4. For

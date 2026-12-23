@@ -320,7 +320,7 @@ func (st *State) moveOn(w *World) *AtPlace {
 	fmt.Fprintf(h, "%d/%s/%d", st.Seed, n.ID, st.Tally.Won+st.Tally.Lost)
 	seed := int64(h.Sum64() & 0x7fffffff)
 	st.Place = &AtPlace{ID: n.ID, Name: n.Name, Trait: n.Trait, Danger: n.Danger,
-		Fight: NewFight(st.Stats(), n.Trait, TierFor(n.Danger), seed)}
+		Fight: NewFight(st.Stats(), n.Trait, TierFor(n.Danger), seed, "")}
 	return st.Place
 }
 

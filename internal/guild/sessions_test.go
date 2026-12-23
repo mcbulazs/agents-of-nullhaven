@@ -20,7 +20,7 @@ func TestIdleSessionsGiveNothing(t *testing.T) {
 	} {
 		wins := func(idle int) (won int) {
 			for seed := int64(1); seed <= 4000; seed++ {
-				f := NewFight(s, "", 1.12, seed)
+				f := NewFight(s, "", 1.12, seed, "")
 				for i := range idle {
 					f.Play(fmt.Sprint("idle", i), Prompt, true)
 				}
@@ -43,7 +43,7 @@ func TestIdleSessionsGiveNothing(t *testing.T) {
 		}
 	}
 	// what is given once a push is given once however many are open
-	f := NewFight(Stats{"quietBarrier": 6, "barrier": 5, "keepBarrier": 1}, "", 0.01, 1)
+	f := NewFight(Stats{"quietBarrier": 6, "barrier": 5, "keepBarrier": 1}, "", 0.01, 1, "")
 	for i := range 15 {
 		f.Play(fmt.Sprint(i), Prompt, true)
 		f.Play(fmt.Sprint(i), Quiet, true)

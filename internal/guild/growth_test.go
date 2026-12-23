@@ -188,7 +188,7 @@ func TestRiseHealsNoMoreThanTheFall(t *testing.T) {
 		delete(all, k)
 	}
 	for _, s := range []Stats{{"rise": 50}, {"rise": 50, "overheal": 1, "healHit": 500}, all} {
-		f := NewFight(s, Relentless, 1, 3)
+		f := NewFight(s, Relentless, 1, 3, "")
 		f.Play("", Prompt, true)
 		f.Barrier = 0
 		hp, foe := f.HP, f.Foe

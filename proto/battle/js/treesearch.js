@@ -8,14 +8,14 @@ const TR = Object.keys(TRAITS);
 const solid = (s) => { const o = {}; for (const k in FX) o[k] = s[k] || 0; return o; };
 
 /** Win rate (0..1) of a guild's numbers over all three traits, the same seeds every time; margin is how clearly, and score both. */
-export function rateOf(s, c, tier, n, traits = TR) {
+export function rateOf(s, c, tier, n, traits = TR, rules = "") {
   s = solid(s);
   let won = 0, margin = 0;
-  for (const t of traits) for (let i = 0; i < n; i++) { const r = place(s, t, tier, c, 1 + i * 7919); won += r.won; margin += Math.min(1.5, r.margin); }
+  for (const t of traits) for (let i = 0; i < n; i++) { const r = place(s, t, tier, c, 1 + i * 7919, rules); won += r.won; margin += Math.min(1.5, r.margin); }
   const k = n * traits.length;
   return { win: won / k, margin: margin / k, score: 0.5 * won / k + margin / k };
 }
-export const rate = (taken, c, tier, n, traits) => rateOf(stats(taken), c, tier, n, traits);
+export const rate = (taken, c, tier, n, traits, rules) => rateOf(stats(taken), c, tier, n, traits, rules);
 
 /** The enemy strength at which a guild's numbers win `target` of its places. */
 export function fitOf(s, c = CLAUDES.real, target = 0.8, n = 100) {
@@ -65,7 +65,7 @@ export function ways(taken, levels, allowed = () => true) {
  * A guild's career: again and again the way to a big node (or a single small one) that gives the
  * most per point. tierAt(points) is the enemy it meets then.
  */
-export function career(c, tierAt, max, n, allowed = () => true, levelsOf = levelsAt) {
+export function career(c, tierAt, max, n, allowed = () => true, levelsOf = levelsAt, rules = "") {
   let taken = [];
   while (taken.length < max) {
     const levels = levelsOf(taken.length + 2, c), room = max - taken.length;
@@ -74,8 +74,8 @@ export function career(c, tierAt, max, n, allowed = () => true, levelsOf = level
       const big = "nk".includes(NODES.get(id).kind);
       if (p.length > room || p.length > 9 || (!big && p.length > 1) || NODES.get(id).kind === "u") continue;
       const tier = tierAt(taken.length + p.length);
-      if (!base.has(tier)) base.set(tier, rate(taken, c, tier, n).score);
-      const gain = (rate([...taken, ...p], c, tier, n).score - base.get(tier)) / p.length;
+      if (!base.has(tier)) base.set(tier, rate(taken, c, tier, n, TR, rules).score);
+      const gain = (rate([...taken, ...p], c, tier, n, TR, rules).score - base.get(tier)) / p.length;
       if (!best || gain > best.gain) best = { p, gain };
     }
     if (!best) break;

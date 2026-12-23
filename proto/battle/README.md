@@ -124,7 +124,7 @@ docker compose run --rm protocheck node treecheck.js              # are they any
 docker compose run --rm protocheck node treetune.mjs              # what every node is worth (ROUNDS=6 also tunes: tuned.json)
 docker compose run --rm protocheck node failcheck.mjs             # failing never pays, one enemy at a time (~1 min)
 docker compose run --rm protocheck node housetune.mjs             # balances whole buildings (~5 min; prints scales)
-docker compose run --rm protocheck node gatecheck.mjs             # a stronghold with rules, on paper (~3 min)
+docker compose run --rm protocheck node gatecheck.mjs             # the Shut Gate asks for another guild, and failing doesn't pay there (~1 min)
 docker compose run --rm protocheck node fairtune.mjs              # no points: every Claude within 10 points (seconds)
 # after changing trees.js or guildfight.js:
 cp proto/battle/js/trees.js internal/guildui/static/trees.js

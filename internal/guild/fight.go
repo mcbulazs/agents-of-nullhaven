@@ -28,6 +28,35 @@ var T = struct {
 	Wounded: 0, Cruel: 2, Hide: 0.05, HPGrow: 1.4,
 }
 
+// Rules are what a stronghold's fight does differently (guildfight.js RULESETS, where each is explained).
+type Rules struct {
+	Name               string
+	Tier               float64 // its strength is its own, not the distance's
+	Pushes             int
+	Health             float64
+	Grow, Row          int
+	Shell, Crack, Mend float64
+	Clear              int
+}
+
+// Gate is the first stronghold's rules, the Shut Gate.
+const Gate = "gate"
+
+var ground = Rules{Pushes: Pushes, Health: 1, Grow: math.MaxInt32, Row: math.MaxInt32}
+
+// RuleSets are the strongholds' rules by key.
+var RuleSets = map[string]Rules{
+	Gate: {Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5},
+}
+
+// RulesOf a fight: the ground's, unless the place has its own.
+func RulesOf(key string) Rules {
+	if r, ok := RuleSets[key]; ok {
+		return r
+	}
+	return ground
+}
+
 // Traits of an enemy.
 const (
 	Relentless = "relentless" // hits more often, and a little harder overall
@@ -62,6 +91,7 @@ type Beat struct {
 	Foe   float64 `json:"foe"`
 	Down  bool    `json:"down"`
 	Marks int     `json:"marks"`
+	Shell float64 `json:"shell,omitempty"` // what is left of a stronghold's shell in this push
 }
 
 // Fight is one place being fought. It is plain data so it can be stored between events.
@@ -83,6 +113,11 @@ type Fight struct {
 	Studied, ChainKept, MarksKept int
 	Given                         map[string]int // what is given once a push: the finished pushes when it last was, plus 1
 	Result                        string         // "", "won" or "lost"
+	Rules                         string         `json:",omitempty"` // a stronghold's (RuleSets), "" on open ground
+	// for the line that says why a stronghold was lost: the guild's blows, those the shell took
+	// most of, and what the enemy was mended
+	Blows, Shut int     `json:",omitempty"`
+	Mended      float64 `json:",omitempty"`
 }
 
 // Push is one adventurer's turn at a place.
@@ -102,6 +137,7 @@ type Push struct {
 	Rowed                             bool    // the row of strikes raised its barrier
 	Ripe                              bool    // a blow was just taken (riposte)
 	Fell                              float64 // what the last fall took
+	Shell                             float64 `json:",omitempty"` // what is left of the enemy's shell: every push meets its own
 }
 
 func roll(seed int64, n int) float64 {
@@ -112,39 +148,50 @@ func roll(seed int64, n int) float64 {
 }
 
 // NewFight starts a place: s the guild's stats, trait a trait, tier the enemy's strength (1 = the
-// live test's), seed from the place.
-func NewFight(s Stats, trait string, tier float64, seed int64) *Fight {
-	max := math.Max(40, T.Health+s["hp"])
+// live test's), seed from the place, rules a stronghold's ("" on open ground).
+func NewFight(s Stats, trait string, tier float64, seed int64, rules string) *Fight {
+	R := RulesOf(rules)
+	max := R.Health * math.Max(40, T.Health+s["hp"])
 	hp := max
 	if s["door"] != 0 {
 		hp = max / 2
 	}
-	foe := T.Foe * math.Pow(tier, T.HPGrow)
+	foe := R.Health * T.Foe * math.Pow(tier, T.HPGrow)
 	return &Fight{S: s, Trait: trait, Tier: tier, Seed: seed, Tough: roll(seed, 99999), Max: max, HP: hp,
-		Foe: foe, FoeRaw: foe, FoeMax: foe, Open: map[string]*Push{}}
+		Foe: foe, FoeRaw: foe, FoeMax: foe, Open: map[string]*Push{}, Rules: rules}
 }
 
 // Play plays one event of an adventurer (ok false: a failed call) and returns what happened.
 func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	var beats []Beat
 	s, trait := f.S, f.Trait
+	R, hard := RulesOf(f.Rules), math.Pow(f.Tier, T.HPGrow)
 	p := f.Open[adv]
 	beat := func(b string, n float64) {
-		beats = append(beats, Beat{b, n, adv, p.Num, f.HP, f.Max, f.Foe, p.Down, p.Marks})
+		beats = append(beats, Beat{b, n, adv, p.Num, f.HP, f.Max, f.Foe, p.Down, p.Marks, p.Shell})
 	}
 	if f.Result != "" {
 		return beats
 	}
 	f.N++
-	hitFoe := func(n float64, last bool) {
+	// the shell stops what doesn't go through it (weak spots and wounds do)
+	strikeFoe := func(n float64, last, through bool) {
+		if p.Shell > 0 && !through && n > 0 {
+			k := math.Min(p.Shell, n)
+			p.Shell -= k
+			n -= k
+		}
 		f.FoeRaw -= n
 		floor := 2.0
 		// once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
-		if last && f.Ended == Pushes-1 || f.Foe == 0 { // the enemy falls only to the last blow of the deciding push
+		if last && f.Ended == R.Pushes-1 || f.Foe == 0 { // the enemy falls only to the last blow of the deciding push
 			floor = 0
 		}
 		f.Foe = math.Max(floor, f.FoeRaw)
 	}
+	hitFoe := func(n float64, last bool) { strikeFoe(n, last, false) }
+	// what builds up from push to push, as far as the place lets it count
+	before := func() float64 { return float64(min(R.Grow, p.Before)) }
 	// what a node gives once a push, the place gets once however many pushes are open at the time
 	once := func(what string) bool {
 		if f.Given[what] > f.Ended {
@@ -181,6 +228,13 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		}
 		f.HP = math.Max(was, math.Min(top, was+n))
 		got := f.HP - was
+		if R.Mend > 0 && !rising && got > 0 && f.Foe > 0 {
+			had := f.FoeRaw
+			f.FoeRaw = math.Min(f.FoeMax, f.FoeRaw+R.Mend*got)
+			f.Foe = math.Max(2, f.FoeRaw)
+			f.Mended += f.FoeRaw - had
+			beat("mend", f.FoeRaw-had)
+		}
 		if !rising {
 			if s["overheal"] != 0 {
 				f.Barrier += n - got
@@ -193,7 +247,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	}
 	hurt := func(n float64, how string) float64 {
 		raw := n
-		n *= 1 - math.Min(0.6, s.pct("armour")+s.pct("temper")*float64(p.Before))
+		n *= 1 - math.Min(0.6, s.pct("armour")+s.pct("temper")*before())
 		if how == Look || how == Quiet {
 			g := s.pct("guard")
 			if how == Quiet {
@@ -237,13 +291,13 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	// the ally, the calm, the riposte, the last blow. Nodes of one kind add up, kinds multiply.
 	strike := func(w float64, b string) {
 		last := b == "last"
-		before := float64(p.Before)
-		studied := float64(f.Studied)
+		looked := f.Studied
 		if p.Looked {
-			studied++
+			looked++
 		}
-		sum := s.pct("power") + s.pct("armourBlow")*math.Min(60, math.Max(0, s["armour"]+s["temper"]*before)) +
-			s.pct("hpBlow")*math.Max(0, s["hp"])/10 + s.pct("crescendo")*before + s.pct("study")*studied
+		studied := float64(min(R.Grow, looked))
+		sum := s.pct("power") + s.pct("armourBlow")*math.Min(60, math.Max(0, s["armour"]+s["temper"]*before())) +
+			s.pct("hpBlow")*math.Max(0, s["hp"])/10 + s.pct("crescendo")*before() + s.pct("study")*studied
 		if f.Barrier > 0 {
 			sum += s.pct("barrierBlow")
 		}
@@ -280,7 +334,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 				n *= 1 - T.Hide*(1-math.Min(1, s.pct("hide")))
 			}
 		}
-		chain := float64(min(row, p.Chain))
+		chain := float64(min(row, R.Row, p.Chain))
 		if !last {
 			friend = b == Ally || s["warband"] != 0 && !p.Struck
 			m := 1 + s.pct("strike") + s.pct("chain")*chain
@@ -361,7 +415,16 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 				p.Marks = 0
 			}
 		}
-		hitFoe(n, last)
+		f.Blows++
+		if p.Shell > 0 && !marked {
+			if n >= R.Crack*hard {
+				p.Shell = 0
+				beat("crack", n)
+			} else if p.Shell >= n/2 {
+				f.Shut++
+			}
+		}
+		strikeFoe(n, last, marked)
 		beat(b, n)
 		if last && s["echo"] != 0 {
 			e := n * s.pct("echo")
@@ -454,7 +517,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			delete(f.Open, oldest)
 		}
 		f.Opened++
-		p = &Push{Num: f.Opened, Before: f.Ended, Left: 1, Focus: s["startCalm"] != 0}
+		p = &Push{Num: f.Opened, Before: f.Ended, Left: 1, Focus: s["startCalm"] != 0, Shell: R.Shell * hard}
 		f.Open[adv] = p
 		if s["keepMarks"] != 0 {
 			p.Marks = f.MarksKept
@@ -479,6 +542,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			}
 		}
 		beat("out", 0)
+		if p.Shell > 0 {
+			beat("shell", p.Shell)
+		}
 	}
 	if k == Prompt {
 		return beats
@@ -537,7 +603,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		case End:
 			// the wounds of the whole place bleed first; only the last blow itself can fell the enemy
 			if f.Wound > 0 {
-				hitFoe(f.Wound, false)
+				strikeFoe(f.Wound, false, true)
 				beat("bleed", f.Wound)
 			}
 			strike(w+p.Gathered, "last")
@@ -586,13 +652,16 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			f.Studied++
 		}
 		f.Ended++
-		if f.Ended == Pushes {
+		if f.Ended == R.Pushes {
 			f.Result = "lost"
 			if f.Foe <= 0 {
 				f.Result = "won"
 			}
 			beat(f.Result, 0)
 			return beats
+		}
+		if f.Ended == R.Clear {
+			f.Wound, f.Barrier = 0, 0
 		}
 		if r := heal(s["regen"], false); r > 0 {
 			beat("rest", r)

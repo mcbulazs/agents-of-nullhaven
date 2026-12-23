@@ -22,17 +22,33 @@ export const TRAITS = {
   hide: { name: "Thick hide", text: "Blows do less, unless a weak spot was found first." },
 };
 
+// Strongholds: a fight with rules of its own (docs/design/progression-ideas.md 5). A place without rules is GROUND.
+const GROUND = { pushes: PUSHES, health: 1, grow: Infinity, row: Infinity, shell: 0, crack: 0, mend: 0, clear: 0 };
+/**
+ * pushes: how many decide it; health: both sides have this many times as much; grow: what grows from push to push counts
+ * at most this many; row: a row of strikes counts at most this many; shell: closes before every push and stops this much
+ * of what isn't a blow on a weak spot or a wound; crack: one blow this hard opens it for the push (both × strength^1.4,
+ * as its health); mend: what heals the guild heals it this many times over; clear: after this many pushes wounds and
+ * barriers are gone.
+ */
+export const RULESETS = {
+  gate: { name: "The Shut Gate", tier: 1.475, pushes: 10, health: 2, grow: 0, row: 0, shell: 20, crack: 20, mend: 6, clear: 5 },
+};
+
 function roll(seed, n) {
   let x = (seed ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   return 0.85 + 0.3 * (((x ^ (x >>> 16)) >>> 0) / 2 ** 32);
 }
 
-/** s: the guild's stats (trees.js stats()), trait: a TRAITS key, tier: enemy strength (1 = the live test). */
-export function newFight(s, trait, tier, seed) {
-  const max = Math.max(40, T.health + (s.hp || 0));
+/** s: the guild's stats (trees.js stats()), trait: a TRAITS key, tier: enemy strength (1 = the live test), rules: a RULESETS key. */
+export function newFight(s, trait, tier, seed, rules = "") {
+  const R = rules ? RULESETS[rules] : GROUND, max = R.health * Math.max(40, T.health + (s.hp || 0)), foe = R.health * T.foe * tier ** T.hpGrow;
   return {
-    s, trait, tier, seed, tough: roll(seed, 99999), max, hp: s.door ? max / 2 : max, foe: T.foe * tier ** T.hpGrow, foeRaw: T.foe * tier ** T.hpGrow, foeMax: T.foe * tier ** T.hpGrow,
+    rules, R, shell: 0,
+    // for the line that says why a stronghold was lost: the guild's blows, those the shell took most of, what the enemy was mended
+    blows: 0, shut: 0, mended: 0,
+    s, trait, tier, seed, tough: roll(seed, 99999), max, hp: s.door ? max / 2 : max, foe, foeRaw: foe, foeMax: foe,
     push: 0, open: false, left: 0, gathered: 0, marks: 0, chain: 0, struck: false, stored: 0,
     down: false, falls: 0, fury: 0, focus: false, owed: 0, n: 0, secondUsed: false, result: null,
     // what lasts from push to push: the barrier, the enemy's wounds, how many pushes had a look in
@@ -49,12 +65,17 @@ const pct = (v) => (v || 0) / 100;
 
 /** Plays one event (prompt look strike other ally quiet end; ok false = a failed call). Returns beats. */
 export function play(f, k, ok = true) {
-  const beats = [], s = f.s, trait = f.trait, tier = f.tier;
-  const beat = (b, n) => f.mute || beats.push({ b, n, push: f.push, hp: f.hp, max: f.max, foe: f.foe, down: f.down, marks: f.marks });
+  const beats = [], s = f.s, trait = f.trait, tier = f.tier, R = f.R, hard = tier ** T.hpGrow;
+  const before = Math.min(R.grow, f.open ? f.push - 1 : f.push), studied = () => Math.min(R.grow, f.studied);
+  const beat = (b, n) => f.mute || beats.push({ b, n, push: f.push, hp: f.hp, max: f.max, foe: f.foe, down: f.down, marks: f.marks, shell: f.shell });
   if (f.result) return beats;
   f.n++;
   // once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
-  const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max((last && f.push === PUSHES) || f.foe === 0 ? 0 : 2, f.foeRaw); };
+  // the shell stops what doesn't go through it (weak spots and wounds do)
+  const hitFoe = (n, last, through) => {
+    if (f.shell > 0 && !through && n > 0) { const k = Math.min(f.shell, n); f.shell -= k; n -= k; }
+    f.foeRaw -= n; f.foe = Math.max((last && f.push === R.pushes) || f.foe === 0 ? 0 : 2, f.foeRaw);
+  };
   let stopped = 0; // what the barrier took of the last blow
   const isLow = () => !!s.door || f.hp < f.max / 2;
   const spots = 1 + (s.stack || 0), row = 5 + (s.chainMax || 0);
@@ -68,6 +89,10 @@ export function play(f, k, ok = true) {
     const was = f.hp, top = s.door ? f.max / 2 : f.max;
     f.hp = Math.max(was, Math.min(top, was + n));
     const got = f.hp - was;
+    if (R.mend && !rising && got > 0 && f.foe > 0) {
+      const had = f.foeRaw; f.foeRaw = Math.min(f.foeMax, f.foeRaw + R.mend * got); f.foe = Math.max(2, f.foeRaw);
+      f.mended += f.foeRaw - had; beat("mend", f.foeRaw - had);
+    }
     if (!rising) {
       if (s.overheal) f.barrier += n - got;
       if (s.healHit) hitFoe(got * pct(s.healHit));
@@ -76,7 +101,7 @@ export function play(f, k, ok = true) {
   };
   const hurt = (n, how) => {
     const raw = n;
-    n *= 1 - Math.min(0.6, pct(s.armour) + pct(s.temper) * (f.push - 1));
+    n *= 1 - Math.min(0.6, pct(s.armour) + pct(s.temper) * before);
     if (how === "look" || how === "quiet") n *= 1 - Math.min(0.6, pct(s.guard) + (how === "quiet" ? pct(s.still) : 0));
     if (how === "end") n *= 1 - Math.min(0.6, pct(s.lastGuard));
     if (isLow()) n *= 1 - Math.min(0.5, pct(s.low));
@@ -98,8 +123,8 @@ export function play(f, k, ok = true) {
   // the ally, the calm, the riposte, the last blow. Nodes of one kind add up, kinds multiply.
   const strike = (w, b) => {
     const last = b === "last";
-    let sum = pct(s.power) + pct(s.armourBlow) * Math.min(60, Math.max(0, (s.armour || 0) + (s.temper || 0) * (f.push - 1)))
-      + pct(s.hpBlow) * Math.max(0, s.hp || 0) / 10 + pct(s.crescendo) * (f.push - 1) + pct(s.study) * f.studied;
+    let sum = pct(s.power) + pct(s.armourBlow) * Math.min(60, Math.max(0, (s.armour || 0) + (s.temper || 0) * before))
+      + pct(s.hpBlow) * Math.max(0, s.hp || 0) / 10 + pct(s.crescendo) * before + pct(s.study) * studied();
     if (f.barrier > 0) sum += pct(s.barrierBlow);
     if (isLow()) sum += pct(s.lowBlow);
     if (f.hp >= 0.8 * f.max) sum += pct(s.fullBlow);
@@ -109,13 +134,13 @@ export function play(f, k, ok = true) {
     let n = w * T.power * luck * Math.max(0.2, 1 + sum);
     const marked = f.marks > 0;
     if (marked) {
-      n *= T.weak * (1 + pct(s.mark) + pct(s.volley) * (f.marks - 1) + (f.ambushed ? 0 : pct(s.ambush)) + pct(s.studyMark) * f.studied);
+      n *= T.weak * (1 + pct(s.mark) + pct(s.volley) * (f.marks - 1) + (f.ambushed ? 0 : pct(s.ambush)) + pct(s.studyMark) * studied());
       if (last && s.lastMarks) n *= 1 + pct(s.lastMarks) * f.marks;
     }
     if (trait === "hide") n *= marked ? 1.05 : 1 - T.hide * (1 - Math.min(1, pct(s.hide)));
     if (!last) {
       friend = b === "ally" || (!!s.warband && !f.struck);
-      n *= Math.max(0.2, 1 + pct(s.strike) + pct(s.chain) * Math.min(row, f.chain) + (f.struck ? 0 : pct(s.first)));
+      n *= Math.max(0.2, 1 + pct(s.strike) + pct(s.chain) * Math.min(row, R.row, f.chain) + (f.struck ? 0 : pct(s.first)));
       if (s.hunter && !marked) n *= 0.65;
       if (friend) n *= 1 + pct(s.ally) * (b === "ally" ? 1 : 0.25);
       if (s.storm) { f.stored += n * 0.5 * 1.5; n *= 0.5; }
@@ -123,7 +148,7 @@ export function play(f, k, ok = true) {
     if (f.focus && (last || !s.keepFocus)) { n *= 1 + pct(s.gather); f.focus = false; }
     if (f.ripe) { n *= 1 + pct(s.riposte); f.ripe = false; }
     if (last) {
-      n *= Math.max(0.2, 1 + pct(s.last) + pct(s.chainLast) * Math.min(row, f.chain) + (f.struck ? 0 : pct(s.peace))
+      n *= Math.max(0.2, 1 + pct(s.last) + pct(s.chainLast) * Math.min(row, R.row, f.chain) + (f.struck ? 0 : pct(s.peace))
         + (f.falls ? 0 : pct(s.unbroken)) + (f.wound > 0 ? pct(s.woundHit) : 0));
       n += f.stored; f.stored = 0;
     } else {
@@ -137,7 +162,11 @@ export function play(f, k, ok = true) {
     if (s.bulwark) n *= 0.8;
     const was = Math.max(0, f.foeRaw);
     if (marked) f.marks = last && s.lastMarks ? 0 : f.marks - 1;
-    hitFoe(n, last); beat(b, n);
+    f.blows++;
+    if (f.shell > 0 && !marked) {
+      if (n >= R.crack * hard) { f.shell = 0; beat("crack", n); } else if (f.shell >= n / 2) f.shut++;
+    }
+    hitFoe(n, last, marked); beat(b, n);
     if (last && s.echo) { const e = n * pct(s.echo); hitFoe(e, true); f.wound += e * pct(s.echoWound); beat("echo", e); }
     mid = (was + Math.max(0, f.foeRaw)) / 2;
     if (marked && !f.ambushed) { f.ambushed = true; heal(s.markHeal || 0); }
@@ -168,7 +197,7 @@ export function play(f, k, ok = true) {
   };
 
   if (!f.open) {
-    f.open = true; f.push++; f.left = 1; f.gathered = 0; f.falls = 0; f.down = false; f.fury = 0;
+    f.open = true; f.push++; f.shell = R.shell * hard; f.left = 1; f.gathered = 0; f.falls = 0; f.down = false; f.fury = 0;
     f.struck = false; f.stored = 0; f.fell = 0;
     f.looked = f.quieted = f.ambushed = f.helped = f.ripe = f.rowed = false;
     f.marks = s.keepMarks ? f.marksKept : 0;
@@ -179,6 +208,7 @@ export function play(f, k, ok = true) {
     f.focus = !!s.startCalm;
     if (s.barrier) f.barrier = s.keepBarrier ? f.barrier + s.barrier : Math.max(f.barrier, s.barrier);
     beat("out");
+    if (f.shell > 0) beat("shell", f.shell);
   }
   if (k === "prompt") return beats;
 
@@ -205,7 +235,7 @@ export function play(f, k, ok = true) {
       strike(w + f.gathered, k); f.gathered = 0; answer(w, k);
     } else if (k === "end") {
       // the wounds of the whole place bleed first; only the last blow itself can fell the enemy
-      if (f.wound > 0) { hitFoe(f.wound); beat("bleed", f.wound); }
+      if (f.wound > 0) { hitFoe(f.wound, false, true); beat("bleed", f.wound); }
       // the last blow and the answer trade at once; a guild that falls in the answer still loses
       strike(w + f.gathered, "last"); f.gathered = 0; answer(w, k);
     } else {
@@ -232,7 +262,8 @@ export function play(f, k, ok = true) {
   if (f.result) { f.open = false; beat("lost"); return beats; }
   if (k === "end") {
     f.open = false; f.down = false; f.chainKept = f.chain; f.marksKept = f.marks;
-    if (f.push === PUSHES) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
+    if (f.push === R.pushes) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
+    if (f.push === R.clear) { f.wound = 0; f.barrier = 0; }
     const r = heal(s.regen || 0);
     if (r > 0) beat("rest", r);
     beat("home");
@@ -268,7 +299,7 @@ export function turn(c, r) {
 }
 
 // A Claude's turns at a place don't depend on the guild, so the searches make them once:
-// (claude, seed) → the fight's seed and five turns as [kind, ok].
+// (claude, seed) → the fight's seed and ten turns as [kind, ok].
 const scripts = new Map();
 function script(c, seed) {
   let of = scripts.get(c);
@@ -277,16 +308,16 @@ function script(c, seed) {
   if (!x) {
     const r = rng(seed);
     x = { seed: Math.floor(r() * 2 ** 31), events: [] };
-    for (let i = 0; i < PUSHES; i++) for (const e of turn(c, r)) x.events.push([e.replace("!", ""), !e.endsWith("!")]);
+    for (let i = 0; i < 10; i++) for (const e of turn(c, r)) x.events.push([e.replace("!", ""), !e.endsWith("!")]);
     if (of.size < 20000) of.set(seed, x);
   }
   return x;
 }
 
 /** Plays one place to the end; returns {won, margin}: the health left, or the share of the enemy's. */
-export function place(s, trait, tier, c, seed) {
-  const x = script(c, seed), f = newFight(s, trait, tier, x.seed);
+export function place(s, trait, tier, c, seed, rules = "") {
+  const x = script(c, seed), f = newFight(s, trait, tier, x.seed, rules);
   f.mute = true;
   for (const e of x.events) { if (f.result) break; play(f, e[0], e[1]); }
-  return { won: f.result === "won", margin: f.hp / 100 - Math.max(0, f.foeRaw) / f.foeMax };
+  return { won: f.result === "won", margin: f.hp / 100 / f.R.health - Math.max(0, f.foeRaw) / f.foeMax };
 }
