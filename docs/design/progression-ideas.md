@@ -146,6 +146,8 @@ after five pushes. They are in `guildfight.js` RULESETS; `gatecheck.mjs` fails i
   of their best guilds start from the same handful of nodes (*Where it hurts*, *Jagged edges*, *Keen edges*).
 - **It is a gate for about 25 points.** With 20 a guild built for it wins 2–41%. With 30 it wins 80–94%, and the talker's
   usual guild walks through (76–91%), as the tower's last blow is one of the three answers.
+- **The Red Hinge** as built also leaves wounds of its own (10% of a blow). It adds 8 to 23 wins in 100 to a guild built
+  for the gate and 5 to 18 to a usual one; with a weaker wound it was only an average node.
 
 ## 6 · Questions for the user
 

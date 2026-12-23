@@ -86,7 +86,8 @@ mechanics (marks, chains, grit, gathering, allies) and keystones can live on as 
   temporary content that is later removed).
 - **Respec is cheap, not free,** and costs **gold**, so the guild has a gold currency. Where gold
   comes from is open (suggestion: a little from every won place, more from loot places).
-- **XP** comes mostly from won places, more further out; a lost place gives half.
+- **XP** comes mostly from won places, more further out; a lost place gives a fifth (was half until 2026-12-23: far out,
+  losing paid better than winning near home).
 - **Next: a paper test** of the trees (a throwaway tree page and the balance check with made-up
   Claudes) before planning phase 1.
 
@@ -169,7 +170,7 @@ still spent anywhere.
 | edits, runs things, sends subagents | Weapon hall |
 | answers without tools | Quiet tower |
 | gets going again after a failure | Infirmary |
-| finishes a place, whatever the mix | Smithy |
+| wins a place, whatever the mix | Smithy |
 
 **Fitted on real turns (Claude's choices, to be judged):** only a turn without tools grows the tower
 (counting every turn's answer gave it over half of everything); a turn with a recovery gives half
@@ -183,7 +184,7 @@ third at 8, the outer at 15.
 - **Endless:** building levels have no end, and each adds a little to what the building is about, so
   growth goes on after a tree is full.
 - **Shrines:** while the guild fights near one it holds, a building of the player's choice grows twice as fast.
-- **Strongholds:** each gives a rare node to place in a tree; the same one again raises its rank.
+- **Strongholds:** each gives a rare node to place in a tree (built for the first one, 4.4); the same one again raises its rank.
 - **The long goal is distance:** the furthest stronghold held is the guild's rank.
 - **Gold stays small:** respec only.
 
@@ -256,8 +257,8 @@ phase 1a, so the port had never been checked with nodes. Fixed, with a test that
 
 - **Size doesn't matter:** every push has the same total weight. In a long turn each action counts for
   less than the one before, and the last blow makes up whatever a short turn is missing.
-- **Winning** a place gives gold and a pick of one of three discoveries. **Losing** gives half the
-  gold and the place stays; nothing else is lost.
+- **Winning** a place gives gold and a pick of one of three discoveries. **Losing** gives a fifth
+  of the XP and one gold, and the place stays with the enemy; nothing else is lost.
 - **Nobody has to watch.** A won place shows a recap of a few seconds. Watching pays nothing extra.
 - **Limit:** 8 places a day for the whole guild; unused ones carry over a little. Turns past that
   still show live, without loot.
@@ -280,13 +281,13 @@ phase 1a, so the port had never been checked with nodes. Fixed, with a test that
     after counting steps looked wrong: one long road used up a step). About 30 places at the default
     size. Towers stand about 6–8 steps apart.
   - *Shrine:* a bonus for every place near it.
-  - *Stronghold:* rare and far out, ten pushes, a gatekeeper, the best discoveries.
+  - *Stronghold:* rare and far out, ten pushes, a gatekeeper, the best discoveries. The first one has rules of its own (4.4).
 - **Enemy traits** are visible before you go: *Thick hide* (needs a weak spot found first),
   *Relentless* (hits more often), *Cruel* (being knocked down hurts more). You change what the houses
   practise, or go around.
 - **The route:** you line up places you can see, or point at a silhouette or into the fog, and the
   adventurers work their way there place by place (Claude works while you're away). With no route,
-  they take the nearest open place. All sessions work on the same place.
+  they follow the standing order (4.4). All sessions work on the same place.
 - **Won** land lights up for good. **Lost** places stay with the enemy.
 - **Pace:** at 8 places a day a guild takes about 40 in a work week, so landmarks must be close
   enough to reach: the first watchtower within a day, the first stronghold in about a week.
@@ -342,6 +343,26 @@ roads and dots are one cached picture, like the tiles of an online map.
 **Lands by distance:** the user found that far out only one land existed (Null's Edge grew with
 distance without a limit). Now it levels off at about a third of the land and the other four share the
 rest evenly at any distance; `worldcheck.js` checks it.
+
+### 4.4 The first stronghold and the standing order (built 2026-12-23, branch `stronghold-1`, not played yet)
+
+Built to find out whether a stronghold with rules makes the player change their guild (`docs/plans/stronghold-1.md`; the rules
+and their paper test: `progression-ideas.md` 5). If it doesn't, there will be no more relics or strongholds.
+
+- **The odds in one word.** The server plays an open place 100 times with today's guild and an ordinary, made-up Claude:
+  *safe* from 80% won, *even* from 50%, *risky* from 15%, else *hopeless*. The map shows it as a coloured ring and in the card.
+- **The standing order:** safe, even or risky, set on the map. With no place pointed at, the guild takes the nearest ground of
+  that kind. After a loss it steps back to safe ground once, and doesn't go straight back to the same place.
+- **A stronghold only starts on the player's word,** and no path the guild picks for itself leads through one.
+- **The Shut Gate** is the first stronghold of each guild's land. Its rules, its relic and the odds can be read as soon as its shape shows in
+  the fog. Losing it means winning five other places before the next try, and one line says why it was lost. Winning pays
+  double, as it takes ten pushes.
+- **The Red Hinge,** its relic, is a node that costs a point: the last blow leaves wounds, as strikes do, and wounds are 10% of a
+  blow deeper. It has a socket in the Weapon hall's and in the Quiet tower's tree, and sits in one of them at a time.
+
+**Claude's choices, to be judged:** the odds' limits; *even* as the first order; the step back after a loss; double pay for the gate;
+the relic's extra wounds (without them it was no better than an ordinary node); the other strongholds have no rules yet, so losing
+one doesn't bar it.
 
 ## 5 · A busy day, played through
 
