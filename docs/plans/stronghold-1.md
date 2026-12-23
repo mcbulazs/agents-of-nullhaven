@@ -1,6 +1,6 @@
 # The first stronghold (plan, 2026-12-23)
 
-**Status:** S1–S6 built on the branch `stronghold-1` (2026-12-23). Still open: the user plays it. What was built, and where it
+**Status:** S1–S6 built and merged (2026-12-23). Still open: the test at 25 points. What was built, and where it
 differs from this plan: `docs/design/guild.md` 4.4 and `progression-ideas.md` 5.
 
 **Goal:** find out whether a stronghold with rules makes the user change their guild for it. If it doesn't,

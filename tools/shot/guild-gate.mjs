@@ -80,7 +80,7 @@ if (BUILD) {
   }
   need(won?.relic === "The Red Hinge", "the gate was never won, or gave no relic");
   await page.goto(base + "/guild/town#upgrades"); await page.waitForTimeout(2500);
-  await page.click("#tabs button:nth-child(3)"); await page.waitForTimeout(500); await page.hover('#tree g[data-id="wHinge"] .hit'); await page.waitForTimeout(300); await shot("relic");
+  await page.click("#tabs button:nth-child(3)"); await page.waitForTimeout(500); for (let i = 0; i < 2; i++) await page.click("#tout"); await page.waitForTimeout(200); await page.hover('#tree g[data-id="wHinge"] .hit'); await page.waitForTimeout(300); await shot("relic");
 }
 await browser.close();
 if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
