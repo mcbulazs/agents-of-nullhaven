@@ -85,13 +85,13 @@ $("dacts").onclick = async (e) => {
     say(n.beats?.length ? "" : "Nothing happened: outside a turn only a prompt counts.");
   } catch (err) { say(err.message); }
 };
-$("dreset").onclick = async () => {
+if ($("dreset")) $("dreset").onclick = async () => {
   if (!confirm("Reset the guild? Its levels, gold, town, adventurers and map are deleted for good.")) return;
   // the server tells every open page to load again; this one doesn't wait for it
   try { await post("reset", {}); location.reload(); } catch (e) { say(e.message); }
 };
 
-$("dlevels").onclick = async () => { try { await post("levels", {}); location.reload(); } catch (e) { say(e.message); } };
+if ($("dlevels")) $("dlevels").onclick = async () => { try { await post("levels", {}); location.reload(); } catch (e) { say(e.message); } };
 
 // stay open over the reload after a reset
 const OPEN = "aon-guild-debug";

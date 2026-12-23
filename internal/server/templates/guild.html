@@ -98,7 +98,7 @@
     </div></div>
   </section>
 {{if .Debug}}<details class="box" id="debug">
-  <summary><b>Debug</b> <span class="dim">made-up Claude turns, and a fresh start</span></summary>
+  <summary><b>Debug</b> <span class="dim">made-up Claude turns{{if not .Fixed}}, and a fresh start{{end}}</span></summary>
   <div class="row" style="margin-top:10px">
     <label>Session <select id="dwho"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
     <label>Claude <select id="dstyle"><option value="mixed">does a bit of everything</option><option value="reader">mostly reads</option><option value="builder">mostly edits</option><option value="talker">mostly talks</option><option value="failer">keeps failing</option></select></label>
@@ -110,8 +110,8 @@
   <div class="row" id="dacts" style="margin-top:10px"><span class="dim">One action:</span>
     <button type="button" data-k="prompt">Prompt</button><button type="button" data-k="look">Read</button><button type="button" data-k="strike">Edit or run</button><button type="button" data-k="strike" data-fail>Failed action</button><button type="button" data-k="ally">Subagent</button><button type="button" data-k="other">Other tool</button><button type="button" data-k="quiet">Thinking</button><button type="button" data-k="end">End of turn</button>
   </div>
-  <div class="row" style="margin-top:10px"><button id="dlevels" type="button">Gain 5 levels</button><span class="dim">To see the town grow, with points to spend.</span></div>
-  <div class="row" style="margin-top:10px"><button id="dreset" type="button">Reset the guild</button><span class="dim">Levels, gold, the town, adventurers and the map go; a new map is made.</span></div>
+  {{if not .Fixed}}<div class="row" style="margin-top:10px"><button id="dlevels" type="button">Gain 5 levels</button><span class="dim">To see the town grow, with points to spend.</span></div>
+  <div class="row" style="margin-top:10px"><button id="dreset" type="button">Reset the guild</button><span class="dim">Levels, gold, the town, adventurers and the map go; a new map is made.</span></div>{{end}}
   <p class="dim" id="dnote" role="status" style="margin:8px 0 0"></p>
 </details>
 <script type="module" src="/guild/v/{{.Version}}/debug.js"></script>{{end}}

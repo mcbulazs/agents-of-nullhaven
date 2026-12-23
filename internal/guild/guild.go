@@ -70,6 +70,8 @@ type State struct {
 	Order       string                 `json:"order,omitempty"`    // what ground to take with no place pointed at: safe, even (""), risky
 	Shy         string                 `json:"shy,omitempty"`      // the place just lost: the next one is another
 	Barred      map[string]int         `json:"barred,omitempty"`   // lost stronghold → places to win before the next try
+	Habits      *Habits                `json:"habits,omitempty"`   // what its sessions do of late (odds.go)
+	Way         *Way                   `json:"way,omitempty"`      // the same as the odds use it, taken when a place is decided
 	Relics      []string               `json:"relics,omitempty"`   // won at strongholds (trees.go)
 }
 
@@ -106,7 +108,7 @@ type Decided struct {
 	At     time.Time `json:"at"`
 	HP     float64   `json:"hp"`
 	Foe    float64   `json:"foe"`
-	Why    string    `json:"why,omitempty"`   // a lost stronghold: what decided it, in one line
+	Why    string    `json:"why,omitempty"`   // a lost place: what decided it
 	Relic  string    `json:"relic,omitempty"` // the relic it gave
 }
 
@@ -195,6 +197,7 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		}
 		for q := 0; q < most && gap > quietAfter*time.Duration(1+q*(q+1)/2); q++ {
 			out.Beats = append(out.Beats, f.Play(adv, Quiet, true)...)
+			st.habits().add(Quiet, true)
 		}
 	}
 	a.Last = now
@@ -203,10 +206,12 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 	case Prompt:
 		// a turn that was interrupted goes on with the next prompt; one that ended starts over
 	case End:
+		st.habits().endTurn(a.Mix.Looks+a.Mix.Works+a.Mix.Others == 0)
 		out.Grew = st.grow(a.Mix.split())
 		a.Mix = Mix{}
 	default:
 		a.Mix.add(kind, ok)
+		st.habits().add(kind, ok)
 	}
 	st.Tally.Events++
 	out.Beats = append(out.Beats, f.Play(adv, kind, ok)...)
@@ -264,6 +269,13 @@ func ValidKind(k string) bool {
 		return true
 	}
 	return false
+}
+
+func (st *State) habits() *Habits {
+	if st.Habits == nil {
+		st.Habits = &Habits{}
+	}
+	return st.Habits
 }
 
 func (st *State) names() map[string]bool {
@@ -334,6 +346,10 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 	st.Recent = append(st.Recent, d)
 	if n := len(st.Recent); n > recentKept {
 		st.Recent = st.Recent[n-recentKept:]
+	}
+	if st.Habits != nil {
+		way := st.Habits.way()
+		st.Way = &way
 	}
 	st.Place = nil
 	return &d
@@ -427,8 +443,9 @@ var orders = map[string][]string{
 	Risky: {Risky, Even, Safe, Hopeless},
 }
 
-// byOrder is the open place nearest the hall that looks the way the order wants. It never picks a
-// stronghold: those only start when the player says so.
+// byOrder is the open place nearest the hall that looks the way the order wants. A guild that wants
+// harder ground but sees only safe places takes the hardest of them, not one it has long outgrown.
+// It never picks a stronghold: those only start when the player says so.
 func (st *State) byOrder(w *World, r *Realm, order string) *Place {
 	if orders[order] == nil {
 		order = Even
@@ -440,7 +457,12 @@ func (st *State) byOrder(w *World, r *Realm, order string) *Place {
 			continue
 		}
 		word := OddsWord(st.chance(s, w, p))
-		if b := best[word]; b == nil || math.Hypot(p.X, p.Y) < math.Hypot(b.X, b.Y) {
+		b := best[word]
+		better := b == nil || math.Hypot(p.X, p.Y) < math.Hypot(b.X, b.Y)
+		if b != nil && word == Safe && order != Safe && p.Danger != b.Danger {
+			better = p.Danger > b.Danger
+		}
+		if better {
 			best[word] = p
 		}
 	}
@@ -509,8 +531,11 @@ var ErrTrees = errors.New("guild: that build can't be saved")
 // SaveTrees sets the taken nodes. Every node given back costs RefundGold; changes count from the
 // next place, or from this one if no push has begun.
 func (st *State) SaveTrees(taken []string) error {
-	if !TheTrees.Valid(taken) || len(taken) > st.Level-1 {
-		return ErrTrees
+	if len(taken) > st.Level-1 {
+		return fmt.Errorf("%w: it needs %d points and the guild has %d", ErrTrees, len(taken), st.Level-1)
+	}
+	if !TheTrees.Valid(taken) {
+		return fmt.Errorf("%w: every node needs a way to it from the town hall", ErrTrees)
 	}
 	for _, id := range taken {
 		n := TheTrees.Node(id)

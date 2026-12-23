@@ -13,7 +13,8 @@ import (
 	"math"
 )
 
-// Pushes is how many pushes (finished turns) decide a place.
+// Pushes is how many pushes (finished turns) a place takes at most: the enemy falls to the last
+// blow of whichever push beats it.
 const Pushes = 5
 
 const maxOpen = 16 // pushes open at once
@@ -41,23 +42,25 @@ type Rules struct {
 	Health             float64
 	Grow, Row          int
 	Shell, Crack, Mend float64
+	Spot               float64 // how much of a blow on a weak spot gets through the shell
 	Clear              int
 }
 
 // Gate is the first stronghold's rules, the Shut Gate.
 const Gate = "gate"
 
-var ground = Rules{Pushes: Pushes, Health: 1, Grow: math.MaxInt32, Row: math.MaxInt32}
+var ground = Rules{Pushes: Pushes, Health: 1, Grow: math.MaxInt32, Row: math.MaxInt32, Spot: 1}
 
 // RuleSets are the strongholds' rules by key.
 var RuleSets = map[string]Rules{
 	Gate: {Text: []string{
 		"A shell closes over the gate before every push.",
-		"Three things get through: a blow on a weak spot, wounds at the end of a push, and one great blow, which cracks the shell until the next push.",
+		"Three things get through: most of a blow on a weak spot, wounds at the end of a push, and one great blow, which cracks the shell until the next push.",
 		"The gate remembers nothing: rows of strikes, and strength that grows from push to push, don't count.",
-		"What heals you mends the gate, six times over.",
-		"Ten pushes, twice the health on both sides. After the fifth, wounds and barriers are gone.",
-	}, Relic: "hinge", Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5},
+		"What heals you mends the gate, six times over, until it is beaten.",
+		"Bring it down within ten pushes, or it holds. Once beaten, it falls at the end of that push.",
+		"Both sides have twice the health. After the fifth push, wounds and barriers are gone.",
+	}, Relic: "hinge", Name: "The Shut Gate", Tier: 1.45, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Spot: 0.8, Crack: 20, Mend: 6, Clear: 5},
 }
 
 // RulesOf a fight: the ground's, unless the place has its own.
@@ -107,7 +110,7 @@ type Beat struct {
 
 // Fight is one place being fought. It is plain data so it can be stored between events.
 // Sessions running at once each fight their own push against the same enemy with the same
-// health; the place is decided when the fifth push ends.
+// health; the place is decided when the enemy falls or the last push ends.
 type Fight struct {
 	S                                   Stats   `json:"s"`
 	Trait                               string  `json:"trait"`
@@ -129,7 +132,9 @@ type Fight struct {
 	// most of, and what the enemy was mended
 	Blows, Shut int     `json:",omitempty"`
 	Mended      float64 `json:",omitempty"`
-	mute        bool    // no beats: for playing a place a hundred times (odds.go)
+	// the same for any lost place: blows a thick hide dulled, and times the guild was knocked down
+	Dulled, Downs int  `json:",omitempty"`
+	mute          bool // no beats: for playing a place a hundred times (odds.go)
 }
 
 // Push is one adventurer's turn at a place.
@@ -199,7 +204,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		f.FoeRaw -= n
 		floor := 2.0
 		// once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
-		if last && f.Ended == R.Pushes-1 || f.Foe == 0 { // the enemy falls only to the last blow of the deciding push
+		if last || f.Foe == 0 { // the enemy falls only to a push's last blow
 			floor = 0
 		}
 		f.Foe = math.Max(floor, f.FoeRaw)
@@ -243,7 +248,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		}
 		f.HP = math.Max(was, math.Min(top, was+n))
 		got := f.HP - was
-		if R.Mend > 0 && !rising && got > 0 && f.Foe > 0 {
+		if R.Mend > 0 && !rising && got > 0 && f.FoeRaw > 0 { // an enemy that is beaten stays beaten
 			had := f.FoeRaw
 			f.FoeRaw = math.Min(f.FoeMax, f.FoeRaw+R.Mend*got)
 			f.Foe = math.Max(2, f.FoeRaw)
@@ -347,6 +352,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 				n *= 1.05
 			} else {
 				n *= 1 - T.Hide*(1-math.Min(1, s.pct("hide")))
+				if s.pct("hide") < 1 {
+					f.Dulled++
+				}
 			}
 		}
 		chain := float64(min(row, R.Row, p.Chain))
@@ -438,6 +446,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			}
 		}
 		f.Blows++
+		if p.Shell > 0 && marked {
+			n *= R.Spot
+		}
 		if p.Shell > 0 && !marked {
 			if n >= R.Crack*hard {
 				p.Shell = 0
@@ -582,6 +593,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			beat("stumble", 0)
 			return beats
 		}
+		f.Downs++
 		cruel := 1.0
 		if trait == Cruel {
 			cruel = T.Cruel
@@ -623,7 +635,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			p.Gathered = 0
 			answer(w, k)
 		case End:
-			// the wounds of the whole place bleed first; only the last blow itself can fell the enemy
+			// the wounds of the whole place bleed first; only a push's last blow can fell the enemy
 			if f.Wound > 0 {
 				strikeFoe(f.Wound, false, true)
 				beat("bleed", f.Wound)
@@ -667,6 +679,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		return beats
 	}
 	if k == End {
+		if f.FoeRaw <= 0 { // beaten, even if the guild lies on the ground for the last blow
+			f.Foe = 0
+		}
 		p.Down = false
 		delete(f.Open, adv)
 		f.ChainKept, f.MarksKept = p.Chain, p.Marks
@@ -674,7 +689,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			f.Studied++
 		}
 		f.Ended++
-		if f.Ended == R.Pushes {
+		if f.Ended == R.Pushes || f.Foe <= 0 {
 			f.Result = "lost"
 			if f.Foe <= 0 {
 				f.Result = "won"
@@ -693,23 +708,28 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	return beats
 }
 
-// Why says in one line what decided a lost stronghold; "" where there is nothing special to say.
+// Why says in a line or two what decided a lost place; "" for a won one.
 func (f *Fight) Why() string {
-	if f.Rules == "" || f.Result != "lost" {
+	if f.Result != "lost" {
 		return ""
 	}
 	left := int(math.Ceil(100 * f.Foe / f.FoeMax))
-	end := fmt.Sprintf("The guild fell in push %d, with %d%% of the enemy's health still to go.", min(f.Ended+1, RulesOf(f.Rules).Pushes), left)
+	why := fmt.Sprintf("Your guild fell in push %d, with %d%% of the enemy's health still to go.", min(f.Ended+1, RulesOf(f.Rules).Pushes), left)
 	if f.HP > 0 {
-		end = fmt.Sprintf("After %d pushes the enemy still had %d%% of its health.", f.Ended, left)
+		why = fmt.Sprintf("You ran out of pushes: after %d, the enemy still had %d%% of its health.", f.Ended, left)
 	}
 	switch {
 	case f.Blows > 0 && f.Shut*2 >= f.Blows:
-		return fmt.Sprintf("The shell took %d of %d blows. ", f.Shut, f.Blows) + end
+		why += fmt.Sprintf(" The shell took %d of %d blows.", f.Shut, f.Blows)
 	case f.Mended >= 0.2*f.FoeMax:
-		return fmt.Sprintf("What healed you mended it by %d%% of its health. ", int(math.Round(100*f.Mended/f.FoeMax))) + end
+		why += fmt.Sprintf(" What healed you mended it by %d%% of its health.", int(math.Round(100*f.Mended/f.FoeMax)))
+	case f.Rules != "":
+	case f.Blows > 0 && f.Dulled*2 >= f.Blows:
+		why += fmt.Sprintf(" Its thick hide dulled %d of %d blows: known weak spots get through.", f.Dulled, f.Blows)
+	case f.Downs > 1:
+		why += fmt.Sprintf(" Your adventurers were knocked down %d times.", f.Downs)
 	}
-	return end
+	return why
 }
 
 // ShellMost is what a stronghold's shell takes in every push while it is whole (0: no shell).

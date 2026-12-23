@@ -2,6 +2,7 @@ package guild
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -10,13 +11,13 @@ import (
 func TestOdds(t *testing.T) {
 	seen, last := map[string]bool{}, 1.1
 	for d := 1; d < 12; d++ {
-		c := Chance(Stats{}, "", TierFor(d), "")
+		c := Chance(Stats{}, ordinaryWay, "", TierFor(d), "")
 		if c > last+0.05 {
 			t.Errorf("danger %d: %.2f, better than nearer (%.2f)", d, c, last)
 		}
 		last = c
 		seen[OddsWord(c)] = true
-		if again := Chance(Stats{}, "", TierFor(d), ""); again != c {
+		if again := Chance(Stats{}, ordinaryWay, "", TierFor(d), ""); again != c {
 			t.Errorf("danger %d: %.2f, then %.2f", d, c, again)
 		}
 	}
@@ -25,8 +26,36 @@ func TestOdds(t *testing.T) {
 			t.Errorf("a new guild never sees %q", w)
 		}
 	}
-	if c := Chance(Stats{}, "", RuleSets[Gate].Tier, Gate); c != 0 {
+	if c := Chance(Stats{}, ordinaryWay, "", RuleSets[Gate].Tier, Gate); c != 0 {
 		t.Errorf("a guild without nodes wins %.2f at the Shut Gate", c)
+	}
+}
+
+// The odds learn how the guild's Claude works: one that only reads isn't told what an ordinary one's chances are.
+func TestHabits(t *testing.T) {
+	near := func(a, b, by float64) bool { return math.Abs(a-b) <= by }
+	if w := (&Habits{}).way(); !near(w.Look, 0.28, 0.05) || !near(w.NoTools, 0.12, 0.05) || !near(w.Size, 1, 0.1) {
+		t.Errorf("nothing seen yet: %+v", w)
+	}
+	for _, want := range []Way{{Look: 0.8, Other: 0.05, Fail: 0.02, NoTools: 0.1, Quiet: 0.1, Size: 1}, {Look: 0.1, Ally: 0.05, Fail: 0.5, Size: 1.6}, {Look: 0.3, NoTools: 0.8, Quiet: 0.3, Size: 0.6}} {
+		h := &Habits{}
+		for _, place := range turnsOf(want)[:20] {
+			acts := 0
+			for _, e := range place {
+				if e.k == End {
+					h.endTurn(acts == 0)
+					acts = 0
+					continue
+				}
+				h.add(e.k, e.ok)
+				if e.k != Prompt && e.k != Quiet {
+					acts++
+				}
+			}
+		}
+		if w := h.way(); !near(w.Look, want.Look, 0.15) || !near(w.Fail, want.Fail, 0.12) || !near(w.NoTools, want.NoTools, 0.15) || !near(w.Quiet, want.Quiet, 0.2) || !near(w.Size, want.Size, 0.6) {
+			t.Errorf("a Claude that works like %+v is taken for %+v", want, w)
+		}
 	}
 }
 
@@ -40,7 +69,7 @@ func TestLosingNeverPaysBetter(t *testing.T) {
 			best, worst, at, beaten := 0.0, 0.0, 0, 1
 			for d := 1; d <= beaten+10; d++ {
 				xp, turns, won := 0, 0, 0
-				for i, events := range ordinary() {
+				for i, events := range turnsOf(ordinaryWay) {
 					f := NewFight(s, trait, TierFor(d), int64(i), "")
 					for _, e := range events {
 						if f.Result == "" {
@@ -190,6 +219,46 @@ func TestOrders(t *testing.T) {
 		}
 		if err := st.SetOrder("reckless", w); !errors.Is(err, ErrTarget) {
 			t.Errorf("an unknown order: %v", err)
+		}
+	})
+}
+
+// A guild that has outgrown all it sees takes the hardest of it, unless it was told to stay safe.
+func TestOrdersOutgrown(t *testing.T) {
+	s := newServer(t, 20261222)
+	for range 25 {
+		s.decide(true)
+	}
+	s.with(func(st *State, w *World) {
+		st.Way = nil // an ordinary Claude, not one whose every turn is empty as in s.decide
+		r, near, far := st.Realm(w), math.MaxInt, 0
+		for _, id := range r.SeenIDs() {
+			if p := w.Place(id); p.Type != "stronghold" && r.Open(p) {
+				near, far = min(near, p.Danger), max(far, p.Danger)
+			}
+		}
+		if near == far {
+			t.Fatal("all open places are as hard: nothing to choose")
+		}
+		for _, n := range TheTrees.Nodes { // far stronger than anything in sight
+			if n.FX["power"] > 0 && len(n.FX) == 1 {
+				st.Taken = append(st.Taken, n.ID)
+			}
+		}
+		for _, c := range []struct {
+			order string
+			want  int
+		}{{Even, far}, {Risky, far}, {Safe, near}} {
+			if err := st.SetOrder(c.order, w); err != nil {
+				t.Fatal(err)
+			}
+			p := w.Place(st.Place.ID)
+			if o := st.OddsAt(w, p); o != Safe {
+				t.Fatalf("order %s: %s ground, so not all is outgrown", c.order, o)
+			}
+			if p.Danger != c.want {
+				t.Errorf("order %s went to danger %d, not %d (open: %d to %d)", c.order, p.Danger, c.want, near, far)
+			}
 		}
 	})
 }

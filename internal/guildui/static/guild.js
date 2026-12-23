@@ -57,9 +57,9 @@ const row = (cls, ...kids) => { const li = el("li", "", cls); li.append(...kids)
 function past() {
   const recent = [...(view.state.recent || [])].reverse();
   $("past").replaceChildren(...(recent.length ? recent.map((d) => row(d.won ? "won" : "lost", el("b", d.name),
-    el("span", d.levels ? (d.levels > 1 ? `${d.levels} new levels!` : "A new level!") : `${d.xp} XP, ${d.gold} gold`),
-    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left${d.relic ? `. ${d.relic} is yours: set it in a tree in the town` : ""}` : `Beaten back${d.why ? `. ${d.why}` : ", it stays with the enemy"}`)))
-    : [row("empty", "None yet. Five turns of your Claude sessions decide one.")]));
+    el("span", `${d.xp} XP, ${d.gold} gold${d.levels ? (d.levels > 1 ? `. ${d.levels} new levels!` : ". A new level!") : ""}`),
+    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left${d.relic ? `. ${d.relic} is yours: set it in a tree in the town` : ""}` : `${d.hp > 0 ? "It held" : "Beaten back"}${d.why ? `. ${d.why}` : ", it stays with the enemy"}`)))
+    : [row("empty", "None yet. Up to five turns of your Claude sessions decide one.")]));
 }
 
 function advs() {
@@ -88,7 +88,7 @@ function recapSince(v) {
   // the places decided since: those after the last one this browser could know about are not
   // told apart by time here, so the recap names the latest few
   const fresh = (st.recent || []).slice(-Math.min(4, Math.ceil(acts / 10) + 1));
-  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left.${d.relic ? ` ${d.relic} is yours: set it in a tree in the town.` : ""}` : `Beaten back at ${d.name}. ${d.why || ""}`);
+  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left.${d.relic ? ` ${d.relic} is yours: set it in a tree in the town.` : ""}` : `${d.hp > 0 ? `${d.name} held` : `Beaten back at ${d.name}`}. ${d.why || ""}`);
   const f = st.place?.fight;
   if (f) lines.push(`Now: ${st.place.name}, ${f.Opened ? `push ${f.Opened} of ${st.place.pushes || lane.PUSHES}, ${Math.ceil(f.HP * SHOWN)} health` : "not started"}.`);
   const key = new Set(["out", "fall", "rise", "last", "won", "lost"]);

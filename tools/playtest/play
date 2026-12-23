@@ -1,0 +1,32 @@
+#!/bin/sh
+# Simulated playtests: see README.md.
+#   play start <player> <style> [seed]    a private game server for one player
+#   play <player> turns N | days N | ui   (ui reads a Playwright snippet from stdin)
+#   play stop                             removes every player's server and the browser
+set -e
+cd "$(dirname "$0")/../.."
+dir=.cache/playtest
+case "$1" in
+start)
+  who=${2:?player} style=${3:?style}
+  mkdir -p $dir/shots $dir/prof $dir/ports
+  docker compose run --rm test go build -o $dir/server ./tools/playtest
+  n=8120; while grep -qsx $n $dir/ports/*; do n=$((n + 1)); done
+  rm -rf "$dir/prof/$who"
+  docker run -d --rm --name "aon-play-$who" --network host -u 1000:1000 -v "$PWD:/src" aon-dev \
+    /src/$dir/server -addr 127.0.0.1:$n -name "$who" -style "$style" -seed "${4:-1}" >/dev/null
+  echo $n >"$dir/ports/$who"
+  docker inspect aon-play-browser >/dev/null 2>&1 || docker run -d --rm --init --name aon-play-browser \
+    --network host -u 1000:1000 -e HOME=/tmp -v "$PWD:/src" mcr.microsoft.com/playwright:v1.65.0-noble sleep infinity >/dev/null
+  echo "$who plays on port $n" ;;
+stop)
+  for c in $(docker ps -aq --filter name=^aon-play-); do docker rm -f "$c" >/dev/null; done
+  rm -rf $dir/ports ;;
+*)
+  port=$(cat "$dir/ports/$1" 2>/dev/null) || { echo "no player $1 (play start $1 <style>)"; exit 1; }
+  case "$2" in
+  ui) exec docker exec -i aon-play-browser node /src/tools/playtest/ui.mjs "$port" "$1" ;;
+  turns | days) exec curl -sS -X POST "http://127.0.0.1:$port/play/$2?n=${3:-1}" ;;
+  *) sed -n '2,5p' tools/playtest/play; exit 1 ;;
+  esac ;;
+esac

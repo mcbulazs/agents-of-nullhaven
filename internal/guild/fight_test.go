@@ -151,7 +151,7 @@ func TestFightDecided(t *testing.T) {
 }
 
 // Two sessions at once: each fights its own push against the same enemy with the same health,
-// and the place is decided when the fifth push ends, whoever ends it.
+// and the place is decided when the enemy falls or the fifth push ends, whoever ends it.
 func TestFightTogether(t *testing.T) {
 	f := NewFight(Stats{}, Cruel, 0.5, 7, "")
 	turn := []string{Prompt, Look, Strike, Strike, End}
@@ -176,7 +176,7 @@ func TestFightTogether(t *testing.T) {
 			t.Fatal("never decided")
 		}
 	}
-	if f.Ended != Pushes || len(f.Open) != 0 {
+	if f.Ended > Pushes || f.Ended < Pushes && f.Foe > 0 || len(f.Open) != 0 {
 		t.Errorf("decided with %d pushes ended, %d open", f.Ended, len(f.Open))
 	}
 	for i, n := range pushes {
@@ -187,6 +187,42 @@ func TestFightTogether(t *testing.T) {
 	}
 	if f.Result != "won" {
 		t.Errorf("a weak enemy: %s, foe %.1f", f.Result, f.Foe)
+	}
+}
+
+// Healing mends the gate only while it stands: once beaten it can't get its health back.
+func TestGateStaysBeaten(t *testing.T) {
+	f := NewFight(Stats{"quietHeal": 50}, "", 1, 1, Gate)
+	f.Play("", Prompt, true)
+	f.HP, f.FoeRaw, f.Foe = f.Max/2, 0, 2
+	f.Play("", Quiet, true)
+	if f.Mended != 0 || f.FoeRaw > 0 {
+		t.Errorf("a beaten gate was mended by %f", f.Mended)
+	}
+	if f.Play("", End, true); f.Result != "won" {
+		t.Errorf("beaten, but %q", f.Result)
+	}
+}
+
+// A place is won in the push that beats its enemy, a stronghold with rules too.
+func TestFightEndsWhenBeaten(t *testing.T) {
+	play := func(rules string) *Fight {
+		f := NewFight(Stats{"power": 900, "hp": 2000}, "", 1, 1, rules)
+		for f.Result == "" {
+			for _, k := range []string{Prompt, Look, Strike, End} {
+				f.Play("", k, true)
+				if k == Strike && f.Result != "" {
+					t.Fatal("decided before the push's last blow")
+				}
+			}
+		}
+		return f
+	}
+	if f := play(""); f.Result != "won" || f.Ended != 1 {
+		t.Errorf("a weak enemy: %s after %d pushes", f.Result, f.Ended)
+	}
+	if f := play(Gate); f.Result != "won" || f.Ended != 1 {
+		t.Errorf("the gate: %s after %d pushes", f.Result, f.Ended)
 	}
 }
 
@@ -221,5 +257,28 @@ func TestFightOpenCapped(t *testing.T) {
 	}
 	if len(f.Open) != maxOpen {
 		t.Errorf("%d open", len(f.Open))
+	}
+}
+
+// Every lost place says why, a won one says nothing.
+func TestWhyLost(t *testing.T) {
+	for _, trait := range []string{"", ThickHide} {
+		f := NewFight(Stats{}, trait, 5, 7, "") // far too strong
+		for i := 0; i < 5 && f.Result == ""; i++ {
+			f.Play("a", Prompt, true)
+			f.Play("a", Strike, true)
+			f.Play("a", Strike, false)
+			f.Play("a", End, true)
+		}
+		why := f.Why()
+		if f.Result != "lost" || why == "" || (trait == ThickHide) != strings.Contains(why, "thick hide") {
+			t.Errorf("%q: %s, %q", trait, f.Result, why)
+		}
+	}
+	f := NewFight(Stats{}, "", 0.1, 7, "")
+	f.Play("a", Prompt, true)
+	f.Play("a", End, true)
+	if f.Result != "won" || f.Why() != "" {
+		t.Errorf("%s, %q", f.Result, f.Why())
 	}
 }

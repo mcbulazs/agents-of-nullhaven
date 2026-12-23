@@ -9,7 +9,6 @@ const $ = (id) => document.getElementById(id);
 const cv = $("map"), screen = cv.getContext("2d");
 let g = screen; // what is being drawn on: the screen, or one chunk's picture
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const HOUSE = { smithy: "Smithy", weapons: "Weapon hall", scouts: "Scouts' lodge", infirmary: "Infirmary", tower: "Quiet tower" };
 const TRAIT = { hide: "Thick hide: strikes do little until a weak spot is found", relentless: "Relentless: hits more often", cruel: "Cruel: being knocked down hurts more" };
 const COLOUR = { smithy: "#e0813c", weapons: "#c9cdd6", scouts: "#8fc46a", infirmary: "#e2696a", tower: "#9a8df0" };
 // how a place looks for this guild, in the server's words (guild/odds.go)
@@ -538,13 +537,13 @@ function card(n) {
   if (n.type === "hall") return line("Everything starts here.");
   line(`${LANDS[n.land].name} · danger ${n.danger}`);
   if (n.type === "watchtower") line("Taking it clears the fog in a wide circle around it.");
-  if (n.type === "shrine") line("A shrine.");
   if (n.type === "stronghold") line("A gatekeeper.");
-  line("Reward: " + HOUSE[n.house]);
   if (realm.held.has(n)) return line("Yours.", "div", "do");
   if (n.trait) line("Enemy: " + TRAIT[n.trait]);
   const [colour, words] = ODDS[odds.get(n.id)] || [];
   if (words) line(words, "div", "odds").style.setProperty("--odds", colour);
+  const last = [...recent].reverse().find((d) => d.id === n.id && d.why);
+  if (last) line("Last time: " + last.why);
   if (n === fight) return line("Your adventurers are fighting here.", "div", "do");
   if (n === target) return line("Your adventurers are on their way here.", "div", "do");
   if (n === pinned) return buttons(n, "Fight here");
@@ -574,7 +573,7 @@ function gateCard(n, gate, line) {
   const can = realm.seen.has(n) && !gate.wins && n !== fight && n !== target;
   if (n === fight) line("Your adventurers are fighting here.", "div", "do");
   else if (n === target) line("Your adventurers are on their way here.", "div", "do");
-  else if (gate.wins) line(`Beaten back. Win ${gate.wins === 1 ? "one more place" : gate.wins + " more places"} before the next try.`, "div", "do");
+  else if (gate.wins) line(`You lost here. Win ${gate.wins === 1 ? "one more place" : gate.wins + " more places"} before the next try.`, "div", "do");
   else if (!realm.seen.has(n)) line("Still in the fog: take the places on the way to reach it.", "div", "do");
   else if (n !== pinned) line("Nobody goes there unless you say so. Click to decide.", "div", "do");
   if (n === pinned) buttons(n, can ? (realm.open(n) ? "Storm the gate" : "March there and storm it") : "");
