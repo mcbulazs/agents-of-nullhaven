@@ -30,7 +30,7 @@ for (let i = 0; i < 2; i++) await post("/guild/debug/levels");
 await town();
 check(/10 points to spend/.test(await text("#spend")), "level 11: ten points to spend");
 await page.click("#spend");
-const node = async (id) => { await page.click(`#tree g[data-id="${id}"]`); };
+const node = async (id) => { await page.click(`#tree g[data-id="${id}"] .hit`); };
 await node("u_smithy"); await page.keyboard.press("Escape");
 check(/plan not saved/.test(await text("#spend")), "an unsaved plan is kept and shown");
 await page.click("#spend"); await page.click("#save");

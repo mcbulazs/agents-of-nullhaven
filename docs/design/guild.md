@@ -152,6 +152,90 @@ What the check found:
 - Hand tuning is slow (a run takes 9 minutes); the real trees need an automatic tuner like the
   battle prototype's `check.js tune`.
 
+### 3.3 Progression, second round (2026-12-23)
+
+**Why:** only XP grew, and it only gave tree points. Shrines, strongholds and a place's house paid
+nothing, gold only paid for giving nodes back, and the test trees (74 nodes) run out, after which
+all guilds are the same. Buildings that act on the economy (more gold, more XP) were turned away:
+they make Claude fuel. A building acts on what adventurers do.
+
+**Decided (the user): buildings grow from what Claude does.** Every turn gives the same total growth,
+split by what happened in it. A building's level opens the deeper parts of its tree; points are
+still spent anywhere.
+
+| Claude | Grows |
+|---|---|
+| reads, searches | Scouts' lodge |
+| edits, runs things, sends subagents | Weapon hall |
+| answers without tools | Quiet tower |
+| gets going again after a failure | Infirmary |
+| finishes a place, whatever the mix | Smithy |
+
+**Fitted on real turns (Claude's choices, to be judged):** only a turn without tools grows the tower
+(counting every turn's answer gave it over half of everything); a turn with a recovery gives half
+its growth to the Infirmary, as recoveries are rare; level n costs 4 × n turns' worth.
+
+**Rings (OK'd by the user, 2026-12-23):** a building's tree opens its second ring at level 3, the
+third at 8, the outer at 15.
+
+**Proposed by Claude, not decided** (rethought in `progression-ideas.md`):
+
+- **Endless:** building levels have no end, and each adds a little to what the building is about, so
+  growth goes on after a tree is full.
+- **Shrines:** while the guild fights near one it holds, a building of the player's choice grows twice as fast.
+- **Strongholds:** each gives a rare node to place in a tree; the same one again raises its rank.
+- **The long goal is distance:** the furthest stronghold held is the guild's rank.
+- **Gold stays small:** respec only.
+
+Later, on top: deeds and staff; landmarks that ask for something.
+
+### 3.4 The real trees (built 2026-12-23 on the branch `progression`, not deployed)
+
+The user: "make good nodes, not just generic ones, give options to cool combos." 334 nodes: the
+town hall (30) and five houses of about 60 in four rings, 24 of them keystones with a price. Data and
+rules in `proto/battle/js/trees.js` and `guildfight.js`, ported to Go; how to check and tune them
+is in `proto/battle/README.md`.
+
+**How they combine:** the fight has a few shared things that one node makes and another spends: weak
+spots, the row of strikes, calm, the barrier, wounds, low or full health, allies, the riposte. Some
+nodes turn one into another, across buildings:
+
+- *Briar mail* (Smithy): what thorns do stays as a wound → *Where it hurts* (Scouts): a wounded enemy
+  starts every push with a weak spot known → *Aimed at the gap* (Weapon hall): strikes on a weak
+  spot count double in the row → *Never stand still*: a row of three raises a barrier → *Hedge of
+  shields* (Smithy): thorns also answer what a barrier stops.
+- *Answer in kind* (Smithy): a blow taken leaves you calm → *Still water*, *Deep breath* (Tower).
+- *Death's door* (Infirmary: always counts as below half health) with *The living wall* (Smithy: what
+  armour and barriers stop hits the enemy) or *Red feast*.
+
+**What the checks say** (made-up Claudes, not real play):
+
+- At 25 points the six kinds of Claude grow guilds that lean on four different buildings, and each one's best
+  wins 63–89%. A guild made for one kind often does badly with another.
+- 95 pairs of big nodes do clearly more together than apart, 60 of them across two buildings; 74 of 123
+  big nodes have such a partner.
+- **Failing never pays,** against any single enemy (`failcheck.mjs`). It did until now, in the live fight
+  too: with no nodes, one failed call added to every push took wins against an enemy without a trait from 72%
+  to 91%. An average over the traits had hidden it, since Cruel enemies punish falls so hard. Now getting back up in
+  anger is worth less than the health the fall costs, and nodes about falling only give back what a fall takes.
+- **Idle and parallel sessions give nothing** (`sessions_test.go`). In the first version of these trees a few sessions
+  that only sent a prompt made some guilds win nearly always; found in review, before anyone played it.
+
+**Still off:**
+
+- **The Smithy is the easy start and a dead end.** For ordinary days it is the best first 25 points, but a
+  guild that puts 48 of 50 there wins 3% against an enemy another guild beats 80% of the time. The page doesn't warn of it.
+- A Claude that fails often starts 8 to 10 points of wins behind the others without nodes.
+- Past about 80 points the Infirmary's health nodes are in every guild (about a year of play away).
+
+**Claude's choices, to be judged:** growth counts before a building is opened; a turn with only other
+tools is split between Scouts and Weapon hall; a stored guild whose nodes no longer fit keeps its Town hall nodes and gets the rest
+back, free; a house's picture on the map now follows its level, not its points; health is shown ten times
+bigger (1,000) with the rules unchanged; *Far riders* and *Cartographers* really change the map's sight.
+
+**Found on the way:** the fixtures the Go fight was tested against held only empty guilds since
+phase 1a, so the port had never been checked with nodes. Fixed, with a test that keeps them full.
+
 ## 4 · Out there
 
 - You set a route on the map (4.1), and each place shows which house its reward is for.
@@ -292,9 +376,10 @@ and almost every time Claude got going again before the turn ended.
 
 ## 7 · Rule check
 
-- **Never a reason to work differently:** turn size, number of sessions and session age give nothing.
-  *Strain:* a turn that suits the houses goes a little better. Places are tuned against the player's
-  own usual mix, and a failure must cost on average what getting back up gives.
+- **Never pay for volume or worse work** (the user, 2026-12-23, loosening "never a reason to work
+  differently"): turn size, number of sessions and session age give nothing, and failing on purpose
+  never pays. Turns may suit some buildings better than others, and the game may ask for something
+  specific. No Claude may be hopeless, but win rates needn't be equal.
 - **Zero agent tokens:** background hooks only, nothing in Claude's context.
 - **Never a tracker:** the live view, the ledger and the guild book are on the owner's page only.
   Colleagues see houses and staff.

@@ -13,7 +13,7 @@ const HOUSE = { smithy: "Smithy", weapons: "Weapon hall", scouts: "Scouts' lodge
 const TRAIT = { hide: "Thick hide: strikes do little until a weak spot is found", relentless: "Relentless: hits more often", cruel: "Cruel: being knocked down hurts more" };
 const COLOUR = { smithy: "#e0813c", weapons: "#c9cdd6", scouts: "#8fc46a", infirmary: "#e2696a", tower: "#9a8df0" };
 const STEP = 200; // ms per step when a tower clears the fog
-const RADIUS = 450, SIGHT = 2; // the server's (internal/guild Radius, Sight)
+const RADIUS = 450, SIGHT = 2; // before the server says what the guild sees (guild.State.Sees)
 
 let patched = null; // the closed-in patches, worked out again after each change
 let world = null, realm = null, target = null, fight = null, hover = null, onPick = () => {};
@@ -65,7 +65,7 @@ export function show(view, pick) {
   const st = view.state, now = performance.now(), first = !world;
   world = new StoredWorld(st.seed, view.chunks);
   if (!world.hall) return;
-  realm = new Realm(world, RADIUS, SIGHT);
+  realm = new Realm(world, view.radius || RADIUS, view.sight || SIGHT);
   for (const id of st.held || []) { const n = world.nodes.get(id); if (n) realm.take(n); }
   let last = 0;
   for (const n of realm.held) if (!won.has(n.id)) won.set(n.id, first || still ? 0 : now);

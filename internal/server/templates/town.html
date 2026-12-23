@@ -26,6 +26,14 @@
   .treebox { position: relative; display: flex; flex-direction: column; min-height: 0; }
   .treetabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; } .treetabs button.locked { opacity: .6; } .treetabs b { color: #fff; margin-left: 5px; }
   #tree { flex: 1; min-height: 0; width: 100%; display: block; background: radial-gradient(#143d49, #08161c 75%); touch-action: manipulation; }
+  .treebox { --z: 40px; } #tzoom { position: absolute; right: 14px; bottom: 120px; display: grid; gap: 5px; } #tzoom button { width: var(--z); min-height: var(--z); padding: 0; font-size: 20px; }
+  #tree { cursor: grab; touch-action: none; user-select: none; } #tree:active { cursor: grabbing; }
+  .gbar { height: 10px; border: 1px solid #c4923a; background: #08161c; margin: 6px 0; } .gbar i { display: block; height: 100%; background: linear-gradient(#ffe08a, #c4923a); }
+  #tree text { font-family: "Alegreya", serif; paint-order: stroke; stroke: #08161c; stroke-width: calc(var(--u, 1) * 3px); font-size: calc(var(--u, 1) * 14px); dominant-baseline: hanging; pointer-events: none; }
+  #tree .ring { font-family: var(--fell); font-size: calc(var(--u, 1) * 17px); dominant-baseline: auto; } #tree .k { font-weight: 700; }
+  #tree[data-far="1"] .name.n, #tree[data-far="2"] .name.n, #tree[data-far="2"] .name.u { display: none; }
+  .finder { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; } .finder input { flex: 1; min-width: 0; max-width: 340px; min-height: 36px; padding: 2px 10px; font: inherit; color: #fff2c0; background: #08161c; border: 1px solid #c4923a; }
+  .hits { font-style: normal; background: #ffe9a0; color: #2a1c0c; border-radius: 9px; padding: 0 6px; margin-left: 5px; }
   .hint { font-size: calc(var(--f) * .92); margin-top: 4px; }
   .tools2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; } .plan { margin-right: auto; } .plan b { color: #9fd8ff; }
   .col { display: flex; flex-direction: column; gap: calc(4 * var(--p)); min-height: 0; overflow: auto; } .col ul { padding-left: 18px; }
@@ -55,7 +63,9 @@
 <div id="upgrades" role="dialog" aria-label="Upgrades" hidden><div class="grid">
   <section class="box treebox">
     <div class="treetabs" id="tabs" role="tablist"></div>
+    <div class="finder"><input id="find" type="search" placeholder="Find: weak spot, barrier, last blow…" aria-label="Find nodes by name or by what they do" autocomplete="off"><span id="found" class="dim" role="status"></span></div>
     <svg id="tree" viewBox="-260 -340 520 460" aria-label="The building's tree"></svg>
+    <div id="tzoom"><button id="tin" type="button" aria-label="Closer">+</button><button id="tout" type="button" aria-label="Farther">−</button><button id="tall" type="button" aria-label="The whole tree">⌂</button></div>
     <div class="paper" id="tip" hidden></div>
     <div class="tools2">
       <span class="plan" id="plan"></span>
@@ -65,6 +75,11 @@
     <p id="note" role="status"></p>
   </section>
   <div class="col">
+    <section class="box" id="growth" hidden>
+      <h3 id="glevel"></h3>
+      <div class="gbar"><i id="gfill"></i></div>
+      <p class="hint dim" id="gtext"></p>
+    </section>
     <section class="box">
       <h3>Points</h3>
       <div><span id="pts">…</span> <span id="ptsof" class="dim"></span></div>

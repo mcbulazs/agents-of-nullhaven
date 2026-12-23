@@ -179,7 +179,7 @@ func TestGuildTrees(t *testing.T) {
 		t.Error("a node with no points")
 	}
 	st.Level, st.Gold = 4, 3
-	if err := st.SaveTrees([]string{"h1", "u_smithy", "s1"}); err != nil || st.Points() != 0 || st.Stats()["hp"] != 9 {
+	if err := st.SaveTrees([]string{"h1", "u_smithy", "s1"}); err != nil || st.Points() != 0 || st.Stats()["hp"] != TheTrees.Node("h1").FX["hp"]+TheTrees.Node("s1").FX["hp"] {
 		t.Fatalf("%v, points %d, stats %v", err, st.Points(), st.Stats())
 	}
 	if err := st.SaveTrees([]string{"h1", "s1"}); !errors.Is(err, ErrTrees) {

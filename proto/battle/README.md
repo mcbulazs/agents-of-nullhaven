@@ -111,21 +111,22 @@ cd ~/.claude && cp settings.json settings.json.bak-live-end && jq '.hooks |= (ma
 cd ~/Projects/agents-of-nullhaven && docker compose --profile proto rm -sf live
 ```
 
-## The trees test (2026-12-22)
+## The trees (since 2026-12-23 the game's own)
 
-`trees.html`, `js/trees.js` (the trees: town hall plus five houses, a node is one point),
-`js/guildfight.js` (the live test's fight driven by the trees' stats, an enemy strength, made-up
-Claudes) and `js/treepage.js` (the page): does a passive tree per building give different builds
-for different Claudes? Design in `docs/design/guild.md` 3.1. Nothing is saved; `pushes.js` and the
-live test are untouched.
+`js/trees.js` (334 nodes: the town hall and five houses in four rings), `js/guildfight.js` (the
+fight they change, and the made-up Claudes) and `js/treesearch.js` (growing guilds) are what the
+game's trees are made, checked and tuned with; the game has a byte copy of `trees.js` and a Go port
+of the fight. Design in `docs/design/guild.md` 3.4. `trees.html` is the first test's page; it still
+opens, but look at the trees in the game (`tools/guilddemo`), which has rings, zoom and search.
 
 ```bash
-docker compose run --rm -e N=80 -e BUDGETS=8,16,24 protocheck node treecheck.js   # ~9 min
+docker compose run --rm protocheck node treecheck.js              # are they any good (~10 min; BUDGETS=25 PAIRS=0 is quicker)
+docker compose run --rm protocheck node treetune.mjs              # what every node is worth (ROUNDS=6 also tunes: tuned.json)
+docker compose run --rm protocheck node failcheck.mjs             # failing never pays, one enemy at a time (~1 min)
+docker compose run --rm protocheck node housetune.mjs             # balances whole buildings (~5 min; prints scales)
+docker compose run --rm protocheck node gatecheck.mjs             # a stronghold with rules, on paper (~3 min)
 docker compose run --rm protocheck node fairtune.mjs              # no points: every Claude within 10 points (seconds)
-docker compose run --rm -e TUNE=1 protocheck node fairtune.mjs    # search the fight's knobs for that
+# after changing trees.js or guildfight.js:
+cp proto/battle/js/trees.js internal/guildui/static/trees.js
+docker compose run --rm protocheck sh -c 'node ../../internal/guild/gen-trees.mjs && node ../../internal/guild/testdata/gen-fight.mjs'
 ```
-
-`treecheck.js` grows a guild for each made-up Claude one node (or a short path to a big node) at a
-time, against an enemy that grows with it, and checks that the Claudes lean on different houses,
-that each Claude's build suits it better than the others' do, and that their best builds are about
-as strong. `../../tools/shot/proto-trees.mjs` is the page's smoke test.

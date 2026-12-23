@@ -55,8 +55,11 @@ from the transcripts on your disk: a local tool for looking at your own days. Th
 
 The server keeps no list of the actions: it plays each one into your guild's current fight. What
 it keeps: your guild (houses, map, the open place's last few hundred beats, without times); for
-each hashed session a name, a count of pushes, and when it was first and last seen (the gap
-before an action is played as thinking, and sessions gone a month are forgotten); when each of
+each hashed session a name, a count of pushes, when it was first and last seen, and while its turn
+is open how many reads, edits or runs and other actions it has had and whether one failed (the gap
+before an action is played as thinking, and sessions gone a month are forgotten); how far each of your
+buildings has grown, a running total of what your turns were (reading, working, without tools,
+getting going again after a failure), without times; when each of
 the last 20 places was decided; and daily totals (places, pushes, falls, actions) for 60 days. For each of your computers it keeps
 the day it was last heard from (the day only), shown on your account page.
 Nobody but you sees it: there is no page, list or command that shows anyone how much or when

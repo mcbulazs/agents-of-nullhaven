@@ -62,7 +62,9 @@ type State struct {
 	Adventurers map[string]*Adventurer `json:"adventurers"`
 	Recent      []Decided              `json:"recent"`
 	Tally       Tally                  `json:"tally"`
-	Town        map[string]Standing    `json:"town,omitempty"` // building → where it stands (town.go)
+	Town        map[string]Standing    `json:"town,omitempty"`     // building → where it stands (town.go)
+	Returned    int                    `json:"returned,omitempty"` // points new trees gave back, until the next build is saved
+	Growth      map[string]float64     `json:"growth,omitempty"`   // building → how far it has grown (growth.go)
 }
 
 // AtPlace is the place being fought.
@@ -82,6 +84,7 @@ type Adventurer struct {
 	Last   time.Time `json:"last"`
 	Pushes int       `json:"pushes"`
 	InTurn bool      `json:"inTurn,omitempty"` // between its prompt and its end
+	Mix    Mix       `json:"mix"`              // what this turn has held so far (growth.go)
 }
 
 // Decided is a place won or lost.
@@ -115,7 +118,16 @@ func (st *State) Points() int { return st.Level - 1 - len(st.Taken) }
 func (st *State) Stats() Stats { return TheTrees.Stats(st.Taken) }
 
 // Realm is what the guild holds and sees of its world.
-func (st *State) Realm(w *World) *Realm { return NewRealm(w, Radius, Sight, st.Held) }
+func (st *State) Realm(w *World) *Realm {
+	radius, sight := st.Sees()
+	return NewRealm(w, radius, sight, st.Held)
+}
+
+// Sees is how far a watchtower and the guild itself see, with what its trees add.
+func (st *State) Sees() (radius float64, sight int) {
+	s := st.Stats()
+	return Radius * (1 + s.pct("towers")), Sight + int(s["sight"])
+}
 
 // Outcome is what an event did.
 type Outcome struct {
@@ -123,6 +135,7 @@ type Outcome struct {
 	New     bool     // a new adventurer arrived
 	Decided *Decided // the place was decided
 	Next    *AtPlace // and the guild moved on
+	Grew    []Grew   // buildings that gained a level
 }
 
 // Event plays one action of an adventurer (a hashed session id) on the open place. world gives
@@ -168,6 +181,15 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 	}
 	a.Last = now
 	a.InTurn = kind != End
+	switch kind {
+	case Prompt:
+		// a turn that was interrupted goes on with the next prompt; one that ended starts over
+	case End:
+		out.Grew = st.grow(a.Mix.split())
+		a.Mix = Mix{}
+	default:
+		a.Mix.add(kind, ok)
+	}
 	st.Tally.Events++
 	out.Beats = append(out.Beats, f.Play(adv, kind, ok)...)
 	for _, b := range out.Beats {
@@ -191,6 +213,7 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		return out, err
 	}
 	out.Decided = st.decide(w, now)
+	out.Grew = append(out.Grew, st.grow(map[string]float64{"smithy": 1})...)
 	out.Next = st.moveOn(w) // nil: nowhere to go yet; the next action tries again
 	return out, nil
 }
@@ -326,6 +349,12 @@ func (st *State) SaveTrees(taken []string) error {
 	if !TheTrees.Valid(taken) || len(taken) > st.Level-1 {
 		return ErrTrees
 	}
+	for _, id := range taken {
+		if !st.Grown(id) {
+			n := TheTrees.Node(id)
+			return fmt.Errorf("%w: %s opens when the %s reaches level %d", ErrTrees, n.Name, TheTrees.Trees[n.Tree].Name, Rings[n.Ring])
+		}
+	}
 	cost := 0
 	for _, id := range st.Taken {
 		if !slices.Contains(taken, id) {
@@ -337,8 +366,34 @@ func (st *State) SaveTrees(taken []string) error {
 	}
 	st.Gold -= cost
 	st.Taken = slices.Clone(taken)
+	st.Returned = 0
 	st.tidyTown()
 	return nil
+}
+
+// Renew makes a stored guild fit today's trees. If its build has nodes that are gone, moved to a
+// ring that isn't open or no longer hang together, the points in the houses come back, free, to be
+// spent again. What still fits in the town hall stays, so the buildings it opened keep standing.
+func (st *State) Renew() {
+	ok := TheTrees.Valid(st.Taken)
+	for _, id := range st.Taken {
+		ok = ok && st.Grown(id)
+	}
+	if ok {
+		return
+	}
+	var hall []string
+	for _, id := range st.Taken {
+		if n := TheTrees.Node(id); n != nil && n.Tree == "hall" {
+			hall = append(hall, id)
+		}
+	}
+	if !TheTrees.Valid(hall) {
+		hall = nil
+	}
+	st.Returned += len(st.Taken) - len(hall)
+	st.Taken = hall
+	st.tidyTown()
 }
 
 var advFirst = []string{"Maren", "Tobin", "Elske", "Rurik", "Ansel", "Brida", "Corwin", "Dagny", "Edric", "Fenna",

@@ -10,14 +10,14 @@ const r4 = (x) => Math.round(x * 1e4) / 1e4;
 const out = {
   fx: FX, order: ORDER,
   trees: Object.fromEntries(ORDER.map((t) => [t, { name: TREES[t].name, text: TREES[t].text, unlock: TREES[t].unlock || "" }])),
-  nodes: [...NODES.values()].map((n) => ({ id: n.id, tree: n.tree, kind: n.kind, name: n.name, fx: n.fx, x: r4(n.x), y: r4(n.y), orbit: n.orbit, links: [...n.links].sort() })),
+  nodes: [...NODES.values()].map((n) => ({ id: n.id, tree: n.tree, kind: n.kind, name: n.name, fx: n.fx, x: r4(n.x), y: r4(n.y), orbit: n.orbit, ring: n.ring, links: [...n.links].sort() })),
 };
 writeFileSync(new URL("trees.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
 
 const r = rng(7), check = [];
 for (let i = 0; i < 60; i++) {
   let taken = [];
-  const pts = Math.floor(r() * 50);
+  const pts = Math.floor(r() * 90);
   while (taken.length < pts) { const fr = [...frontier(taken)]; if (!fr.length) break; taken = [...taken, fr[Math.floor(r() * fr.length)]]; }
   const s = stats(taken);
   for (const k in s) s[k] = r4(s[k]);

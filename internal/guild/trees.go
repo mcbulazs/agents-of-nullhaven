@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// The buildings' trees (docs/design/guild.md 3.1): the town hall and five houses, a node is one
+// The buildings' trees (docs/design/guild.md 3.4): the town hall and five houses, a node is one
 // point. trees.json is written from the trees test (gen-trees.mjs); the server only reads it.
 
 //go:embed trees.json
@@ -15,15 +15,16 @@ var treesJSON []byte
 // Node is one point in a tree. Kind: r root (free), s small, n notable, k keystone, u unlock
 // (opens a house; its root then comes free).
 type Node struct {
-	ID    string         `json:"id"`
-	Tree  string         `json:"tree"`
-	Kind  string         `json:"kind"`
-	Name  string         `json:"name"`
-	FX    map[string]any `json:"fx"` // numbers the fight reads; strings ("map") are for later
-	X     float64        `json:"x"`
-	Y     float64        `json:"y"`
-	Orbit any            `json:"orbit"`
-	Links []string       `json:"links"` // both ways
+	ID    string             `json:"id"`
+	Tree  string             `json:"tree"`
+	Kind  string             `json:"kind"`
+	Name  string             `json:"name"`
+	FX    map[string]float64 `json:"fx"` // numbers the fight reads
+	X     float64            `json:"x"`
+	Y     float64            `json:"y"`
+	Orbit any                `json:"orbit"`
+	Ring  int                `json:"ring"`  // 0-3; opens with the building's level (growth.go)
+	Links []string           `json:"links"` // both ways
 }
 
 // Tree is one building.
@@ -133,9 +134,7 @@ func (t *Trees) Stats(taken []string) Stats {
 	s := Stats{}
 	for id := range t.Held(taken) {
 		for k, v := range t.byID[id].FX {
-			if f, ok := v.(float64); ok {
-				s[k] += f
-			}
+			s[k] += v
 		}
 	}
 	return s

@@ -1,7 +1,7 @@
 // The town's map (docs/design/guild.md 3.1): one big picture that is put together on a hidden canvas after every
 // change and shown through a window you drag. It only draws and says what was clicked; town.js decides the rest.
 // art/town/ is written by proto/town3d/to_game.py.
-import { TREES, NODES } from "./trees.js";
+import { TREES, NODES, RINGS } from "./trees.js";
 
 const ART = new URL("./art/town/", import.meta.url), $ = (id) => document.getElementById(id);
 export const ROOM = { S: "small", M: "medium", L: "large" };
@@ -12,13 +12,14 @@ export const pic = (name) => new URL(name + ".png", ART).href;
 
 /** Points spent in a building's own tree. */
 export const spent = (kind, taken) => taken.filter((id) => NODES.get(id)?.tree === kind).length;
-/** Which of its three pictures a building wears (1, 3 or 5): by the points in its tree, or without a tree by the guild's level. */
-export function stage(kind, taken, level) {
-  const [n, two, three] = kind === "hall" ? [spent(kind, taken), 5, 10] : TREES[kind] ? [spent(kind, taken), 3, 6] : [level, 10, 20];
+/** Which of its three pictures a building wears (1, 3 or 5): a house by how far it has grown (as its second and third
+ *  ring open), the hall by the points in its tree, one without a tree by the guild's level. */
+export function stage(kind, taken, level, grown = {}) {
+  const [n, two, three] = kind === "hall" ? [spent(kind, taken), 5, 10] : TREES[kind] ? [grown[kind] || 0, RINGS[1], RINGS[2]] : [level, 10, 20];
   return n >= three ? 5 : n >= two ? 3 : 1;
 }
 
-/** town: { level, taken, built: {kind: {plot, turned}} }. onPick(kind or null), onPlot(plot id). */
+/** town: { level, taken, built: {kind: {plot, turned}}, grown: {kind: level} }. onPick(kind or null), onPlot(plot id). */
 export async function townMap({ onPick, onPlot }) {
   const res = await fetch(new URL("town.json", ART)); if (!res.ok) throw new Error(res.status);
   const T = await res.json(), scene = $("town"), map = $("tmap"), marks = $("marks"), card = $("card"), view = map.getContext("2d");
@@ -26,7 +27,7 @@ export async function townMap({ onPick, onPlot }) {
   for (const c of [world, shade]) { c.width = T.w; c.height = T.h; }
   const g = world.getContext("2d"), s = shade.getContext("2d"), art = new Map();
   const hall = T.plots.find((p) => p.hall), byID = new Map(T.plots.map((p) => [p.id, p]));
-  let town = { level: 1, taken: [], built: {} }, placing = null, chosen = null, zoom = innerWidth < 760 ? 1 : 2, asked = 0, turn = 0;
+  let town = { level: 1, taken: [], built: {}, grown: {} }, placing = null, chosen = null, zoom = innerWidth < 760 ? 1 : 2, asked = 0, turn = 0;
   // on a wide window the list covers the left of the map: the middle is what's left beside it
   const covered = () => (innerWidth > 760 ? $("side").offsetWidth + $("side").offsetLeft : 0), centre = (x, y) => ({ x: x - covered() / 2 / zoom, y });
   let cam = centre(T.c[0], T.c[1] - 40);
@@ -36,7 +37,7 @@ export async function townMap({ onPick, onPlot }) {
   const standing = () => KINDS.flatMap((kind) => { const b = town.built[kind], p = kind === "hall" ? hall : byID.get(b?.plot); return p && open(p) ? [{ kind, p, turned: !!b?.turned }] : []; });
   const free = () => { const used = new Set(standing().map((b) => b.p)); return T.plots.filter((p) => open(p) && !p.hall && !used.has(p)); };
   // which way a building looks: as its plot does, unless it was turned
-  const side = (b) => (b.p.side === "b") !== b.turned ? "b" : "a", sprite = (b) => b.kind + stage(b.kind, town.taken, town.level) + (side(b) === "b" ? "b" : "");
+  const side = (b) => (b.p.side === "b") !== b.turned ? "b" : "a", sprite = (b) => b.kind + stage(b.kind, town.taken, town.level, town.grown) + (side(b) === "b" ? "b" : "");
   const stands = (b) => { const q = T.need[b.kind][side(b)]; return [Math.round(b.p.x - (q[0] + q[2]) / 2), Math.round(b.p.y - q[3])]; };
 
   // --- the picture ---

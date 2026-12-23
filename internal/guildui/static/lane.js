@@ -5,6 +5,7 @@
 import { W, H, GROUND, HERO_X, FOE_X, along, scale, view, vg, art, g, imgs, S, sfx, mute, canvasOf, sheet, draw, backdrop, cover, nullEdge, digits, icon } from "./stage.js";
 import { classOf, faceOf, figure, lookOf, picture } from "./figures.js";
 import { FRAMES } from "./look.js";
+import { SHOWN } from "./trees.js"; // health is shown bigger than the rules count it
 
 const $ = (id) => document.getElementById(id), rand = Math.random;
 export const PUSHES = 5;
@@ -33,13 +34,14 @@ const SAY = {
   strike: () => `${who()} ${{ fighter: "strikes", archer: "shoots", mage: "casts" }[cls()]}.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => "The enemy hits back.",
   fall: () => `${who()} is knocked down!`, stumble: () => `${who()} tries to get up, and slips.`, rise: () => `${who()} is back up, and angry.`,
   second: () => "A second wind.", last: () => `${who()} lands the last blow of this push.`, rest: () => "A short rest.",
+  echo: () => "The blow rings on.", bleed: () => "The enemy bleeds from its wounds.", shatter: () => "The barrier bursts in the enemy's face.",
   home: () => `${who()} rests until that Claude's next turn.`,
   won: () => `${cur.name} is taken!`, lost: () => `Beaten back. ${cur.name} stays with the enemy.`,
 };
-const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, home: 700, won: 3000, lost: 3000 };
+const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, echo: 600, bleed: 700, shatter: 600, home: 700, won: 3000, lost: 3000 };
 
 const sparks = (x, y, n, c, dir = -1) => { for (let i = 0; i < n; i++) { const a = rand() * 2 - 1, v = 60 + rand() * 140; fx.sparks.push({ x, y, vx: dir * v * (0.4 + rand() * 0.6), vy: a * v - 40, t: 0, life: 0.2 + rand() * 0.25, c: c[i % c.length] }); } };
-const num = (n, x, y, colour, s = 3) => { if (Math.round(n) > 0) fx.nums.push({ text: String(Math.round(n)), x: x + (rand() - 0.5) * 12, y, t: 0, colour, s }); };
+const num = (n, x, y, colour, s = 3) => { if (Math.round(n * SHOWN) > 0) fx.nums.push({ text: String(Math.round(n * SHOWN)), x: x + (rand() - 0.5) * 12, y, t: 0, colour, s }); };
 const anim = (o, a) => { o.anim = a; o.at = 0; };
 const later = []; // {t, f}: small delays inside a beat, on the fight's own clock
 const after = (t, f) => later.push({ t, f });
@@ -107,6 +109,9 @@ const DO = {
   rise(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Back up!"); },
   second(b) { hero.wantDown = false; hero.x = 60; fx.aura = 0.9; hero.glow = 1; num(b.n, along(60), GROUND - 122, "#9fe67a"); sfx("nova"); banner("Second wind!"); show(b); },
   rest(b) { num(b.n, along(0), GROUND - 122, "#9fe67a"); sfx("pop"); },
+  echo(b) { anim(foe, "hurt"); foe.kb += 6; sparks(FOE_X - 22, GROUND - 84, 12, ["#bfe8ff", "#ffffff"]); num(b.n, FOE_X + 8, GROUND - 124, "#bfe8ff"); sfx("hit"); show(b); },
+  bleed(b) { anim(foe, "hurt"); sparks(FOE_X - 10, GROUND - 70, 10, ["#c8302a", "#ff8070"], 1); num(b.n, FOE_X - 4, GROUND - 100, "#ff8070"); sfx("hurt"); show(b); },
+  shatter(b) { anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(b.n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
   won() { foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
   lost() { hero.wantDown = true; banner("Beaten back", 2600); sfx("defeat"); },
@@ -142,7 +147,7 @@ const face = (id, file) => { const src = picture("face-" + file); if ($(id).src 
 function plates() {
   const [art, kind] = foeOf();
   text("pname", names[cur.adv] || "Your adventurers"); portrait();
-  text("hsub", `${Math.ceil(cur.hp)} / ${Math.round(cur.max)}`); $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < 40);
+  text("hsub", `${Math.ceil(cur.hp * SHOWN)} / ${Math.round(cur.max * SHOWN)}`); $("hhp").style.width = (100 * cur.hp) / cur.max + "%"; $("hhp").classList.toggle("low", cur.hp < cur.max / 2);
   text("fname", cur.name || "…"); text("ename", kind); face("fface", art);
   text("fsub", cur.foe > 0 && cur.foe <= cur.foeMax * 0.02 ? "On its last legs" : TRAITS[cur.trait] || "No trait");
   $("fhp").style.width = Math.max(0, (100 * cur.foe) / cur.foeMax) + "%";

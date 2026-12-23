@@ -51,7 +51,10 @@ func (s *Server) postGuildDebugReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-const debugLevels = 5
+const (
+	debugLevels = 5
+	debugGrowth = 3 // levels every building gains with them
+)
 
 // postGuildDebugLevels gives the guild five levels at once (to see the town grow and its trees
 // fill); open pages load again.
@@ -62,6 +65,12 @@ func (s *Server) postGuildDebugLevels(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, _ func() (*guild.World, error)) error {
 		st.Level += debugLevels
+		if st.Growth == nil {
+			st.Growth = map[string]float64{}
+		}
+		for t, b := range st.Buildings() { // the buildings grow along, so the outer rings can be seen
+			st.Growth[t] = guild.GrowthFor(b.Level + debugGrowth)
+		}
 		return nil
 	})
 	if err != nil {

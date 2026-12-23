@@ -54,6 +54,29 @@ func same(a, b []any) bool {
 	return true
 }
 
+// The fixtures hold guilds with nodes: for a while they were all empty by a mistake in
+// gen-fight.mjs, and the test below proved nothing about the trees (2026-12-23).
+func TestFixturesHoldEffects(t *testing.T) {
+	seen, full := map[string]bool{}, 0
+	fights := loadFights(t)
+	for _, fx := range fights {
+		for k, v := range fx.Stats {
+			seen[k] = seen[k] || v != 0
+		}
+		if len(fx.Stats) > 5 {
+			full++
+		}
+	}
+	for k := range TheTrees.FX {
+		if !seen[k] {
+			t.Errorf("no fixture plays %q", k)
+		}
+	}
+	if full < len(fights)/2 {
+		t.Errorf("only %d of %d guilds have nodes", full, len(fights))
+	}
+}
+
 // The Go fight plays every fixture place beat for beat like the JS rules.
 func TestFightMatchesJS(t *testing.T) {
 	for i, fx := range loadFights(t) {

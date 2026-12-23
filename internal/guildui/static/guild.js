@@ -4,6 +4,7 @@
 import * as lane from "./lane.js";
 import * as map from "./guildmap.js";
 import { side, many } from "./side.js";
+import { SHOWN } from "./trees.js"; // health is shown bigger than the rules count it
 import { standing } from "./figures.js";
 
 const $ = (id) => document.getElementById(id);
@@ -54,7 +55,7 @@ function past() {
   const recent = [...(view.state.recent || [])].reverse();
   $("past").replaceChildren(...(recent.length ? recent.map((d) => row(d.won ? "won" : "lost", el("b", d.name),
     el("span", d.levels ? (d.levels > 1 ? `${d.levels} new levels!` : "A new level!") : `${d.xp} XP, ${d.gold} gold`),
-    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp))} health left` : "Beaten back, it stays with the enemy")))
+    el("span", d.won ? `Taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left` : "Beaten back, it stays with the enemy")))
     : [row("empty", "None yet. Five turns of your Claude sessions decide one.")]));
 }
 
@@ -84,9 +85,9 @@ function recapSince(v) {
   // the places decided since: those after the last one this browser could know about are not
   // told apart by time here, so the recap names the latest few
   const fresh = (st.recent || []).slice(-Math.min(4, Math.ceil(acts / 10) + 1));
-  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp))} health left.` : `Beaten back at ${d.name}.`);
+  for (const d of fresh.reverse()) lines.push(d.won ? `${d.name} taken with ${Math.max(1, Math.ceil(d.hp * SHOWN))} health left.` : `Beaten back at ${d.name}.`);
   const f = st.place?.fight;
-  if (f) lines.push(`Now: ${st.place.name}, ${f.Opened ? `push ${f.Opened} of ${lane.PUSHES}, ${Math.ceil(f.HP)} health` : "not started"}.`);
+  if (f) lines.push(`Now: ${st.place.name}, ${f.Opened ? `push ${f.Opened} of ${lane.PUSHES}, ${Math.ceil(f.HP * SHOWN)} health` : "not started"}.`);
   const key = new Set(["out", "fall", "rise", "last", "won", "lost"]);
   lane.recap(lines, (st.place?.beats || []).filter((b) => key.has(b.b)).slice(-10));
 }

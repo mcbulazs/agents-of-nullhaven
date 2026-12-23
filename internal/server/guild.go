@@ -45,6 +45,7 @@ type guildNews struct {
 	New     bool           `json:"new,omitempty"`
 	Decided *guild.Decided `json:"decided,omitempty"`
 	Next    *guild.AtPlace `json:"next,omitempty"`
+	Grew    []guild.Grew   `json:"grew,omitempty"` // buildings that gained a level
 	Level   int            `json:"level"`
 	Gold    int            `json:"gold"`
 }
@@ -107,7 +108,7 @@ func (s *Server) playGuild(ctx context.Context, pid int64, adv, kind string, ok 
 		if err != nil {
 			return err
 		}
-		news = guildNews{Adv: adv, Beats: o.Beats, New: o.New, Decided: o.Decided, Next: o.Next, Level: st.Level, Gold: st.Gold}
+		news = guildNews{Adv: adv, Beats: o.Beats, New: o.New, Decided: o.Decided, Next: o.Next, Grew: o.Grew, Level: st.Level, Gold: st.Gold}
 		if a := st.Adventurers[adv]; a != nil { // none: an action outside a turn, before any prompt
 			news.Name = a.Name
 		}
@@ -183,6 +184,7 @@ func loadGuild(state string) (*guild.State, error) {
 	if st.Tally.Days == nil {
 		st.Tally.Days = map[string]int{}
 	}
+	st.Renew()
 	return &st, nil
 }
 
@@ -228,6 +230,10 @@ type guildView struct {
 	Refund int            `json:"refund"` // gold for giving one node back
 	Places []guildPlace   `json:"places"`
 	Chunks []*guild.Chunk `json:"chunks"`
+
+	Buildings map[string]guild.Building `json:"buildings"` // how far each house has grown
+	Radius    float64                   `json:"radius"`    // a watchtower's sight
+	Sight     int                       `json:"sight"`     // steps seen ahead of held land
 }
 
 type guildPlace struct {
@@ -266,6 +272,8 @@ func viewOf(st *guild.State, wd *guild.World) (guildView, error) {
 		view.Chunks = append(view.Chunks, out)
 	}
 	view.State, view.Need, view.Points, view.Refund = st, guild.XPNeeded(st.Level), st.Points(), guild.RefundGold
+	view.Buildings = st.Buildings()
+	view.Radius, view.Sight = st.Sees()
 	return view, nil
 }
 
@@ -385,6 +393,8 @@ func (s *Server) postGuildTrees(w http.ResponseWriter, r *http.Request) {
 		msg := "that build can't be saved"
 		if _, cost, ok := strings.Cut(refused.Error(), ": giving back"); ok {
 			msg = "giving back" + cost
+		} else if _, why, ok := strings.Cut(refused.Error(), "can't be saved: "); ok {
+			msg = why
 		}
 		httpError(w, http.StatusBadRequest, msg)
 		return

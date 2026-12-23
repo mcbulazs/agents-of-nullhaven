@@ -8,11 +8,11 @@
 export const PUSHES = 5;
 export const T = {
   health: 100, foe: 100, spend: 0.16, quiet: 0.08, power: 22.5, answer: 25,
-  weak: 1.09, exposed: 1.12, fall: 5, riseHeal: 3, fury: 0.35, legs: 0.6, swing: 4,
+  weak: 1.09, exposed: 1.12, fall: 5, riseHeal: 3, fury: 0.1, legs: 0.6, swing: 4,
   // a wounded enemy hits weaker, so damage protects too: its answer is (wounded + (1-wounded) * health left)
   wounded: 0,
   // traits: a fall against a Cruel enemy costs this many times more; Thick hide takes this share off unmarked blows
-  cruel: 3, hide: 0.05,
+  cruel: 2, hide: 0.05,
   // further out its health grows faster than its blows, so both sides of the race count
   hpGrow: 1.4,
 };
@@ -30,11 +30,18 @@ function roll(seed, n) {
 
 /** s: the guild's stats (trees.js stats()), trait: a TRAITS key, tier: enemy strength (1 = the live test). */
 export function newFight(s, trait, tier, seed) {
-  const max = T.health + (s.hp || 0);
+  const max = Math.max(40, T.health + (s.hp || 0));
   return {
-    s, trait, tier, seed, tough: roll(seed, 99999), max, hp: max, foe: T.foe * tier ** T.hpGrow, foeRaw: T.foe * tier ** T.hpGrow, foeMax: T.foe * tier ** T.hpGrow,
+    s, trait, tier, seed, tough: roll(seed, 99999), max, hp: s.door ? max / 2 : max, foe: T.foe * tier ** T.hpGrow, foeRaw: T.foe * tier ** T.hpGrow, foeMax: T.foe * tier ** T.hpGrow,
     push: 0, open: false, left: 0, gathered: 0, marks: 0, chain: 0, struck: false, stored: 0,
     down: false, falls: 0, fury: 0, focus: false, owed: 0, n: 0, secondUsed: false, result: null,
+    // what lasts from push to push: the barrier, the enemy's wounds, how many pushes had a look in
+    // them, and the row of strikes and weak spots some nodes carry over
+    barrier: 0, wound: 0, studied: 0, chainKept: 0, marksKept: 0,
+    // once a push: the first look, quiet spell, blow on a weak spot and help of an ally; a blow
+    // just taken (riposte); what the last fall took
+    looked: false, quieted: false, ambushed: false, helped: false, ripe: false, rowed: false, fell: 0,
+    mute: false, // no beats: for the searches, which only want the result
   };
 }
 
@@ -42,99 +49,189 @@ const pct = (v) => (v || 0) / 100;
 
 /** Plays one event (prompt look strike other ally quiet end; ok false = a failed call). Returns beats. */
 export function play(f, k, ok = true) {
-  const beats = [], s = f.s, trait = f.trait;
-  const beat = (b, n) => beats.push({ b, n, push: f.push, hp: f.hp, max: f.max, foe: f.foe, down: f.down, marks: f.marks });
+  const beats = [], s = f.s, trait = f.trait, tier = f.tier;
+  const beat = (b, n) => f.mute || beats.push({ b, n, push: f.push, hp: f.hp, max: f.max, foe: f.foe, down: f.down, marks: f.marks });
   if (f.result) return beats;
   f.n++;
-  const heal = (n) => { if (s.berserk || s.ironWill) return 0; const was = f.hp; f.hp = Math.min(f.max, f.hp + n); return f.hp - was; };
+  // once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
+  const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max((last && f.push === PUSHES) || f.foe === 0 ? 0 : 2, f.foeRaw); };
+  let stopped = 0; // what the barrier took of the last blow
+  const isLow = () => !!s.door || f.hp < f.max / 2;
+  const spots = 1 + (s.stack || 0), row = 5 + (s.chainMax || 0);
+  const mark = (n) => { f.marks = Math.min(spots, f.marks + n); };
+  // rising: getting back up never heals more than three fifths of what the fall took, and feeds nothing else, so a
+  // failure can't pay
+  const heal = (n, rising) => {
+    if (n <= 0 || s.berserk || s.ironWill) return 0;
+    if (rising) n = Math.min(n, 0.6 * f.fell);
+    if (s.martyr) { if (!rising) hitFoe(n * pct(s.martyr)); return 0; }
+    const was = f.hp, top = s.door ? f.max / 2 : f.max;
+    f.hp = Math.max(was, Math.min(top, was + n));
+    const got = f.hp - was;
+    if (!rising) {
+      if (s.overheal) f.barrier += n - got;
+      if (s.healHit) hitFoe(got * pct(s.healHit));
+    }
+    return got;
+  };
   const hurt = (n, how) => {
-    n *= 1 - Math.min(0.8, pct(s.armour));
-    if (how === "look" || how === "quiet") n *= 1 - Math.min(0.8, pct(s.guard) + (how === "quiet" ? pct(s.still) : 0));
-    if (f.hp < 40) n *= 1 - Math.min(0.6, pct(s.low));
+    const raw = n;
+    n *= 1 - Math.min(0.6, pct(s.armour) + pct(s.temper) * (f.push - 1));
+    if (how === "look" || how === "quiet") n *= 1 - Math.min(0.6, pct(s.guard) + (how === "quiet" ? pct(s.still) : 0));
+    if (how === "end") n *= 1 - Math.min(0.6, pct(s.lastGuard));
+    if (isLow()) n *= 1 - Math.min(0.5, pct(s.low));
+    const kept = Math.min(f.barrier, n);
+    f.barrier -= kept; n -= kept; stopped = kept;
+    if (how !== "fall") {
+      if (kept > 0 && f.barrier <= 0 && s.shatter) { hitFoe(s.shatter); beat("shatter", s.shatter); }
+      if (s.soak) hitFoe(Math.max(0, raw - n) * pct(s.soak));
+    }
     f.hp = Math.max(0, f.hp - n);
     if (f.hp === 0 && s.second && !f.secondUsed) { f.secondUsed = true; f.hp = s.second; beat("second", s.second); }
     if (f.hp === 0) f.result = "lost";
     return n;
   };
-  // once beaten (0), nothing after the last blow (thorns in the answer) stands it up again
-  const hitFoe = (n, last) => { f.foeRaw -= n; f.foe = Math.max((last && f.push === PUSHES) || f.foe === 0 ? 0 : 2, f.foeRaw); };
   // the two sides trade at the same time: an answer to a blow meets the enemy halfway through it,
   // so one big blow and many small ones wound it the same (else a turn without tools is hit at full strength)
-  let mid = null;
+  let mid = null, friend = false;
+  // A blow is w times these, each a sum of its own: what the guild is, the weak spot, the strike,
+  // the ally, the calm, the riposte, the last blow. Nodes of one kind add up, kinds multiply.
   const strike = (w, b) => {
-    let n = w * T.power * roll(f.seed, f.n) * (1 + pct(s.power));
+    const last = b === "last";
+    let sum = pct(s.power) + pct(s.armourBlow) * Math.min(60, Math.max(0, (s.armour || 0) + (s.temper || 0) * (f.push - 1)))
+      + pct(s.hpBlow) * Math.max(0, s.hp || 0) / 10 + pct(s.crescendo) * (f.push - 1) + pct(s.study) * f.studied;
+    if (f.barrier > 0) sum += pct(s.barrierBlow);
+    if (isLow()) sum += pct(s.lowBlow);
+    if (f.hp >= 0.8 * f.max) sum += pct(s.fullBlow);
+    if (f.foeRaw < 0.5 * f.foeMax) sum += pct(s.execute);
+    if (f.secondUsed) sum += pct(s.secondBlow);
+    const luck = roll(f.seed, f.n);
+    let n = w * T.power * luck * Math.max(0.2, 1 + sum);
     const marked = f.marks > 0;
-    if (marked) n *= T.weak * (1 + pct(s.mark));
-    if (trait === "hide") n *= marked ? 1.05 : 1 - T.hide * (1 - Math.min(1, pct(s.hide)));
-    if (b === "strike" || b === "ally") {
-      n *= 1 + pct(s.strike) + pct(s.chain) * Math.min(5, f.chain);
-      if (!f.struck) n *= 1 + pct(s.first);
-      if (s.hunter && !marked) n *= 0.65;
-      if (b === "ally") n *= 1 + pct(s.ally);
-      if (s.storm) { f.stored += n * 0.5 * 1.5; n *= 0.5; }
-      f.struck = true; f.chain++;
+    if (marked) {
+      n *= T.weak * (1 + pct(s.mark) + pct(s.volley) * (f.marks - 1) + (f.ambushed ? 0 : pct(s.ambush)) + pct(s.studyMark) * f.studied);
+      if (last && s.lastMarks) n *= 1 + pct(s.lastMarks) * f.marks;
     }
-    if (f.focus) { n *= 1 + pct(s.gather); f.focus = false; }
-    if (b === "last") { n *= 1 + pct(s.last); n += f.stored; f.stored = 0; }
+    if (trait === "hide") n *= marked ? 1.05 : 1 - T.hide * (1 - Math.min(1, pct(s.hide)));
+    if (!last) {
+      friend = b === "ally" || (!!s.warband && !f.struck);
+      n *= Math.max(0.2, 1 + pct(s.strike) + pct(s.chain) * Math.min(row, f.chain) + (f.struck ? 0 : pct(s.first)));
+      if (s.hunter && !marked) n *= 0.65;
+      if (friend) n *= 1 + pct(s.ally) * (b === "ally" ? 1 : 0.25);
+      if (s.storm) { f.stored += n * 0.5 * 1.5; n *= 0.5; }
+    }
+    if (f.focus && (last || !s.keepFocus)) { n *= 1 + pct(s.gather); f.focus = false; }
+    if (f.ripe) { n *= 1 + pct(s.riposte); f.ripe = false; }
+    if (last) {
+      n *= Math.max(0.2, 1 + pct(s.last) + pct(s.chainLast) * Math.min(row, f.chain) + (f.struck ? 0 : pct(s.peace))
+        + (f.falls ? 0 : pct(s.unbroken)) + (f.wound > 0 ? pct(s.woundHit) : 0));
+      n += f.stored; f.stored = 0;
+    } else {
+      f.wound += n * pct(s.wound) * (marked ? 1 + pct(s.woundMark) : 1);
+      if (b === "ally") f.wound += n * pct(s.allyWound);
+      f.struck = true; f.chain += (friend && s.allyChain ? 3 : 1) + (marked && s.markChain ? 1 : 0);
+      if (s.rowBarrier && !f.rowed && f.chain >= 3) { f.rowed = true; f.barrier += s.rowBarrier; }
+    }
+    // anger is a blow of its own that no node makes bigger: else failing would pay in a strong guild
+    n += f.fury * T.power * luck; f.fury = 0;
     if (s.bulwark) n *= 0.8;
-    if (marked) f.marks--;
     const was = Math.max(0, f.foeRaw);
-    hitFoe(n, b === "last"); mid = (was + Math.max(0, f.foeRaw)) / 2; beat(b, n);
+    if (marked) f.marks = last && s.lastMarks ? 0 : f.marks - 1;
+    hitFoe(n, last); beat(b, n);
+    if (last && s.echo) { const e = n * pct(s.echo); hitFoe(e, true); f.wound += e * pct(s.echoWound); beat("echo", e); }
+    mid = (was + Math.max(0, f.foeRaw)) / 2;
+    if (marked && !f.ambushed) { f.ambushed = true; heal(s.markHeal || 0); }
+    if (friend && !last) {
+      if (s.allyMark) mark(1);
+      if (!f.helped) { f.helped = true; heal(s.allyHeal || 0); }
+    }
+    if (last && s.leech) heal(n * pct(s.leech));
   };
   const answer = (w, how) => {
     let n = w * T.answer * f.tier * f.tough * roll(f.seed, f.n + 5000);
     if (trait === "relentless") n *= 1.1;
     if (how === "look") n *= 1 + (T.exposed - 1) * (1 - Math.min(1, pct(s.lookCost)));
-    if (how === "ally") n *= 1 - pct(s.allyGuard) * 0.5;
+    if (friend) n *= 1 - Math.min(1, pct(s.allyGuard)) * 0.5;
     const foeNow = mid ?? Math.max(0, f.foeRaw); mid = null;
     n *= T.wounded + (1 - T.wounded) * foeNow / f.foeMax / 0.6;
     if (foeNow <= 2) n *= T.legs;
     f.owed += n;
     if (f.owed < (how === "end" ? 0.01 : trait === "relentless" ? T.swing * 0.6 : T.swing)) return;
-    n = hurt(f.owed, how); f.owed = 0;
-    if (s.thorns) hitFoe(n * pct(s.thorns));
+    const marked = f.marks > 0;
+    n = hurt(f.owed, how); f.owed = 0; f.ripe = true;
+    if (s.calmBlow) f.focus = true;
+    if (s.thorns) {
+      const t = (n + (s.barrierThorns ? stopped : 0)) * pct(s.thorns) * (marked ? 1 + pct(s.thornsMark) : 1);
+      hitFoe(t); f.wound += t * pct(s.thornWound);
+    }
     beat("blow", n);
   };
 
   if (!f.open) {
-    f.open = true; f.push++; f.left = 1; f.gathered = 0; f.falls = 0; f.down = false; f.marks = 0; f.fury = 0;
-    f.chain = 0; f.struck = false; f.stored = 0; f.focus = false;
+    f.open = true; f.push++; f.left = 1; f.gathered = 0; f.falls = 0; f.down = false; f.fury = 0;
+    f.struck = false; f.stored = 0; f.fell = 0;
+    f.looked = f.quieted = f.ambushed = f.helped = f.ripe = f.rowed = false;
+    f.marks = s.keepMarks ? f.marksKept : 0;
+    if (s.everyMark || (s.firstMark && f.push % 2 === 1)) mark(1);
+    if (s.bleedMark && f.wound > 0) mark(1);
+    if (s.lowMark && isLow()) mark(1);
+    f.chain = s.chainKeep ? f.chainKept : 0;
+    f.focus = !!s.startCalm;
+    if (s.barrier) f.barrier = s.keepBarrier ? f.barrier + s.barrier : Math.max(f.barrier, s.barrier);
     beat("out");
   }
   if (k === "prompt") return beats;
 
   if (!ok) {
-    const sc = 0.5 ** f.falls; f.falls++; f.chain = 0;
+    const sc = 0.5 ** f.falls; f.falls++; if (!s.fallChain) f.chain = 0;
     if (f.down) { beat("stumble"); return beats; }
-    let n = T.fall * sc * (trait === "cruel" ? T.cruel : 1) * (1 - Math.min(1, pct(s.fallGuard)));
-    f.down = true; n = n > 0 ? hurt(n, "fall") : 0; beat("fall", n);
+    let n = T.fall * tier * sc * (trait === "cruel" ? T.cruel : 1) * (1 - Math.min(1, pct(s.fallGuard)));
+    f.down = true; n = n > 0 ? hurt(n, "fall") : 0; f.fell = n; beat("fall", n);
   } else {
     if (f.down && k !== "quiet") {
       f.down = false;
       if (k !== "end") {
         const sc = 0.5 ** (f.falls - 1);
-        beat("rise", heal((T.riseHeal + (s.rise || 0)) * sc));
-        f.fury = (T.fury + pct(s.grit)) * sc;
+        beat("rise", heal((T.riseHeal + (s.rise || 0)) * sc, true));
+        // the anger is worth less than the health a fall costs, is only as big as the hurt, and no
+        // node adds to it: nodes about falling only give back what a fall takes, so failing on
+        // purpose never pays (failcheck.mjs looks for that, one enemy at a time)
+        f.fury = T.fury * sc * Math.min(1, f.fell / (T.fall * tier * sc));
       }
     }
     let w = k === "end" ? f.left : f.left * (k === "quiet" ? T.quiet : T.spend);
     f.left -= w;
     if (k === "strike" || k === "ally") {
-      strike(w + f.gathered + f.fury, k); f.gathered = 0; f.fury = 0; answer(w, k);
+      strike(w + f.gathered, k); f.gathered = 0; answer(w, k);
     } else if (k === "end") {
+      // the wounds of the whole place bleed first; only the last blow itself can fell the enemy
+      if (f.wound > 0) { hitFoe(f.wound); beat("bleed", f.wound); }
       // the last blow and the answer trade at once; a guild that falls in the answer still loses
-      strike((w + f.gathered + f.fury), "last"); f.gathered = 0; answer(w, k);
+      strike(w + f.gathered, "last"); f.gathered = 0; answer(w, k);
     } else {
       // looks, quiet spells and other tools gather strength for the next blow
       f.gathered += w;
-      if (k === "look") { f.marks = Math.min(Math.max(1, s.stack || 1), f.marks + 1); f.chain = 0; }
-      if (k === "quiet") { f.chain = 0; f.focus = true; }
+      if (k === "look") {
+        mark(1);
+        if (!s.chainLook) f.chain = 0;
+        if (!f.looked) { f.looked = true; f.studied++; }
+      }
+      if (k === "quiet") {
+        if (!s.chainQuiet) f.chain = 0;
+        f.focus = true;
+        if (!f.quieted) {
+          f.quieted = true;
+          if (s.quietMark) mark(1);
+          if (s.quietBarrier) f.barrier += s.quietBarrier;
+          heal(s.quietHeal || 0);
+        }
+      }
       beat(k, f.gathered); answer(w, k);
     }
   }
   if (f.result) { f.open = false; beat("lost"); return beats; }
   if (k === "end") {
-    f.open = false; f.down = false;
+    f.open = false; f.down = false; f.chainKept = f.chain; f.marksKept = f.marks;
     if (f.push === PUSHES) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
     const r = heal(s.regen || 0);
     if (r > 0) beat("rest", r);
@@ -170,9 +267,26 @@ export function turn(c, r) {
   return t;
 }
 
-/** Plays one place to the end; returns {won, margin}. */
+// A Claude's turns at a place don't depend on the guild, so the searches make them once:
+// (claude, seed) → the fight's seed and five turns as [kind, ok].
+const scripts = new Map();
+function script(c, seed) {
+  let of = scripts.get(c);
+  if (!of) scripts.set(c, of = new Map());
+  let x = of.get(seed);
+  if (!x) {
+    const r = rng(seed);
+    x = { seed: Math.floor(r() * 2 ** 31), events: [] };
+    for (let i = 0; i < PUSHES; i++) for (const e of turn(c, r)) x.events.push([e.replace("!", ""), !e.endsWith("!")]);
+    if (of.size < 20000) of.set(seed, x);
+  }
+  return x;
+}
+
+/** Plays one place to the end; returns {won, margin}: the health left, or the share of the enemy's. */
 export function place(s, trait, tier, c, seed) {
-  const r = rng(seed), f = newFight(s, trait, tier, Math.floor(r() * 2 ** 31));
-  while (!f.result) for (const e of turn(c, r)) play(f, e.replace("!", ""), !e.endsWith("!"));
-  return { won: f.result === "won", margin: (f.hp - f.foe) / 100 };
+  const x = script(c, seed), f = newFight(s, trait, tier, x.seed);
+  f.mute = true;
+  for (const e of x.events) { if (f.result) break; play(f, e[0], e[1]); }
+  return { won: f.result === "won", margin: f.hp / 100 - Math.max(0, f.foeRaw) / f.foeMax };
 }

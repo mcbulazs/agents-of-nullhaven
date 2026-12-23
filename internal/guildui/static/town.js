@@ -2,14 +2,14 @@
 // trees in a window over it (docs/plans/guild-p1.md G8, from the trees test page). Like PoE2: a click plans the chain from your tree to a node (as far as your points
 // reach), or plans giving a node back; Undo and Cancel work on the plan; Save sends it to the
 // server, which checks it and keeps it. Hover shows a node.
-import { TREES, ORDER, NODES, FX, held, frontier, canRefund, stats, describe } from "./trees.js";
+import { TREES, ORDER, NODES, FX, RINGS, RING_AT, held, frontier, canRefund, stats, lines, grown, ringsOpen } from "./trees.js";
 import { side, many } from "./side.js";
 import { townMap, KINDS, NAMES, ROOM, pic, spent, stage } from "./townmap.js";
 
 const $ = (id) => document.getElementById(id);
 const S = 62; // pixels per tree unit
 let GOLD = 2; // a point given back (the server's, from its view)
-const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {} };
+const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {}, buildings: {}, levels: {} };
 window.trees = st;
 
 const budget = () => st.level - 1;
@@ -19,6 +19,8 @@ const left = () => budget() - planned().length;
 const locked = (t, list = planned()) => t !== "hall" && !held(list).has(TREES[t].nodes[0][0]);
 const KIND = { r: "Start", s: "Small", n: "Notable", k: "Keystone", u: "Building" };
 const free = (id) => NODES.get(id).kind === "r";
+const ripe = (id) => grown(id, st.levels); // its building has grown enough for its ring
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 /** The cheapest chain of untaken nodes from the guild's tree to id (roots come free with their house). */
 function chain(id, list) {
@@ -31,6 +33,7 @@ function chain(id, list) {
     for (const y of NODES.get(x).links) {
       // a house's root is reached only through its building in the hall
       if (free(y) && NODES.get(x).kind !== "u") continue;
+      if (!ripe(y)) continue;
       const d = dist.get(x) + (free(y) ? 0 : 1);
       if (dist.has(y) && dist.get(y) <= d) continue;
       dist.set(y, d); prev.set(y, x);
@@ -74,7 +77,8 @@ function drawTabs() {
   $("tabs").replaceChildren(...ORDER.map((t) => {
     const b = document.createElement("button");
     b.className = "tab" + (t === st.tab ? " on" : "") + (locked(t, list) ? " locked" : "");
-    b.innerHTML = TREES[t].name + (per[t] ? `<b>${per[t]}</b>` : "") + (plan[t] ? " ✦" : "") + (locked(t, list) ? " 🔒" : "");
+    b.title = t === "hall" ? "" : `Level ${st.levels[t] || 0}`;
+    b.innerHTML = TREES[t].name + (per[t] ? `<b>${per[t]}</b>` : "") + (plan[t] ? " ✦" : "") + (matches(t) ? `<i class="hits">${matches(t)}</i>` : "") + (locked(t, list) ? " 🔒" : "");
     b.onclick = () => { st.tab = t; draw(); };
     return b;
   }));
@@ -110,55 +114,133 @@ function link(a, b) {
   return `M${x1} ${y1}C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${x2} ${y2}`;
 }
 
+/** The search: a node is found by its name or by what it does. */
+function found(n) {
+  const q = st.find; if (!q || n.kind === "r") return false;
+  return (n.name + " " + (n.kind === "u" ? "" : lines(n.fx).join(" "))).toLowerCase().includes(q);
+}
+const matches = (t) => (st.find ? TREES[t].nodes.filter(([id]) => found(NODES.get(id))).length : 0);
+
 function drawTree() {
-  const t = TREES[st.tab], svg = $("tree"), list = planned(), h = held(st.taken.filter((id) => !st.drop.includes(id))), will = held(list);
+  const t = TREES[st.tab], svg = $("tree"), list = planned(), h = held(st.taken.filter((id) => !st.drop.includes(id))), will = held(list), next = frontier(list);
   const can = left() > 0;
   let out = "";
+  const open = st.tab === "hall" ? 3 : ringsOpen(st.levels[st.tab] || 0);
+  if (st.tab !== "hall") for (let i = 1; i < RING_AT.length; i++) {
+    const R = RING_AT[i] * S, shut = i > open;
+    out += `<circle cx="0" cy="0" r="${R}" fill="none" stroke="${shut ? "#c4923a" : "#1d4652"}" stroke-width="2" stroke-dasharray="${shut ? "3 9" : "1 12"}" stroke-linecap="round" opacity=".7"/>`;
+    if (shut) out += `<text class="ring" x="0" y="${-R - 9}" text-anchor="middle" fill="#e0b45c">Opens at level ${RINGS[i]}</text>`;
+  }
   for (const [id] of t.nodes) {
     const a = NODES.get(id);
     for (const l of a.links) {
       const b = NODES.get(l);
       if (b.tree !== st.tab || l < id) continue;
-      const on = h.has(id) && h.has(l), plan = will.has(id) && will.has(l) && !on;
-      out += `<path d="${link(a, b)}" fill="none" stroke="${on ? "#f2c66d" : plan ? "#9fd8ff" : "#2c5a66"}" stroke-width="${on || plan ? 5 : 3}" stroke-linecap="round"/>`;
+      const on = h.has(id) && h.has(l), shut = !ripe(id) || !ripe(l), plan = will.has(id) && will.has(l) && !on;
+      out += `<path d="${link(a, b)}" fill="none" stroke="${on ? "#f2c66d" : plan ? "#9fd8ff" : "#2c5a66"}" stroke-width="${on || plan ? 5 : 3}" stroke-linecap="round"${shut ? ' opacity=".45"' : ""}/>`;
     }
   }
   for (const [id] of t.nodes) {
     const n = NODES.get(id), x = n.x * S, y = n.y * S;
-    const has = h.has(id), add = st.add.includes(id), drop = st.drop.includes(id), near = can && frontier(list).has(id);
+    const has = h.has(id), add = st.add.includes(id), drop = st.drop.includes(id), shut = !ripe(id), near = can && !shut && next.has(id);
     const fill = drop ? "#5a2018" : has ? "#f2c66d" : add ? "#2c5a78" : near ? "#5a4020" : "#0d2c36";
     const stroke = drop ? "#e8907a" : add ? "#9fd8ff" : id === st.hover ? "#ffffff" : near ? "#f2c66d" : "#5a8a94";
     const r = { r: 18, s: 10, n: 16, k: 21, u: 15 }[n.kind];
     const shape = n.kind === "k" ? `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => `${x + r * Math.cos(i * Math.PI / 3)},${y + r * Math.sin(i * Math.PI / 3)}`).join(" ")}"`
       : n.kind === "u" ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="3"` : `<circle cx="${x}" cy="${y}" r="${r}"`;
-    out += `<g data-id="${id}" style="cursor:pointer">${shape} fill="${fill}" stroke="${stroke}" stroke-width="${add || drop || id === st.hover ? 3 : 2}"/>`;
+    const hit = found(n);
+    if (hit) out += `<circle cx="${x}" cy="${y}" r="${r + 9}" fill="#ffe9a02e" stroke="#ffe9a0" stroke-width="2.5"/>`;
+    out += `<g data-id="${id}" style="cursor:pointer"${shut ? ' opacity=".5"' : ""}>${shape} fill="${fill}" stroke="${stroke}" stroke-width="${add || drop || id === st.hover ? 3 : 2}"/>`;
     // a bigger, invisible target so small nodes are easy to hit
-    out += `<circle cx="${x}" cy="${y}" r="${Math.max(r, 16)}" fill="transparent"/>`;
-    if (n.kind !== "s") out += `<text x="${x}" y="${y + r + 15}" text-anchor="middle" font-size="13" fill="${has || add ? "#fff2c0" : "#a9c0bd"}" font-family="Alegreya, serif">${n.name}</text>`;
+    out += `<circle cx="${x}" cy="${y}" r="${Math.max(r, 16)}" fill="transparent" class="hit"/>`;
+    if (n.kind !== "s") out += `<text class="name ${n.kind}" x="${x}" y="${y + r + 3}" text-anchor="middle" fill="${has || add || hit ? "#fff2c0" : "#b9cfcb"}">${n.name}</text>`;
     out += `</g>`;
   }
   svg.innerHTML = out;
-  const ns = t.nodes.map(([id]) => NODES.get(id)), xs = ns.map((n) => n.x * S), ys = ns.map((n) => n.y * S), pad = 70;
-  const x0 = Math.min(-200, Math.min(...xs) - pad), x1 = Math.max(200, Math.max(...xs) + pad), y0 = Math.min(...ys) - pad / 2, y1 = Math.max(...ys) + pad;
-  svg.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+  look();
   svg.style.opacity = locked(st.tab, list) ? 0.5 : 1;
   for (const g of svg.querySelectorAll("g")) {
-    g.onclick = () => click(g.dataset.id);
+    g.onclick = () => { if (!moved) click(g.dataset.id); };
     g.onpointerenter = () => tip(g.dataset.id, g);
     g.onpointerleave = () => { st.hover = null; $("tip").hidden = true; };
   }
   $("treehint").textContent = locked(st.tab, list) ? `Build the ${t.name} in the Town hall's tree first (you can plan it from here).` : t.text;
+  drawGrowth();
+}
+
+// --- looking around a tree: drag, wheel or pinch, + and − ---
+const views = {}; // tab → { x, y, z } (the middle, in tree pixels, and the zoom; 1 = the whole tree)
+let moved = false;
+const fingers = new Map();
+function bounds() {
+  const ns = TREES[st.tab].nodes.map(([id]) => NODES.get(id)), xs = ns.map((n) => n.x * S), ys = ns.map((n) => n.y * S), pad = 60;
+  const x0 = Math.min(-200, Math.min(...xs) - pad), x1 = Math.max(200, Math.max(...xs) + pad), y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  return { x0, x1, y0, y1 };
+}
+/** Pixels of the window per tree pixel with the whole tree in it. */
+const whole = (r, b) => Math.min(r.width / (b.x1 - b.x0), r.height / (b.y1 - b.y0)) || 1;
+/** A tree opens at a size that can be read: the rings that are open, not the whole of it. */
+function viewOf(r, b) {
+  if (views[st.tab]) return views[st.tab];
+  if (st.tab === "hall") return (views.hall = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: 1 });
+  const open = ringsOpen(st.levels[st.tab] || 0), reach = ((RING_AT[open + 1] || 13) + 1) * S;
+  return (views[st.tab] = { x: 0, y: 0, z: Math.max(1, Math.min(2.6, Math.min(r.width, r.height) / (2 * reach) / whole(r, b))) });
+}
+function look() {
+  const svg = $("tree"), r = svg.getBoundingClientRect(); if (!r.width) return;
+  const b = bounds(), v = viewOf(r, b), k = whole(r, b) * v.z, w = r.width / k, h = r.height / k;
+  v.x = Math.max(b.x0, Math.min(b.x1, v.x)); v.y = Math.max(b.y0, Math.min(b.y1, v.y));
+  svg.setAttribute("viewBox", `${v.x - w / 2} ${v.y - h / 2} ${w} ${h}`);
+  // names keep their size on the screen; from far away only the biggest stay
+  svg.style.setProperty("--u", 1 / Math.min(1.3, k)); svg.dataset.far = k < 0.5 ? 2 : k < 0.72 ? 1 : 0;
+}
+/** Zooms by f around a point of the window. */
+function zoomTree(f, cx, cy) {
+  const r = $("tree").getBoundingClientRect(), b = bounds(), v = viewOf(r, b), was = whole(r, b) * v.z;
+  v.z = Math.max(0.9, Math.min(5, v.z * f));
+  const now = whole(r, b) * v.z, dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2;
+  v.x += dx / was - dx / now; v.y += dy / was - dy / now; look();
+}
+{
+  const svg = $("tree"), middle = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomTree(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY); }, { passive: false });
+  svg.addEventListener("pointerdown", (e) => { if (!fingers.size) moved = false; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); });
+  addEventListener("pointermove", (e) => {
+    const f = fingers.get(e.pointerId); if (!f) return;
+    if (!moved && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < 6) return; // still a click
+    moved = true; $("tip").hidden = true;
+    const other = [...fingers.entries()].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) zoomTree(Math.hypot(e.clientX - other.x, e.clientY - other.y) / (Math.hypot(f.x - other.x, f.y - other.y) || 1), (e.clientX + other.x) / 2, (e.clientY + other.y) / 2);
+    else { const r = svg.getBoundingClientRect(), b = bounds(), v = viewOf(r, b), k = whole(r, b) * v.z; v.x -= (e.clientX - f.x) / k; v.y -= (e.clientY - f.y) / k; look(); }
+    f.x = e.clientX; f.y = e.clientY;
+  });
+  for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => fingers.delete(e.pointerId));
+  $("tin").onclick = () => zoomTree(1.35, ...middle()); $("tout").onclick = () => zoomTree(1 / 1.35, ...middle());
+  $("tall").onclick = () => { const b = bounds(); views[st.tab] = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: 1 }; look(); };
+  addEventListener("resize", look);
+}
+
+/** How far the open building has grown, and from what. */
+const FEEDS = { smithy: "every place the guild decides", weapons: "turns that edit, run things or send subagents", scouts: "turns that read and search", infirmary: "turns that get going again after a failure", tower: "turns answered without tools" };
+function drawGrowth() {
+  const b = st.buildings[st.tab], box = $("growth");
+  box.hidden = !b; if (!b) return;
+  const next = RINGS.find((l) => l > b.level);
+  $("glevel").textContent = `${TREES[st.tab].name}, level ${b.level}`;
+  $("gfill").style.width = Math.min(100, 100 * b.have / b.need) + "%";
+  $("gtext").textContent = `Grows from ${FEEDS[st.tab]}. ${next ? `Its next ring opens at level ${next}.` : "All its rings are open."}`;
 }
 
 /** The tooltip: what a node does and what a click would do. */
 function tip(id, g) {
   st.hover = id;
   const n = NODES.get(id), list = planned(), box = $("tip");
-  const what = n.kind === "u" ? `Opens the ${TREES[ORDER.find((t) => TREES[t].unlock === n.id)].name} and its tree.` : n.kind === "r" ? "Free." : describe(n.fx);
+  const what = n.kind === "u" ? `Opens the ${TREES[ORDER.find((t) => TREES[t].unlock === n.id)].name} and its tree.` : n.kind === "r" ? "Free." : lines(n.fx).map(esc).join("<br>");
   let how = "";
   if (st.add.includes(id)) how = "Planned. Click to take it out of the plan.";
   else if (st.drop.includes(id)) how = `To be given back (${GOLD} gold). Click to keep it.`;
   else if (st.taken.includes(id)) how = canRefund(list, id) ? `Taken. Click to plan giving it back (${GOLD} gold).` : `<span class="no">Taken. Other nodes hang on it.</span>`;
+  else if (n.kind !== "r" && !ripe(id)) how = `<span class="no">Opens when the ${TREES[n.tree].name} reaches level ${RINGS[n.ring]} (now ${st.levels[n.tree] || 0}).</span>`;
   else if (n.kind !== "r") {
     const c = chain(id, list);
     how = !c ? `<span class="no">Can't be reached.</span>` : left() <= 0 ? `<span class="no">No points left.</span>`
@@ -178,8 +260,8 @@ function drawSide() {
   $("plan").innerHTML = plan ? `Plan: <b>${st.add.length}</b> to take${st.drop.length ? `, <b>${st.drop.length}</b> to give back (${cost} gold${short ? ", more than you have" : ""})` : ""}` : "Click a node to plan the way to it.";
   $("save").disabled = !plan || short || st.saving; $("cancel").disabled = !plan; $("undo").disabled = !st.undo.length;
   $("reset").disabled = !st.taken.length;
-  const s = stats(planned()), list = Object.entries(s).filter(([k]) => FX[k] && k !== "map");
-  $("stats").innerHTML = list.length ? list.map(([k, v]) => `<li>${describe({ [k]: Math.round(v * 10) / 10 })}</li>`).join("") : "<li>Nothing yet.</li>";
+  const s = stats(planned()), list = Object.entries(s).filter(([k, v]) => FX[k] && v);
+  $("stats").innerHTML = list.length ? lines(Object.fromEntries(list)).map((t) => `<li>${esc(t)}</li>`).join("") : "<li>Nothing yet.</li>";
 }
 
 function draw() { drawSpend(); drawTabs(); drawTree(); drawSide(); if (st.hover) { const g = $("tree").querySelector(`g[data-id="${st.hover}"]`); if (g) tip(st.hover, g); else $("tip").hidden = true; } }
@@ -190,6 +272,7 @@ function take(v) {
   const g = v.state;
   side(v);
   st.town = g.town || {}; st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
+  st.buildings = v.buildings || {}; st.levels = Object.fromEntries(Object.entries(st.buildings).map(([k, b]) => [k, b.level]));
 }
 
 async function save() {
@@ -219,7 +302,7 @@ function drawSpend() {
 function redraw() {
   if (!map) return;
   drawSpend();
-  const done = map.set({ level: st.level, taken: st.taken, built: st.town });
+  const done = map.set({ level: st.level, taken: st.taken, built: st.town, grown: st.levels });
   words();
   return done.catch(() => say("Some of the town's pictures didn't load. Reload the page to try again.", true));
 }
@@ -230,8 +313,8 @@ function words() {
   const scroll = [$("list").scrollLeft, $("list").scrollTop];
   $("list").replaceChildren(...KINDS.map((k) => {
     const b = document.createElement("button"), i = document.createElement("img"), t = document.createElement("span"), m = document.createElement("small"), here = !!map.plotOf(k), can = opened(k);
-    b.type = "button"; b.dataset.kind = k; i.src = pic(k + (here ? stage(k, st.taken, st.level) : 1)); i.alt = "";
-    m.textContent = placing === k ? "Click again to stop" : here ? (TREES[k] ? many(spent(k, st.taken), "point in it", "points in it") : "No use yet") : !can ? "Opens in the Town hall" : TREES[k] ? "Pick its plot" : `No use yet, ${ROOM[map.need(k)]} plot`;
+    b.type = "button"; b.dataset.kind = k; i.src = pic(k + (here ? stage(k, st.taken, st.level, st.levels) : 1)); i.alt = "";
+    m.textContent = placing === k ? "Click again to stop" : here ? (k === "hall" ? many(spent(k, st.taken), "point in it", "points in it") : TREES[k] ? `Level ${st.levels[k] || 0}, ${many(spent(k, st.taken), "point", "points")}` : "No use yet") : !can ? "Opens in the Town hall" : TREES[k] ? "Pick its plot" : `No use yet, ${ROOM[map.need(k)]} plot`;
     b.className = (placing === k ? "on" : "") + (can ? "" : " shut") + (can && !here && TREES[k] ? " wait" : ""); b.setAttribute("aria-pressed", placing === k);
     t.append(NAMES[k], m); b.append(i, t);
     b.onclick = () => { if (placing === k) place(null); else if (here) { place(null); map.look(k); choose(k); } else if (can) place(k); else { place(null); trees("hall"); } };
@@ -276,6 +359,7 @@ function trees(k) {
 $("spend").onclick = () => trees(st.tab); $("shut").onclick = () => trees(null);
 addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("upgrades").hidden) trees(null); else { place(null); choose(null); } });
 
+$("find").oninput = () => { st.find = $("find").value.trim().toLowerCase(); draw(); const n = ORDER.reduce((a, t) => a + matches(t), 0); $("found").textContent = st.find ? (n ? many(n, "node", "nodes") : "Nothing found") : ""; };
 $("undo").onclick = () => { const u = st.undo.pop(); if (u) { st.add = u.add; st.drop = u.drop; } note(""); draw(); };
 $("cancel").onclick = () => { remember(); st.add = []; st.drop = []; note(""); draw(); };
 $("save").onclick = save;
@@ -284,8 +368,10 @@ $("tree").onpointerleave = () => { st.hover = null; $("tip").hidden = true; };
 try {
   const r = await fetch("/guild/state", { cache: "no-store" });
   if (!r.ok) throw new Error(r.status);
-  take(await r.json());
+  const first = await r.json();
+  take(first);
   draw();
+  if (first.state.returned) note(`The trees are new and much bigger. ${many(first.state.returned, "point has", "points have")} come back to you, free, to spend again.`);
   map = await townMap({ onPick: choose, onPlot: build });
   await redraw();
   if (location.hash === "#upgrades") trees("hall");

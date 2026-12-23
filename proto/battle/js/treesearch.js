@@ -1,49 +1,81 @@
 // The search the trees' checks share (treecheck.js, treetune.mjs): win rates of a build for a
-// made-up Claude, and a guild's career grown one node (or a short path to a big node) at a time.
-import { NODES, frontier, stats } from "./trees.js";
+// made-up Claude, and a guild's career grown towards one big node at a time.
+import { FX, NODES, ORDER, grown, held, stats } from "./trees.js";
 import { CLAUDES, TRAITS, place } from "./guildfight.js";
 
 const TR = Object.keys(TRAITS);
+/** The same numbers with every effect present: one shape for all guilds, which the fight reads about twice as fast. */
+const solid = (s) => { const o = {}; for (const k in FX) o[k] = s[k] || 0; return o; };
 
-/** Win rate (0..1) over all three traits, the same seeds every time; score adds a little margin. */
-export function rate(taken, c, tier, n, traits = TR) {
-  const s = stats(taken);
+/** Win rate (0..1) of a guild's numbers over all three traits, the same seeds every time; margin is how clearly, and score both. */
+export function rateOf(s, c, tier, n, traits = TR) {
+  s = solid(s);
   let won = 0, margin = 0;
-  for (const t of traits) for (let i = 0; i < n; i++) { const r = place(s, t, tier, c, 1 + i * 7919); won += r.won; margin += r.margin; }
+  for (const t of traits) for (let i = 0; i < n; i++) { const r = place(s, t, tier, c, 1 + i * 7919); won += r.won; margin += Math.min(1.5, r.margin); }
   const k = n * traits.length;
-  return { win: won / k, score: won / k + 0.15 * margin / k };
+  return { win: won / k, margin: margin / k, score: 0.5 * won / k + margin / k };
+}
+export const rate = (taken, c, tier, n, traits) => rateOf(stats(taken), c, tier, n, traits);
+
+/** The enemy strength at which a guild's numbers win `target` of its places. */
+export function fitOf(s, c = CLAUDES.real, target = 0.8, n = 100) {
+  let lo = 0.3, hi = 12;
+  for (let i = 0; i < 13; i++) { const m = Math.sqrt(lo * hi); if (rateOf(s, c, m, n).win > target) lo = m; else hi = m; }
+  return Math.sqrt(lo * hi);
+}
+export const fit = (build, c, target, n) => fitOf(stats(build), c, target, n);
+
+/**
+ * How far a Claude's buildings have grown when the guild has this many points. Follows from the
+ * rules alone: what the levels cost in XP, about 16 XP a place, five turns a place, and growth as
+ * the server counts it (internal/guild/growth.go). Only the split differs between Claudes.
+ */
+const mixes = new Map();
+export function levelsAt(points, c) {
+  let mix = mixes.get(c);
+  if (!mix) {
+    const acts = 1 - c.noTools, fell = c.noTools < 1 ? Math.min(0.5, c.fail * 7) : 0; // about 7 actions a turn
+    const w = 1 - c.look - 0.06, hall = w / (w + c.look);
+    mix = { tower: c.noTools, infirmary: acts * fell / 2, weapons: acts * (1 - fell / 2) * hall, scouts: acts * (1 - fell / 2) * (1 - hall) };
+    mixes.set(c, mix);
+  }
+  const turns = 1.6 * points * points + 6.4 * points, out = {};
+  const level = (g) => Math.floor((-1 + Math.sqrt(1 + 2 * g)) / 2); // level n costs 4n
+  for (const h in mix) out[h] = level(mix[h] * turns);
+  out.smithy = level(turns / 5);
+  return out;
 }
 
-/** Paths of 1 to 3 untaken nodes that can be taken in order. */
-export function paths(taken, allowed) {
-  const out = [], walk = (t, p) => {
-    for (const id of frontier(t)) {
-      if (!allowed(id)) continue;
-      const q = [...p, id]; out.push(q);
-      if (q.length < 3) walk([...t, id], q);
+/** The cheapest ways from what's held to every node grown enough: id → the untaken nodes on the way. */
+export function ways(taken, levels, allowed = () => true) {
+  const h = held(taken), way = new Map(), q = [...h].map((id) => [id, []]), seen = new Set(h);
+  while (q.length) {
+    const [id, p] = q.shift();
+    for (const l of NODES.get(id).links) {
+      const n = NODES.get(l);
+      if (seen.has(l) || !allowed(l) || !grown(l, levels)) continue;
+      if (n.kind === "r") { if (NODES.get(id).kind === "u") { seen.add(l); q.unshift([l, p]); } continue; } // free, once its house is open
+      seen.add(l); const w = [...p, l]; way.set(l, w); q.push([l, w]);
     }
-  };
-  walk(taken, []);
-  // a longer path is only worth weighing when it reaches something big or opens a house
-  return out.filter((p) => p.length === 1 || "nku".includes(NODES.get(p.at(-1)).kind) || p.some((id) => NODES.get(id).kind === "u"));
+  }
+  return way;
 }
 
-/** The enemy strength at which a build wins `target` of its places. */
-export function fit(build, c = CLAUDES.real, target = 0.8, n = 150) {
-  let lo = 0.5, hi = 4;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rate(build, c, m, n).win > target) lo = m; else hi = m; }
-  return (lo + hi) / 2;
-}
-
-/** A guild's career: one path at a time, the best gain per point against the enemy it will meet then. */
-export function career(c, tiers, max, n, allowed = () => true) {
+/**
+ * A guild's career: again and again the way to a big node (or a single small one) that gives the
+ * most per point. tierAt(points) is the enemy it meets then.
+ */
+export function career(c, tierAt, max, n, allowed = () => true, levelsOf = levelsAt) {
   let taken = [];
   while (taken.length < max) {
-    let best = null;
-    for (const p of paths(taken, allowed)) {
-      const len = taken.length + p.length;
-      if (len > max) continue;
-      const tier = tiers[len], gain = (rate([...taken, ...p], c, tier, n).score - rate(taken, c, tier, n).score) / p.length;
+    const levels = levelsOf(taken.length + 2, c), room = max - taken.length;
+    const base = new Map(); let best = null;
+    for (const [id, p] of ways(taken, levels, allowed)) {
+      const big = "nk".includes(NODES.get(id).kind);
+      if (p.length > room || p.length > 9 || (!big && p.length > 1) || NODES.get(id).kind === "u") continue;
+      const tier = tierAt(taken.length + p.length);
+      if (!base.has(tier)) base.set(tier, rate(taken, c, tier, n).score);
+      const gain = (rate([...taken, ...p], c, tier, n).score - base.get(tier)) / p.length;
       if (!best || gain > best.gain) best = { p, gain };
     }
     if (!best) break;
@@ -51,3 +83,5 @@ export function career(c, tiers, max, n, allowed = () => true) {
   }
   return taken;
 }
+export const houseOf = (id) => NODES.get(id).tree;
+export const HOUSES = ORDER.slice(1);

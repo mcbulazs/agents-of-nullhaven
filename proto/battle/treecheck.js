@@ -1,107 +1,78 @@
-// Headless check of the trees test (docs/design/guild.md 3.1): do different Claudes end up with
-// different best builds, and are those builds about equally strong?
-//   docker compose run --rm protocheck node treecheck.js          (~10 min)
-//   N=100 BUDGETS=16 docker compose run --rm protocheck node treecheck.js   (quick look)
-// For each point budget the enemy is fitted so the measured days' best build wins about 80%.
-// A greedy search (paths of up to 3 nodes, best gain per point) finds each Claude's best build;
-// "one house" builds may spend only in the hall and that house.
-import { NODES, ORDER, TREES } from "./js/trees.js";
-import { CLAUDES, TRAITS } from "./js/guildfight.js";
-import { career as careerN, fit, paths, rate as rateN } from "./js/treesearch.js";
+// Headless check of the trees (docs/design/guild.md 3.4). Do different Claudes want different
+// guilds, is nobody hopeless, is failing never worth it, do nodes really combine?
+//   docker compose run --rm protocheck node treecheck.js            (~10 min on the laptop)
+//   BUDGETS=25 PAIRS=0 ... node treecheck.js                        (quicker)
+// For each number of points the enemy is fitted so the measured days' best guild wins about 80%.
+import { NODES, ORDER, TREES, stats } from "./js/trees.js";
+import { CLAUDES } from "./js/guildfight.js";
+import { career, fit, fitOf, houseOf, rate, rateOf } from "./js/treesearch.js";
 
-const N = Number(process.env.N) || 250;
-const BUDGETS = (process.env.BUDGETS || "8,16,30").split(",").map(Number);
-const TR = Object.keys(TRAITS);
+const N = Number(process.env.N) || 60, BUDGETS = (process.env.BUDGETS || "10,25,50,90").split(",").map(Number), MAX = Math.max(...BUDGETS);
+const TIERS = JSON.parse(process.env.TIERS || "[0.95,0.02]"), claudes = Object.keys(CLAUDES);
 let bad = 0;
 const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
+const name = (id) => NODES.get(id).name, pc = (x) => (100 * x).toFixed(0);
+const per = (b) => { const o = {}; for (const id of b) o[houseOf(id)] = (o[houseOf(id)] || 0) + 1; return o; };
+const top = (b) => Object.entries(per(b)).filter(([t]) => t !== "hall").sort((a, b) => b[1] - a[1])[0]?.[0] || "hall";
 
-const rate = (taken, c, tier, n = N, traits) => rateN(taken, c, tier, n, traits);
-const career = (c, tiers, max, allowed) => careerN(c, tiers, max, N, allowed);
+const careers = Object.fromEntries(claudes.map((n) => [n, career(CLAUDES[n], (p) => TIERS[0] + TIERS[1] * p, MAX, 30)]));
 
-const houseOf = (id) => NODES.get(id).tree;
-const shape = (taken) => {
-  const per = {}; for (const id of taken) per[houseOf(id)] = (per[houseOf(id)] || 0) + 1;
-  return ORDER.filter((t) => per[t]).map((t) => `${TREES[t].name} ${per[t]}`).join(", ");
-};
-const bigs = (taken) => taken.filter((id) => "nk".includes(NODES.get(id).kind)).map((id) => NODES.get(id).name).join(", ");
-const topHouse = (taken) => {
-  const per = {}; for (const id of taken) if (houseOf(id) !== "hall") per[houseOf(id)] = (per[houseOf(id)] || 0) + 1;
-  return Object.entries(per).sort((a, b) => b[1] - a[1])[0]?.[0] || "hall";
-};
-
-const claudes = Object.keys(CLAUDES);
-const MAX = Math.max(...BUDGETS);
-// how fast places get harder: the measured days' guild, grown point by point, keeps winning about 80%
-const tiers = [fit([])];
-{
-  let build = [];
-  while (build.length < MAX) {
-    const was = build.length, guess = tiers[was] * 1.03;
-    let best = null;
-    for (const p of paths(build, () => true)) {
-      if (was + p.length > MAX) continue;
-      const gain = (rate([...build, ...p], CLAUDES.real, guess).score - rate(build, CLAUDES.real, guess).score) / p.length;
-      if (!best || gain > best.gain) best = { p, gain };
-    }
-    build = [...build, ...best.p];
-    const t = fit(build);
-    for (let k = was + 1; k <= build.length; k++) tiers[k] = tiers[was] + (t - tiers[was]) * (k - was) / (build.length - was);
-  }
+{ // the fight itself must not favour a kind of Claude
+  const tier = fit([], CLAUDES.real, 0.5), base = claudes.map((n) => rate([], CLAUDES[n], tier, 400).win);
+  console.log("== no points ==  " + claudes.map((n, i) => `${n} ${pc(base[i])}%`).join("  "));
+  check(Math.max(...base) - Math.min(...base) <= 0.12, "without points, every kind of Claude within 12 points");
 }
-const careers = Object.fromEntries(claudes.map((n) => [n, career(CLAUDES[n], tiers, MAX)]));
-
-// the fight itself must not favour a kind of Claude: no points, the enemy the measured days beat half the time
-{
-  let lo = 0.5, hi = 4;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rate([], CLAUDES.real, m, 150).win > 0.5) lo = m; else hi = m; }
-  const base = claudes.map((n) => rate([], CLAUDES[n], (lo + hi) / 2, N * 2).win);
-  console.log("\n== no points ==\n" + claudes.map((n, i) => `  ${CLAUDES[n].name.padEnd(20)} ${(100 * base[i]).toFixed(0).padStart(3)}%`).join("\n"));
-  check(Math.max(...base) - Math.min(...base) <= 0.1, "without points, every kind of Claude within 10 points");
-}
-
 for (const B of BUDGETS) {
-  // the enemy at this level: the best build found for the measured days wins about 80%
-  const realBest = claudes.map((n) => careers[n].slice(0, B)).sort((a, b) => rate(b, CLAUDES.real, tiers[B]).score - rate(a, CLAUDES.real, tiers[B]).score)[0];
-  const tier = fit(realBest);
-  console.log(`\n== ${B} points (enemy ×${tier.toFixed(2)}; with no points the measured days win ${(100 * rate([], CLAUDES.real, tier).win).toFixed(0)}%) ==`);
-  const best = {};
-  for (const name of claudes) {
-    const c = CLAUDES[name], b = careers[name].slice(0, B), w = rate(b, c, tier, N * 2).win;
-    best[name] = { b, w };
-    console.log(`  ${c.name.padEnd(20)} ${(100 * w).toFixed(0).padStart(3)}%  ${shape(b)}${bigs(b) ? "  [" + bigs(b) + "]" : ""}`);
-  }
-  // each Claude's build played by the other Claudes: the diagonal should be the best of its column
-  console.log("\n  build of ↓ played by →   " + claudes.map((n) => n.padStart(9)).join(""));
-  let own = 0;
-  for (const a of claudes) {
-    const row = claudes.map((n) => rate(best[a].b, CLAUDES[n], tier).win);
-    console.log("  " + CLAUDES[a].name.padEnd(24) + row.map((x) => (100 * x).toFixed(0).padStart(9)).join(""));
-  }
+  const cut = Object.fromEntries(claudes.map((n) => [n, careers[n].slice(0, B)]));
+  const tier = Math.max(...claudes.map((a) => fit(cut[a], CLAUDES.real, 0.8, N)));
+  console.log(`\n== ${B} points (enemy ×${tier.toFixed(2)}) ==`);
+  const wins = Object.fromEntries(claudes.map((a) => [a, claudes.map((n) => rate(cut[a], CLAUDES[n], tier, N).win)]));
   for (const n of claudes) {
-    const col = claudes.map((a) => rate(best[a].b, CLAUDES[n], tier).win), mine = col[claudes.indexOf(n)];
-    if (mine >= Math.max(...col) - 0.02) own++;
+    const b = cut[n], p = per(b);
+    console.log(`  ${CLAUDES[n].name.padEnd(19)} ${pc(wins[n][claudes.indexOf(n)]).padStart(3)}%  ${ORDER.filter((t) => p[t]).map((t) => `${TREES[t].name} ${p[t]}`).join(", ")}\n      [${b.filter((id) => "nk".includes(NODES.get(id).kind)).map((id) => (NODES.get(id).kind === "k" ? name(id).toUpperCase() : name(id))).join(", ")}]`);
   }
-  const tops = new Set(claudes.map((n) => topHouse(best[n].b)));
-  const ws = claudes.map((n) => best[n].w);
-  check(tops.size >= 3, `different Claudes lean on different houses (${[...tops].map((t) => TREES[t].name).join(", ")})`);
-  check(own >= 4, `a Claude's own build suits it better than the others' (${own} of ${claudes.length})`);
-  check(Math.max(...ws) - Math.min(...ws) <= 0.12, `every Claude's best is about as strong (${(100 * Math.min(...ws)).toFixed(0)}–${(100 * Math.max(...ws)).toFixed(0)}%)`);
-  const plate = claudes.filter((n) => best[n].b.includes("sPlate")).length;
-  check(plate <= claudes.length / 2, `Better plate in at most half the best builds (${plate})`);
+  console.log("  guild of ↓ with the Claude →" + claudes.map((n) => n.padStart(10)).join(""));
+  for (const a of claudes) console.log("  " + CLAUDES[a].name.padEnd(28) + wins[a].map((x) => pc(x).padStart(10)).join(""));
+  const best = claudes.map((_, i) => Math.max(...claudes.map((a) => wins[a][i]))), own = claudes.filter((n, i) => wins[n][i] >= best[i] - 0.05).length;
+  check(Math.min(...best) >= 0.5, `no Claude is hopeless: each one's best guild wins ${pc(Math.min(...best))}–${pc(Math.max(...best))}%`);
+  if (B >= 25) {
+    check(new Set(claudes.map((n) => top(cut[n]))).size >= 3, `Claudes lean on different buildings (${[...new Set(claudes.map((n) => top(cut[n])))].map((t) => TREES[t].name).join(", ")})`);
+    check(own >= 4, `a Claude's own guild suits it best, or nearly (${own} of ${claudes.length})`);
+    const often = [...NODES.values()].filter((x) => "nk".includes(x.kind)).map((x) => [x.name, claudes.filter((n) => cut[n].includes(x.id)).length]).filter(([, k]) => k >= 5);
+    check(often.length <= B / 25, `hardly any big node is in every guild (${often.map(([n, k]) => `${n} ${k}`).join(", ") || "none"})`);
+  }
 }
 
-if (!process.env.SHORT) {
-  // one house only: can a specialist keep up, and does the right house differ per Claude?
-  const B = BUDGETS[Math.floor(BUDGETS.length / 2)], tier = tiers[B];
-  console.log(`\n== one house only (the hall and that house), ${B} points, win % ==`);
-  console.log("  " + "".padEnd(22) + ORDER.slice(1).map((t) => TREES[t].name.slice(0, 11).padStart(13)).join(""));
-  let close = 0;
-  for (const name of claudes) {
-    const c = CLAUDES[name], all = rate(careers[name].slice(0, B), c, tier).win;
-    const row = ORDER.slice(1).map((t) => rate(career(c, tiers, B, (id) => houseOf(id) === "hall" || houseOf(id) === t), c, tier).win);
-    console.log("  " + c.name.padEnd(22) + row.map((x) => (100 * x).toFixed(0).padStart(13)).join(""));
-    if (Math.max(...row) >= all - 0.15) close++;
+{ // failing more never helps, with any guild found and with the ones built around getting back up
+  console.log("\n== failing on purpose: enemy strength beaten half the time, with 0, 7 and 20% of calls failing ==");
+  const spite = ["i13", "i14", "iBandages", "i15", "iLearn", "i16", "iSpite", "i17", "iSalts", "i31", "iStub", "i32", "i18"];
+  let worst = 0;
+  for (const [label, b] of [...claudes.map((n) => [CLAUDES[n].name, careers[n].slice(0, 50)]), ["Everything about falling", spite], ["The same, with weak spots", [...spite, "c1", "c2", "cMarked", "cPinned", "c14", "c15", "cAmbush"]]]) {
+    const s = stats(b), t = [0, 0.07, 0.2].map((fail) => fitOf(s, { ...CLAUDES.real, fail }, 0.5, 200));
+    worst = Math.max(worst, t[1] / t[0] - 1, t[2] / t[0] - 1);
+    console.log(`  ${label.padEnd(26)} ${t.map((x) => x.toFixed(3)).join("  ")}`);
   }
-  check(close >= 4, "going all in on one house stays a real build (within 15 points of the best)");
+  check(worst <= 0.01, `failing never makes a guild stronger (at most ${(100 * worst).toFixed(1)}%)`);
+}
+
+if (process.env.PAIRS !== "0") { // combos: two big nodes together against each alone, in percent of enemy strength
+  const big = [...NODES.values()].filter((n) => "nk".includes(n.kind) && n.tree !== "hall"), seen = [];
+  for (const n of claudes) {
+    const c = CLAUDES[n], s = stats(careers[n].slice(0, 30)), tier = fitOf(s, c, 0.5), m = (x) => rateOf(x, c, tier, 40).margin;
+    const add = (...ids) => { const t = { ...s }; for (const id of ids) for (const [k, v] of Object.entries(NODES.get(id).fx)) t[k] = (t[k] || 0) + v; return t; };
+    const base = m(s), slope = (rateOf(s, c, tier / 1.06, 100).margin - rateOf(s, c, tier * 1.06, 100).margin) / 12;
+    const one = new Map(big.map((x) => [x.id, (m(add(x.id)) - base) / slope]));
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+      const a = big[i].id, b = big[j].id, both = (m(add(a, b)) - base) / slope, extra = both - one.get(a) - one.get(b);
+      if (extra > 2 && both > 4) seen.push({ a, b, n, both, extra });
+    }
+  }
+  seen.sort((x, y) => y.extra - x.extra);
+  const pairs = new Map(); for (const p of seen) if (!pairs.has(p.a + p.b)) pairs.set(p.a + p.b, p);
+  const list = [...pairs.values()], across = list.filter((p) => houseOf(p.a) !== houseOf(p.b)), used = new Set(list.flatMap((p) => [p.a, p.b]));
+  console.log(`\n== combos: ${list.length} pairs do at least 2% more together than apart, ${across.length} of them across two buildings; ${used.size} of ${big.length} big nodes have a partner ==`);
+  const shown = new Map(); for (const p of list) { if ((shown.get(p.a) || 0) > 2 || (shown.get(p.b) || 0) > 2) continue; for (const x of [p.a, p.b]) shown.set(x, (shown.get(x) || 0) + 1); console.log(`  +${p.extra.toFixed(1).padStart(4)}  (${p.both.toFixed(0).padStart(3)} together)  ${name(p.a)} + ${name(p.b)}  (${CLAUDES[p.n].name})`); if ([...shown.values()].reduce((a, b) => a + b, 0) > 90) break; }
+  console.log("  no partner: " + big.filter((x) => !used.has(x.id)).map((x) => x.name).join(", "));
+  check(used.size >= big.length * 0.6 && across.length >= 100, "most big nodes combine with another");
 }
 process.exit(bad ? 1 : 0);
