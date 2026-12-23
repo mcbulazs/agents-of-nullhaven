@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enemies of Nullhaven</title>
+<style>
+body{margin:0;background:#2b2d24;color:#f0e6c8;font:16px Georgia,serif}h1,h2{margin:0;padding:18px 16px 6px;font-weight:normal}p{margin:0 16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px}.f{background:#70745c;border:3px solid #0000;border-radius:4px;cursor:pointer;color:inherit;font:inherit;padding:0 0 6px;width:300px}
+.f[aria-pressed=true]{border-color:#e8bc50}canvas{display:block;width:294px;height:270px;image-rendering:pixelated}small{opacity:.75}
+#bar{position:sticky;top:0;background:#1d1f18;padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:1}#names{flex:1;user-select:all;overflow:auto;max-height:4.5em}#bar button{font:inherit;padding:6px 12px}
+</style>
+<div id="bar"><b id="n">0 picked</b><span id="names">Click the ones you like; their names collect here.</span><button id="clear">Clear</button></div>
+<h1>Enemies of Nullhaven</h1><p>Each one stands, winds up, strikes, is hit and tires. The gatekeeper is last in each row.</p><main></main>
+<script type="module">
+const all = await (await fetch("foes.json")).json(), foes = Object.entries(all).filter(([k]) => k[0] !== "_"), W = 294, H = 270, GROUND = 246;
+const names = { wild: "The Green Margin", road: "The Old Roads", marsh: "The Drowned Marsh", ash: "The Ashlands", null: "Null's Edge", crypt: "The Quiet Crypts", grove: "The Blighted Grove", frost: "The Frozen Reach", mine: "The Deep Mines", sea: "The Sunken Coast", tomb: "The Sun Tombs", pit: "The Red Pit", peak: "The Storm Peaks", forge: "The Forsaken Foundry", hive: "The Hollow Hive", manor: "The Haunted Manor" };
+let picked = new Set(); try { picked = new Set(JSON.parse(localStorage.foes || "[]")); } catch {}
+const show = () => { const l = foes.filter(([k]) => picked.has(k)).map(([, m]) => m.title); n.textContent = l.length + " picked"; document.getElementById("names").textContent = l.join(", ") || "Click the ones you like; their names collect here."; try { localStorage.foes = JSON.stringify([...picked]); } catch {} };
+const n = document.getElementById("n"), cards = [];
+for (const t in names) {
+  const h = document.createElement("h2"), r = document.createElement("div"); h.textContent = names[t]; r.className = "row"; document.querySelector("main").append(h, r);
+  for (const [k, m] of foes.filter(([, m]) => m.theme === t).sort((a, b) => (a[1].trait === "gate") - (b[1].trait === "gate"))) {
+    const b = document.createElement("button"), c = document.createElement("canvas"), d = document.createElement("div"), s = document.createElement("small"), img = new Image();
+    b.className = "f"; b.dataset.k = k; c.width = W; c.height = H; d.textContent = m.title + " "; s.textContent = m.trait === "gate" ? "gatekeeper" : m.trait; d.append(s); b.append(c, d); r.append(b); img.src = `art/${k}.png`;
+    b.setAttribute("aria-pressed", picked.has(k)); b.onclick = () => { picked.has(k) ? picked.delete(k) : picked.add(k); b.setAttribute("aria-pressed", picked.has(k)); show(); };
+    const card = { m, img, g: c.getContext("2d"), off: Math.random() * 4, seen: true, last: -1 }; cards.push(card); new IntersectionObserver(([e]) => { card.seen = e.isIntersecting; }).observe(b);
+  }
+}
+document.getElementById("clear").onclick = () => { picked.clear(); document.querySelectorAll(".f").forEach((b) => b.setAttribute("aria-pressed", false)); show(); }; show();
+const beats = [[0, .5], [1, .5], [0, .5], [1, .5], [2, .5], [3, .4], [0, .5], [1, .4], [4, .1], [0, .5], [5, .9]], total = beats.reduce((a, b) => a + b[1], 0);
+const frame = (t) => { t %= total; for (const [f, d] of beats) { if (t < d) return f; t -= d; } return 0; };
+(function tick(now) {
+  for (const c of cards) { if (!c.seen || !c.img.complete || !c.img.naturalWidth) continue; const f = frame(now / 1000 + c.off); if (f === c.last) continue; c.last = f; const { m, g } = c; g.clearRect(0, 0, W, H); g.fillStyle = "#585a46"; g.fillRect(0, GROUND - 6, W, H); g.drawImage(c.img, f * m.w, 0, m.w, m.h, Math.round((W - m.w) / 2), GROUND - Math.round(m.ay), m.w, m.h); }
+  requestAnimationFrame(tick);
+})(0);
+</script>

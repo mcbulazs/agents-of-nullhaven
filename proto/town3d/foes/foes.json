@@ -1,0 +1,972 @@
+{
+ "_frames": {
+  "foe": [
+   "idle",
+   "idle2",
+   "windup",
+   "slam",
+   "hurt",
+   "exposed"
+  ]
+ },
+ "ash-bellows": {
+  "title": "Bellows Lizard",
+  "theme": "ash",
+  "trait": "cruel",
+  "w": 260,
+  "h": 123,
+  "n": 6,
+  "ax": 134.0,
+  "ay": 114
+ },
+ "ash-kiln": {
+  "title": "Kiln Brute",
+  "theme": "ash",
+  "trait": "relentless",
+  "w": 219,
+  "h": 236,
+  "n": 6,
+  "ax": 132.0,
+  "ay": 230
+ },
+ "ash-miner": {
+  "title": "Coalcart Miner",
+  "theme": "ash",
+  "trait": "relentless",
+  "w": 193,
+  "h": 237,
+  "n": 6,
+  "ax": 92.0,
+  "ay": 230
+ },
+ "ash-ogre": {
+  "title": "Volcano Ogre",
+  "theme": "ash",
+  "trait": "gate",
+  "w": 235,
+  "h": 243,
+  "n": 6,
+  "ax": 124.0,
+  "ay": 224
+ },
+ "ash-stag": {
+  "title": "Cinder Stag",
+  "theme": "ash",
+  "trait": "hide",
+  "w": 223,
+  "h": 237,
+  "n": 6,
+  "ax": 135.0,
+  "ay": 227
+ },
+ "ash-widow": {
+  "title": "Ash Widow",
+  "theme": "ash",
+  "trait": "cruel",
+  "w": 158,
+  "h": 160,
+  "n": 6,
+  "ax": 89.0,
+  "ay": 159
+ },
+ "crypt-bull": {
+  "title": "Ossuary Bull",
+  "theme": "crypt",
+  "trait": "gate",
+  "w": 243,
+  "h": 238,
+  "n": 6,
+  "ax": 138.0,
+  "ay": 208
+ },
+ "crypt-coffin": {
+  "title": "Bier Walker",
+  "theme": "crypt",
+  "trait": "relentless",
+  "w": 203,
+  "h": 242,
+  "n": 6,
+  "ax": 110.0,
+  "ay": 232
+ },
+ "crypt-digger": {
+  "title": "Gravedigger",
+  "theme": "crypt",
+  "trait": "cruel",
+  "w": 207,
+  "h": 222,
+  "n": 6,
+  "ax": 92.0,
+  "ay": 213
+ },
+ "crypt-lich": {
+  "title": "Candle King",
+  "theme": "crypt",
+  "trait": "hide",
+  "w": 193,
+  "h": 216,
+  "n": 6,
+  "ax": 108.0,
+  "ay": 206
+ },
+ "crypt-peacock": {
+  "title": "Bone Peacock",
+  "theme": "crypt",
+  "trait": "hide",
+  "w": 202,
+  "h": 177,
+  "n": 6,
+  "ax": 96.0,
+  "ay": 175
+ },
+ "crypt-wraith": {
+  "title": "Shackled Wraith",
+  "theme": "crypt",
+  "trait": "relentless",
+  "w": 169,
+  "h": 179,
+  "n": 6,
+  "ax": 69.0,
+  "ay": 174
+ },
+ "forge-crab": {
+  "title": "Crucible Crab",
+  "theme": "forge",
+  "trait": "hide",
+  "w": 192,
+  "h": 124,
+  "n": 6,
+  "ax": 107.0,
+  "ay": 103
+ },
+ "forge-mould": {
+  "title": "Unfinished Cast",
+  "theme": "forge",
+  "trait": "hide",
+  "w": 180,
+  "h": 216,
+  "n": 6,
+  "ax": 64.0,
+  "ay": 213
+ },
+ "forge-sentinel": {
+  "title": "Stand-Bound Sentinel",
+  "theme": "forge",
+  "trait": "relentless",
+  "w": 204,
+  "h": 197,
+  "n": 6,
+  "ax": 101.0,
+  "ay": 194
+ },
+ "forge-swan": {
+  "title": "Brass Swan",
+  "theme": "forge",
+  "trait": "cruel",
+  "w": 203,
+  "h": 170,
+  "n": 6,
+  "ax": 86.0,
+  "ay": 171
+ },
+ "forge-titan": {
+  "title": "Founder of Bells",
+  "theme": "forge",
+  "trait": "gate",
+  "w": 247,
+  "h": 233,
+  "n": 6,
+  "ax": 110.0,
+  "ay": 215
+ },
+ "forge-weaver": {
+  "title": "Pipe-Back Weaver",
+  "theme": "forge",
+  "trait": "cruel",
+  "w": 227,
+  "h": 174,
+  "n": 6,
+  "ax": 121.0,
+  "ay": 164
+ },
+ "frost-drifthag": {
+  "title": "Drift Hag",
+  "theme": "frost",
+  "trait": "cruel",
+  "w": 234,
+  "h": 183,
+  "n": 6,
+  "ax": 100.0,
+  "ay": 171
+ },
+ "frost-driftwolf": {
+  "title": "Driftwolf",
+  "theme": "frost",
+  "trait": "relentless",
+  "w": 256,
+  "h": 111,
+  "n": 6,
+  "ax": 126.0,
+  "ay": 109
+ },
+ "frost-lanternmoth": {
+  "title": "Lanternmoth",
+  "theme": "frost",
+  "trait": "hide",
+  "w": 259,
+  "h": 253,
+  "n": 6,
+  "ax": 149.0,
+  "ay": 234
+ },
+ "frost-mammoth": {
+  "title": "Barrow Mammoth",
+  "theme": "frost",
+  "trait": "gate",
+  "w": 277,
+  "h": 230,
+  "n": 6,
+  "ax": 149.0,
+  "ay": 212
+ },
+ "frost-sentinel": {
+  "title": "Entombed Sentinel",
+  "theme": "frost",
+  "trait": "hide",
+  "w": 175,
+  "h": 250,
+  "n": 6,
+  "ax": 77.0,
+  "ay": 230
+ },
+ "frost-tuskjarl": {
+  "title": "Tuskjarl",
+  "theme": "frost",
+  "trait": "cruel",
+  "w": 239,
+  "h": 185,
+  "n": 6,
+  "ax": 103.0,
+  "ay": 160
+ },
+ "grove-elderoak": {
+  "title": "Elder Oak",
+  "theme": "grove",
+  "trait": "gate",
+  "w": 251,
+  "h": 234,
+  "n": 6,
+  "ax": 137.0,
+  "ay": 204
+ },
+ "grove-gorgelily": {
+  "title": "Gorge Lily",
+  "theme": "grove",
+  "trait": "cruel",
+  "w": 233,
+  "h": 178,
+  "n": 6,
+  "ax": 104.0,
+  "ay": 157
+ },
+ "grove-owlmother": {
+  "title": "Owlmother",
+  "theme": "grove",
+  "trait": "hide",
+  "w": 179,
+  "h": 171,
+  "n": 6,
+  "ax": 87.0,
+  "ay": 168
+ },
+ "grove-rootstalker": {
+  "title": "Rootstalker",
+  "theme": "grove",
+  "trait": "relentless",
+  "w": 247,
+  "h": 152,
+  "n": 6,
+  "ax": 131.0,
+  "ay": 141
+ },
+ "grove-rotwood": {
+  "title": "Rotwood Wyrm",
+  "theme": "grove",
+  "trait": "relentless",
+  "w": 211,
+  "h": 151,
+  "n": 6,
+  "ax": 107.0,
+  "ay": 144
+ },
+ "grove-sporecowl": {
+  "title": "Sporecowl",
+  "theme": "grove",
+  "trait": "cruel",
+  "w": 150,
+  "h": 189,
+  "n": 6,
+  "ax": 76.0,
+  "ay": 171
+ },
+ "hive-beetle": {
+  "title": "Cathedral Beetle",
+  "theme": "hive",
+  "trait": "hide",
+  "w": 224,
+  "h": 127,
+  "n": 6,
+  "ax": 125.0,
+  "ay": 113
+ },
+ "hive-courtier": {
+  "title": "Moth-Eaten Courtier",
+  "theme": "hive",
+  "trait": "hide",
+  "w": 196,
+  "h": 210,
+  "n": 6,
+  "ax": 111.0,
+  "ay": 196
+ },
+ "hive-cradle": {
+  "title": "Grubmother's Cradle",
+  "theme": "hive",
+  "trait": "relentless",
+  "w": 187,
+  "h": 173,
+  "n": 6,
+  "ax": 90.0,
+  "ay": 164
+ },
+ "hive-honeygolem": {
+  "title": "Honeyrot Golem",
+  "theme": "hive",
+  "trait": "relentless",
+  "w": 211,
+  "h": 210,
+  "n": 6,
+  "ax": 105.0,
+  "ay": 203
+ },
+ "hive-mantis": {
+  "title": "Veiled Mantis",
+  "theme": "hive",
+  "trait": "cruel",
+  "w": 221,
+  "h": 227,
+  "n": 6,
+  "ax": 118.0,
+  "ay": 222
+ },
+ "hive-queen": {
+  "title": "The Hive Queen",
+  "theme": "hive",
+  "trait": "gate",
+  "w": 202,
+  "h": 216,
+  "n": 6,
+  "ax": 95.0,
+  "ay": 205
+ },
+ "manor-banquet": {
+  "title": "The Walking Banquet",
+  "theme": "manor",
+  "trait": "cruel",
+  "w": 204,
+  "h": 190,
+  "n": 6,
+  "ax": 100.0,
+  "ay": 160
+ },
+ "manor-clock": {
+  "title": "Tolling Elder",
+  "theme": "manor",
+  "trait": "relentless",
+  "w": 184,
+  "h": 188,
+  "n": 6,
+  "ax": 68.0,
+  "ay": 188
+ },
+ "manor-house": {
+  "title": "The Crouching House",
+  "theme": "manor",
+  "trait": "gate",
+  "w": 249,
+  "h": 200,
+  "n": 6,
+  "ax": 136.0,
+  "ay": 186
+ },
+ "manor-lady": {
+  "title": "Lady of the Frame",
+  "theme": "manor",
+  "trait": "hide",
+  "w": 155,
+  "h": 194,
+  "n": 6,
+  "ax": 102.0,
+  "ay": 176
+ },
+ "manor-piano": {
+  "title": "Maw Grand",
+  "theme": "manor",
+  "trait": "cruel",
+  "w": 210,
+  "h": 153,
+  "n": 6,
+  "ax": 93.0,
+  "ay": 147
+ },
+ "manor-spider": {
+  "title": "The Candle Spider",
+  "theme": "manor",
+  "trait": "hide",
+  "w": 265,
+  "h": 221,
+  "n": 6,
+  "ax": 145.0,
+  "ay": 203
+ },
+ "marsh-boatcrab": {
+  "title": "Boat Crab",
+  "theme": "marsh",
+  "trait": "relentless",
+  "w": 197,
+  "h": 153,
+  "n": 6,
+  "ax": 101.0,
+  "ay": 137
+ },
+ "marsh-eelknot": {
+  "title": "Eel Knot",
+  "theme": "marsh",
+  "trait": "hide",
+  "w": 143,
+  "h": 144,
+  "n": 6,
+  "ax": 86.0,
+  "ay": 136
+ },
+ "marsh-heron": {
+  "title": "Heron Priest",
+  "theme": "marsh",
+  "trait": "cruel",
+  "w": 145,
+  "h": 185,
+  "n": 6,
+  "ax": 92.0,
+  "ay": 185
+ },
+ "marsh-hydra": {
+  "title": "Chapel Hydra",
+  "theme": "marsh",
+  "trait": "gate",
+  "w": 239,
+  "h": 250,
+  "n": 6,
+  "ax": 120.0,
+  "ay": 227
+ },
+ "marsh-idol": {
+  "title": "Coin Idol",
+  "theme": "marsh",
+  "trait": "hide",
+  "w": 189,
+  "h": 153,
+  "n": 6,
+  "ax": 120.0,
+  "ay": 129
+ },
+ "marsh-ringer": {
+  "title": "Drowned Bellringer",
+  "theme": "marsh",
+  "trait": "cruel",
+  "w": 174,
+  "h": 152,
+  "n": 6,
+  "ax": 85.0,
+  "ay": 144
+ },
+ "mine-cart": {
+  "title": "Mine-cart Mimic",
+  "theme": "mine",
+  "trait": "cruel",
+  "w": 222,
+  "h": 201,
+  "n": 6,
+  "ax": 118.0,
+  "ay": 182
+ },
+ "mine-crawler": {
+  "title": "Lantern Crawler",
+  "theme": "mine",
+  "trait": "relentless",
+  "w": 231,
+  "h": 185,
+  "n": 6,
+  "ax": 127.0,
+  "ay": 185
+ },
+ "mine-geode": {
+  "title": "Geode Bear",
+  "theme": "mine",
+  "trait": "cruel",
+  "w": 200,
+  "h": 153,
+  "n": 6,
+  "ax": 107.0,
+  "ay": 137
+ },
+ "mine-maw": {
+  "title": "The Boring Maw",
+  "theme": "mine",
+  "trait": "gate",
+  "w": 223,
+  "h": 231,
+  "n": 6,
+  "ax": 75.0,
+  "ay": 222
+ },
+ "mine-mole": {
+  "title": "The Mole King",
+  "theme": "mine",
+  "trait": "hide",
+  "w": 196,
+  "h": 141,
+  "n": 6,
+  "ax": 115.0,
+  "ay": 125
+ },
+ "mine-wight": {
+  "title": "Tool Wight",
+  "theme": "mine",
+  "trait": "hide",
+  "w": 214,
+  "h": 194,
+  "n": 6,
+  "ax": 90.0,
+  "ay": 182
+ },
+ "null-door": {
+  "title": "The Hollow Door",
+  "theme": "null",
+  "trait": "relentless",
+  "w": 140,
+  "h": 173,
+  "n": 6,
+  "ax": 86.0,
+  "ay": 166
+ },
+ "null-hand": {
+  "title": "Hand of the Hollow Crown",
+  "theme": "null",
+  "trait": "gate",
+  "w": 234,
+  "h": 225,
+  "n": 6,
+  "ax": 125.0,
+  "ay": 216
+ },
+ "null-knight": {
+  "title": "Sundered Knight",
+  "theme": "null",
+  "trait": "cruel",
+  "w": 239,
+  "h": 225,
+  "n": 6,
+  "ax": 90.0,
+  "ay": 223
+ },
+ "null-rider": {
+  "title": "Headless Rider",
+  "theme": "null",
+  "trait": "cruel",
+  "w": 226,
+  "h": 227,
+  "n": 6,
+  "ax": 120.0,
+  "ay": 218
+ },
+ "null-weaver": {
+  "title": "Thread Weaver",
+  "theme": "null",
+  "trait": "hide",
+  "w": 204,
+  "h": 173,
+  "n": 6,
+  "ax": 107.0,
+  "ay": 160
+ },
+ "null-whale": {
+  "title": "Star Eater",
+  "theme": "null",
+  "trait": "relentless",
+  "w": 222,
+  "h": 163,
+  "n": 6,
+  "ax": 88.0,
+  "ay": 159
+ },
+ "peak-cairn": {
+  "title": "Cairn Walker",
+  "theme": "peak",
+  "trait": "hide",
+  "w": 194,
+  "h": 217,
+  "n": 6,
+  "ax": 81.0,
+  "ay": 207
+ },
+ "peak-cloudgiant": {
+  "title": "Cloud-Bearded Giant",
+  "theme": "peak",
+  "trait": "gate",
+  "w": 248,
+  "h": 242,
+  "n": 6,
+  "ax": 101.0,
+  "ay": 235
+ },
+ "peak-drummer": {
+  "title": "Thunderhorn Drummer",
+  "theme": "peak",
+  "trait": "relentless",
+  "w": 144,
+  "h": 169,
+  "n": 6,
+  "ax": 78.0,
+  "ay": 170
+ },
+ "peak-harpy": {
+  "title": "Gale Harpy",
+  "theme": "peak",
+  "trait": "relentless",
+  "w": 227,
+  "h": 210,
+  "n": 6,
+  "ax": 93.0,
+  "ay": 209
+ },
+ "peak-kite": {
+  "title": "Prayer-Flag Wyrm",
+  "theme": "peak",
+  "trait": "hide",
+  "w": 191,
+  "h": 171,
+  "n": 6,
+  "ax": 103.0,
+  "ay": 170
+ },
+ "peak-monk": {
+  "title": "Vulture Monk",
+  "theme": "peak",
+  "trait": "cruel",
+  "w": 152,
+  "h": 186,
+  "n": 6,
+  "ax": 75.0,
+  "ay": 183
+ },
+ "pit-bailiff": {
+  "title": "Pit Bailiff",
+  "theme": "pit",
+  "trait": "cruel",
+  "w": 198,
+  "h": 202,
+  "n": 6,
+  "ax": 121.0,
+  "ay": 201
+ },
+ "pit-cagefiend": {
+  "title": "Caged Fiend",
+  "theme": "pit",
+  "trait": "cruel",
+  "w": 149,
+  "h": 229,
+  "n": 6,
+  "ax": 78.0,
+  "ay": 227
+ },
+ "pit-chainhound": {
+  "title": "Chain Hound",
+  "theme": "pit",
+  "trait": "relentless",
+  "w": 252,
+  "h": 128,
+  "n": 6,
+  "ax": 134.0,
+  "ay": 105
+ },
+ "pit-gatelord": {
+  "title": "Gate-Lord Vorrak",
+  "theme": "pit",
+  "trait": "gate",
+  "w": 242,
+  "h": 194,
+  "n": 6,
+  "ax": 123.0,
+  "ay": 171
+ },
+ "pit-imps": {
+  "title": "Crucible Imps",
+  "theme": "pit",
+  "trait": "hide",
+  "w": 122,
+  "h": 195,
+  "n": 6,
+  "ax": 69.0,
+  "ay": 178
+ },
+ "pit-wheel": {
+  "title": "Bladed Wheel",
+  "theme": "pit",
+  "trait": "relentless",
+  "w": 202,
+  "h": 193,
+  "n": 6,
+  "ax": 97.0,
+  "ay": 185
+ },
+ "road-bridgekeeper": {
+  "title": "Keeper of the Bridge",
+  "theme": "road",
+  "trait": "gate",
+  "w": 228,
+  "h": 231,
+  "n": 6,
+  "ax": 106.0,
+  "ay": 220
+ },
+ "road-gallowscrow": {
+  "title": "Hangman's Crow",
+  "theme": "road",
+  "trait": "cruel",
+  "w": 203,
+  "h": 151,
+  "n": 6,
+  "ax": 114.0,
+  "ay": 152
+ },
+ "road-hearsecoach": {
+  "title": "Hearse Coach",
+  "theme": "road",
+  "trait": "cruel",
+  "w": 243,
+  "h": 178,
+  "n": 6,
+  "ax": 135.0,
+  "ay": 174
+ },
+ "road-highwayman": {
+  "title": "Faceless Highwayman",
+  "theme": "road",
+  "trait": "cruel",
+  "w": 200,
+  "h": 176,
+  "n": 6,
+  "ax": 124.0,
+  "ay": 174
+ },
+ "road-milestone": {
+  "title": "Milestone Tortoise",
+  "theme": "road",
+  "trait": "hide",
+  "w": 196,
+  "h": 116,
+  "n": 6,
+  "ax": 94.0,
+  "ay": 111
+ },
+ "road-tollgate": {
+  "title": "Walking Tollgate",
+  "theme": "road",
+  "trait": "relentless",
+  "w": 155,
+  "h": 230,
+  "n": 6,
+  "ax": 72.0,
+  "ay": 226
+ },
+ "sea-angler": {
+  "title": "Deepmaw",
+  "theme": "sea",
+  "trait": "cruel",
+  "w": 200,
+  "h": 165,
+  "n": 6,
+  "ax": 111.0,
+  "ay": 156
+ },
+ "sea-bishop": {
+  "title": "Jelly Bishop",
+  "theme": "sea",
+  "trait": "hide",
+  "w": 183,
+  "h": 210,
+  "n": 6,
+  "ax": 113.0,
+  "ay": 203
+ },
+ "sea-diver": {
+  "title": "The Drowned Diver",
+  "theme": "sea",
+  "trait": "relentless",
+  "w": 254,
+  "h": 253,
+  "n": 6,
+  "ax": 120.0,
+  "ay": 231
+ },
+ "sea-figurehead": {
+  "title": "The Torn Figurehead",
+  "theme": "sea",
+  "trait": "cruel",
+  "w": 213,
+  "h": 164,
+  "n": 6,
+  "ax": 106.0,
+  "ay": 153
+ },
+ "sea-hermit": {
+  "title": "Lamp Hermit",
+  "theme": "sea",
+  "trait": "hide",
+  "w": 219,
+  "h": 161,
+  "n": 6,
+  "ax": 129.0,
+  "ay": 157
+ },
+ "sea-kraken": {
+  "title": "The Wreck Kraken",
+  "theme": "sea",
+  "trait": "gate",
+  "w": 261,
+  "h": 222,
+  "n": 6,
+  "ax": 143.0,
+  "ay": 193
+ },
+ "tomb-djinn": {
+  "title": "Hourglass Djinn",
+  "theme": "tomb",
+  "trait": "hide",
+  "w": 163,
+  "h": 207,
+  "n": 6,
+  "ax": 87.0,
+  "ay": 187
+ },
+ "tomb-jackal": {
+  "title": "Anubar, Jackal Colossus",
+  "theme": "tomb",
+  "trait": "gate",
+  "w": 177,
+  "h": 259,
+  "n": 6,
+  "ax": 79.0,
+  "ay": 230
+ },
+ "tomb-jarbearer": {
+  "title": "Jar-Bearer",
+  "theme": "tomb",
+  "trait": "cruel",
+  "w": 233,
+  "h": 166,
+  "n": 6,
+  "ax": 143.0,
+  "ay": 161
+ },
+ "tomb-sarcophagus": {
+  "title": "Waking Sarcophagus",
+  "theme": "tomb",
+  "trait": "relentless",
+  "w": 230,
+  "h": 175,
+  "n": 6,
+  "ax": 125.0,
+  "ay": 157
+ },
+ "tomb-sphinx": {
+  "title": "Cracked Sphinx",
+  "theme": "tomb",
+  "trait": "cruel",
+  "w": 258,
+  "h": 159,
+  "n": 6,
+  "ax": 140.0,
+  "ay": 150
+ },
+ "tomb-sunroller": {
+  "title": "Sunroller",
+  "theme": "tomb",
+  "trait": "relentless",
+  "w": 236,
+  "h": 160,
+  "n": 6,
+  "ax": 100.0,
+  "ay": 141
+ },
+ "wild-beewarden": {
+  "title": "Skep Warden",
+  "theme": "wild",
+  "trait": "hide",
+  "w": 197,
+  "h": 187,
+  "n": 6,
+  "ax": 122.0,
+  "ay": 195
+ },
+ "wild-furrowback": {
+  "title": "Furrowback",
+  "theme": "wild",
+  "trait": "hide",
+  "w": 220,
+  "h": 173,
+  "n": 6,
+  "ax": 120.0,
+  "ay": 163
+ },
+ "wild-hedgeknight": {
+  "title": "Bramble Knight",
+  "theme": "wild",
+  "trait": "cruel",
+  "w": 192,
+  "h": 201,
+  "n": 6,
+  "ax": 69.0,
+  "ay": 194
+ },
+ "wild-millback": {
+  "title": "Old Millback",
+  "theme": "wild",
+  "trait": "hide",
+  "w": 201,
+  "h": 172,
+  "n": 6,
+  "ax": 102.0,
+  "ay": 170
+ },
+ "wild-strawman": {
+  "title": "Harvest Reaper",
+  "theme": "wild",
+  "trait": "relentless",
+  "w": 240,
+  "h": 241,
+  "n": 6,
+  "ax": 131.0,
+  "ay": 236
+ },
+ "wild-whitestag": {
+  "title": "White Stag of the Orchard",
+  "theme": "wild",
+  "trait": "gate",
+  "w": 194,
+  "h": 241,
+  "n": 6,
+  "ax": 121.0,
+  "ay": 241
+ }
+}
