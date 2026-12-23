@@ -31,6 +31,8 @@ export const fit = (build, c, target, n) => fitOf(stats(build), c, target, n);
  * the server counts it (internal/guild/growth.go). Only the split differs between Claudes.
  */
 const mixes = new Map();
+/** What the places a guild wins feed, when nobody picks them for it (measured over 12 maps and 1,160 turns). */
+export const LAND = globalThis.process?.env.LAND ? JSON.parse(process.env.LAND) : { smithy: 0.35, weapons: 0.34, scouts: 0.12, infirmary: 0.1, tower: 0.09 };
 export function levelsAt(points, c) {
   let mix = mixes.get(c);
   if (!mix) {
@@ -41,8 +43,7 @@ export function levelsAt(points, c) {
   }
   const turns = 1.6 * points * points + 6.4 * points, out = {};
   const level = (g) => Math.floor((-1 + Math.sqrt(1 + 2 * g)) / 2); // level n costs 4n
-  for (const h in mix) out[h] = level(mix[h] * turns);
-  out.smithy = level(turns / 5);
+  for (const h in LAND) out[h] = level((mix[h] || 0) * turns + LAND[h] * turns / 5);
   return out;
 }
 

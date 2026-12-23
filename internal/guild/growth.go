@@ -4,14 +4,14 @@ import "math"
 
 // Buildings grow from what Claude does (docs/design/guild.md 3.3). Every finished turn gives the
 // same growth, 1, split by what happened in it, however long it was; a place won gives 1 to
-// the Smithy. A building's level opens the outer rings of its tree; points are still spent
+// the building in its picture. A building's level opens the outer rings of its tree; points are still spent
 // anywhere. Growth counts before a building is opened too, so nothing is lost by opening it late.
 //
 //	reads, searches                    → the Scouts' lodge
 //	edits, runs things, sends subagents → the Weapon hall
 //	a turn without tools               → the Quiet tower
 //	a turn that got going again after a failure → half of it to the Infirmary
-//	a place won                        → the Smithy
+//	a place won                        → the building it carries; a shrine the one grown least
 
 // Rings are the building levels the rings of its tree open at (trees.js RINGS).
 var Rings = [4]int{0, 3, 8, 15}
@@ -68,6 +68,21 @@ func (m Mix) split() map[string]float64 {
 		}
 	}
 	return out
+}
+
+// Feeds is the building a place helps when it is won: the one it carries, or for a shrine the one
+// that has grown least.
+func (st *State) Feeds(p *Place) string {
+	if p.Type != "shrine" {
+		return p.House
+	}
+	least := ""
+	for _, t := range TheTrees.Order {
+		if t != "hall" && (least == "" || st.Growth[t] < st.Growth[least]) {
+			least = t
+		}
+	}
+	return least
 }
 
 // GrowthFor is the growth that reaches a level: level n costs 4n.

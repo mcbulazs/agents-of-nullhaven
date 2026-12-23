@@ -205,7 +205,7 @@ export function sync(st) {
   const down = !!f.open?.[cur.adv]?.Down; // only the one drawn
   hero.wantDown = down; hero.x = open ? 70 : 0; foe.want = 16; foe.k = Math.max(foe.k, 1); foe.dead = false; fx.walk = 0;
   $("say").textContent = open ? (down ? "Down, waiting for something to work." : "In the fight.")
-    : f.Opened ? "Resting until your Claude's next turn." : `At ${place.name}. The first push starts with your Claude's next turn.`;
+    : f.Opened ? "Resting until your Claude's next turn." : `At ${place.name}. Your Claude's next turn is the first push; ${cur.pushes === PUSHES ? "up to five" : cur.pushes} decide the place.`;
   plates();
 }
 
@@ -239,7 +239,7 @@ export function recap(lines, beats) {
   $("rplay").hidden = !missed.length; $("recap").hidden = false; $(missed.length ? "rplay" : "rclose").focus();
 }
 $("rclose").onclick = () => { $("recap").hidden = true; };
-$("rplay").onclick = () => { $("recap").hidden = true; queue = [...missed, ...queue]; replaying = true; hero.wantDown = false; hero.x = 70; };
+$("rplay").onclick = () => { $("recap").hidden = true; location.hash = "battle"; queue = [...missed, ...queue]; replaying = true; hero.wantDown = false; hero.x = 70; };
 export const busy = () => queue.length > 0 || replaying;
 export const setMute = mute;
 

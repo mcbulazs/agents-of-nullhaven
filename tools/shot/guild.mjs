@@ -51,7 +51,7 @@ for (const [tag, width, height, mobile] of [["d", 1600, 900, false], ["s", 1280,
     for (const [n] of r.seen) {
       if (r.held.has(n) || r.open(n)) continue;
       const x = m.sx(n.x), y = m.sy(n.y);
-      if (x > 40 && y > 150 && x < c.width - 40 && y < c.height - 60) return { x: c.left + x, y: c.top + y, id: n.id };
+      if (x > 40 && x < c.width - 40 && document.elementFromPoint(c.left + x, c.top + y)?.id === "map") return { x: c.left + x, y: c.top + y, id: n.id };
     }
     return null;
   });
@@ -66,6 +66,8 @@ for (const [tag, width, height, mobile] of [["d", 1600, 900, false], ["s", 1280,
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/guild-${tag}-hover.png` });
     await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(300);
+    await page.click("#card button"); // a click reads, the button sends
     await page.waitForTimeout(800);
     const going = await page.textContent("#going");
     if (!/on the way to/.test(going)) errors.push(`${tag}: picked ${spot.id}, the map says "${going}"`);
@@ -85,9 +87,9 @@ for (const [tag, width, height, mobile] of [["d", 1600, 900, false], ["s", 1280,
   const pts = Number(await page.textContent("#pts"));
   const id = await page.evaluate(() => [...document.querySelectorAll("#tree g[data-id]")].map((g) => g.dataset.id).find((x) => x !== "hall" && !window.trees.taken.includes(x)));
   if (pts > 0 && id) {
-    await page.hover(`#tree g[data-id="${id}"]`);
+    await page.hover(`#tree g[data-id="${id}"] .hit`);
     await page.screenshot({ path: `${out}/guild-${tag}-tip.png` });
-    await page.click(`#tree g[data-id="${id}"]`);
+    await page.click(`#tree g[data-id="${id}"] .hit`);
     await page.click("#save");
     await page.waitForFunction(() => /Saved/.test(document.getElementById("note").textContent), null, { timeout: 5000 }).catch(() => errors.push(`${tag}: saving ${id} didn't say Saved: ${""}`));
     const now = Number(await page.textContent("#pts"));

@@ -124,6 +124,11 @@ six times the mending:
 - The first run, with earlier numbers in the trees, showed no difference at all. The answer depends on the
   trees being balanced, so rerun it after every change to them.
 
+- **`gatecheck.mjs` fails on the Claude that mostly talks since places grow the building in their picture (2026-12-23):** one of its
+  usual guilds wins 41% (limit 25%), and the search finds only a 20% guild built for the gate. The first is not new: the old rule had a usual
+  guild winning 52% there too, one the check doesn't try. The second is the search: with other settings it finds 60–78%.
+  A Claude that talks can walk through at 25 points. Not fixed; it belongs to the talk about more gates.
+
 ### The rules as built (S3, 2026-12-23)
 
 > *A shell closes over the gate before every push. Weak spots lie open, wounds bleed beneath it, and one great blow will

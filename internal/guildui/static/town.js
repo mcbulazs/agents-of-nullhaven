@@ -5,10 +5,12 @@
 import { TREES, ORDER, NODES, FX, RINGS, RING_AT, held, frontier, canRefund, stats, lines, grown, ringsOpen, settable } from "./trees.js";
 import { side, many } from "./side.js";
 import { symbols, picture, badge, houseOf } from "./nodeart.js";
+import { hint } from "./hints.js";
 import { townMap, KINDS, NAMES, ROOM, pic, spent, stage } from "./townmap.js";
 
 const $ = (id) => document.getElementById(id);
 const S = 62; // pixels per tree unit
+let seen = null; // the server's last view, for the hints
 let GOLD = 2; // a point given back (the server's, from its view)
 const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {}, buildings: {}, levels: {}, relics: [] };
 window.trees = st;
@@ -259,14 +261,14 @@ function zoomTree(f, cx, cy) {
 }
 
 /** How far the open building has grown, and from what. */
-const FEEDS = { smithy: "every place the guild wins", weapons: "turns that edit, run things or send subagents", scouts: "turns that read and search", infirmary: "turns that get going again after a failure", tower: "turns answered without tools" };
+const FEEDS = { smithy: "places won that carry its anvil", weapons: "turns that edit, run things or send subagents", scouts: "turns that read and search", infirmary: "turns that get going again after a failure", tower: "turns answered without tools" };
 function drawGrowth() {
   const b = st.buildings[st.tab], box = $("growth");
   box.hidden = !b; if (!b) return;
   const next = RINGS.find((l) => l > b.level);
   $("glevel").textContent = `${TREES[st.tab].name}, level ${b.level}`;
   $("gfill").style.width = Math.min(100, 100 * b.have / b.need) + "%";
-  $("gtext").textContent = `Grows from ${FEEDS[st.tab]}. ${next ? `Its next ring opens at level ${next}.` : "All its rings are open."}`;
+  $("gtext").textContent = `Grows from ${FEEDS[st.tab]}${st.tab === "smithy" ? "" : ", and from places won that carry its picture"}. ${next ? `Its next ring opens at level ${next}.` : "All its rings are open."}`;
 }
 
 /** The tooltip: what a node does and what a click would do. */
@@ -312,7 +314,7 @@ function note(text, bad) { $("note").textContent = text; $("note").className = b
 
 function take(v) {
   const g = v.state;
-  side(v);
+  seen = v; side(v);
   st.town = g.town || {}; st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
   st.buildings = v.buildings || {}; st.relics = g.relics || []; st.levels = Object.fromEntries(Object.entries(st.buildings).map(([k, b]) => [k, b.level]));
 }
@@ -327,7 +329,7 @@ async function save() {
   const opened = KINDS.filter((k) => TREES[k] && k !== "hall" && !locked(k, st.taken) && !st.town[k]);
   st.add = []; st.drop = []; st.undo = [];
   note("Saved. It counts from the next place." + (opened.length ? ` The ${NAMES[opened[0]]} needs a plot: go back to the town and pick one.` : ""));
-  draw(); redraw();
+  draw(); redraw(); hints();
 }
 
 // --- the town ---
@@ -393,10 +395,12 @@ async function send(kind, plot, turned) {
   if (placing) { placing = null; map.place(null).catch(() => {}); }
   redraw(); choose(plot ? kind : null);
 }
+const hints = () => { if (seen) hint(seen, $("upgrades").hidden ? "town" : "tree", () => trees("hall")); };
 /** The window with the trees, open at a building (null: closes it; a plan stays). */
 function trees(k) {
   $("upgrades").hidden = !k;
   if (k) { st.tab = k; choose(null); draw(); $("shut").focus(); } else { drawSpend(); $("spend").focus(); }
+  hints();
 }
 $("spend").onclick = () => trees(st.tab); $("shut").onclick = () => trees(null);
 addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("upgrades").hidden) trees(null); else { place(null); choose(null); } });
@@ -418,7 +422,7 @@ try {
   if (!r.ok) throw new Error(r.status);
   const first = await r.json();
   take(first);
-  draw();
+  draw(); hints();
   if (first.state.returned) note(`The trees are new and much bigger. ${many(first.state.returned, "point has", "points have")} come back to you, free, to spend again.`);
   map = await townMap({ onPick: choose, onPlot: build });
   await redraw();

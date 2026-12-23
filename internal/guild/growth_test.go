@@ -61,7 +61,7 @@ func TestLevelOf(t *testing.T) {
 	}
 }
 
-// Playing turns grows the buildings through Event, and a place won the Smithy.
+// Playing turns grows the buildings through Event, and a place won the building it carries.
 func TestEventsGrow(t *testing.T) {
 	st := NewState(5)
 	w := NewWorld(5, DefaultWorld, nil)
@@ -76,15 +76,41 @@ func TestEventsGrow(t *testing.T) {
 			grew += len(o.Grew)
 		}
 	}
-	if st.Growth["scouts"] != 20 || st.Growth["weapons"] != 20 {
-		t.Errorf("growth after %d turns: %v", turns, st.Growth)
+	sum, land := 0, map[string]int{}
+	for _, id := range st.Held {
+		if p := w.Place(id); p.Type != "shrine" {
+			land[p.House]++
+		}
 	}
-	if got := st.Growth["smithy"]; got != float64(st.Tally.Won) || got == 0 {
-		t.Errorf("smithy %v, places won %d", got, st.Tally.Won)
+	for _, h := range Houses {
+		n, turned := st.Tally.Land[h], 0.0
+		if sum += n; n < land[h] {
+			t.Errorf("%s: %d places won carry it, %d counted", h, land[h], n)
+		}
+		if h == "scouts" || h == "weapons" {
+			turned = 20
+		}
+		if st.Growth[h] != turned+float64(n) {
+			t.Errorf("%s grew %v after %d turns and %d of its places", h, st.Growth[h], turns, n)
+		}
 	}
-	b := st.Buildings()
-	if b["scouts"].Level != 2 || b["scouts"].Have != 8 || b["scouts"].Need != 12 || grew < 4 {
-		t.Errorf("buildings %v, %d levels gained", b, grew)
+	if sum != st.Tally.Won || sum == 0 || grew < 4 {
+		t.Errorf("%d places won, %d fed a building, %d levels gained", st.Tally.Won, sum, grew)
+	}
+}
+
+// A shrine helps the building that has grown least.
+func TestShrineFeedsTheLeast(t *testing.T) {
+	st := NewState(1)
+	if got := st.Feeds(&Place{Type: "shrine", House: "tower"}); got != "smithy" {
+		t.Errorf("nothing grown yet: %s", got)
+	}
+	st.Growth = map[string]float64{"smithy": 3, "weapons": 9, "scouts": 2, "infirmary": 2.5, "tower": 4}
+	if got := st.Feeds(&Place{Type: "shrine", House: "tower"}); got != "scouts" {
+		t.Errorf("a shrine feeds %s", got)
+	}
+	if got := st.Feeds(&Place{Type: "watchtower", House: "tower"}); got != "tower" {
+		t.Errorf("a watchtower feeds %s", got)
 	}
 }
 

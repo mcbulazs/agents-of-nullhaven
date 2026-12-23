@@ -145,20 +145,28 @@ func (s *server) with(fn func(st *State, w *World)) {
 	}
 }
 
-// A lost place pays a fifth and nothing to the Smithy, and the guild steps back to another, safe place.
+// A lost place pays a fifth and helps no building, and the guild steps back to another, safe place.
 func TestLossStepsBack(t *testing.T) {
 	s := newServer(t, 1)
 	for range 6 {
 		s.decide(true)
 	}
-	smithy := s.get().Growth["smithy"]
-	if smithy != 6 {
-		t.Errorf("6 places won, the Smithy grew %v", smithy)
+	fed := func() (n int) {
+		for _, v := range s.get().Tally.Land {
+			n += v
+		}
+		return n
+	}
+	if fed() != 6 {
+		t.Errorf("6 places won, %d fed a building", fed())
 	}
 	lost := s.decide(false)
 	st := s.get()
-	if st.Growth["smithy"] != smithy {
-		t.Error("a lost place fed the Smithy")
+	if fed() != 6 {
+		t.Error("a lost place fed a building")
+	}
+	if st.Tally.XP == 0 || st.Tally.Gold != 6*GoldWon+GoldLost {
+		t.Errorf("earned in all: %d XP, %d gold", st.Tally.XP, st.Tally.Gold)
 	}
 	s.with(func(st *State, w *World) {
 		p := w.Place(lost.ID)

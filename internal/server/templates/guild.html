@@ -26,8 +26,8 @@
   #say { position: absolute; left: 50%; top: calc(62 * var(--p)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); text-align: center; } #say:empty { display: none; }
   #banner { position: absolute; left: 0; right: 0; top: 36%; text-align: center; pointer-events: none; font: 400 clamp(30px, 5vw, 68px)/1.1 var(--fell); color: #fff0c0; text-shadow: 0 0 14px #000, 0 3px 6px #000, 0 0 4px #000; opacity: 0; transition: opacity .2s; }
   #banner.on { opacity: 1; }
-  #recap { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #06141a99; padding: 12px; }
-  #recap .paper { max-width: 460px; max-height: 100%; overflow: auto; } #recap ul { margin: 8px 0 14px; padding-left: 20px; } #recap button { margin-right: 6px; }
+  #recap { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: #06141a99; padding: 12px; }
+  #recap .paper { max-width: 460px; max-height: 100%; overflow: auto; } #recap ul { margin: 8px 0 14px; padding-left: 20px; } #recap button { margin: 0 6px 6px 0; } #recap li { margin-bottom: 4px; } #againp { text-align: center; }
 
   /* map */
   .mapbox { position: absolute; inset: 0; background: #0e0d18; }
@@ -36,6 +36,7 @@
   #card { position: absolute; left: 50%; bottom: calc(6 * var(--p)); transform: translateX(-50%); width: min(440px, calc(100% - 20px)); padding: 4px 8px 6px; pointer-events: none; }
   #card b { display: block; font: 400 calc(var(--f) * 1.45)/1.2 var(--fell); } #card .do { color: #8a1f1a; font-weight: 700; }
   #card.pinned { pointer-events: auto; max-height: calc(100% - 20px); overflow: auto; } #card ul { margin: 4px 0 8px; padding-left: 20px; } #card .row { margin-top: 8px; }
+  #card .why { color: var(--ink-dim); font-size: calc(var(--f) * .92); }
   #card .odds { font-weight: 700; } #card .odds::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; background: var(--odds); border: 2px solid #3a2416; }
   #order button[aria-pressed="true"] { color: #fff6d8; border-image-source: url({{ui "g-box-on.png"}}); text-decoration: underline; text-underline-offset: 4px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -61,6 +62,7 @@
     #say { top: auto; bottom: 10px; } #recap { z-index: 20; }
     #hall { display: flex; flex-direction: column; background: none; } .floor { position: relative; right: 0; bottom: 0; flex: none; padding: 12px 0 8px; background: url({{ui "g-hall-scene.png"}}) 30% 84% / 560px; image-rendering: pixelated; } .who1 img { --p: 1px; } .who1 .slip { padding: 0; } .who1 b { font-size: 15px; } .who1 small { font-size: 13px; display: block; }
     #book { position: relative; inset: auto; width: auto; margin: 8px; min-height: 0; flex: 1; }
+    .scenes:has(#mapscene.on #card:not([hidden])) #hint { display: none; } /* the card needs the room */
     #debug { bottom: 54px; }
   }
 </style>
@@ -79,13 +81,12 @@
     </div>
     <p id="say" class="slip" aria-live="polite"></p>
     <div id="banner"></div>
-    <div id="recap" hidden><div class="paper"><h3>While you were away</h3><ul id="rlist"></ul><button id="rplay" type="button">Play it back</button><button id="rclose" type="button">Close</button></div></div>
   </section>
 
   <section class="scene" id="mapscene" aria-label="Map">
     <div class="mapbox">
-      <canvas id="map" aria-label="The map: drag to move, scroll or pinch to zoom, click a place to send your adventurers there"></canvas>
-      <div class="box" id="mtop"><div id="going" aria-live="polite"></div><div class="row"><button id="home" type="button">To the hall</button><button id="here" type="button">To the fight</button><button id="nearest" type="button" hidden>Let them choose</button></div><div class="row" id="order" role="group" aria-label="The ground they choose on their own"><span class="dim">On their own they take</span><button type="button" data-order="safe" title="Fights they nearly always win">safe</button><button type="button" data-order="even" title="Fights that can go either way">even</button><button type="button" data-order="risky" title="Fights they mostly lose">risky</button><span class="dim">ground, never a stronghold</span></div><p class="dim" id="note" role="status"></p></div>
+      <canvas id="map" aria-label="The map: drag to move, scroll or pinch to zoom, click a place to read about it and to send your adventurers there"></canvas>
+      <div class="box" id="mtop"><div id="going" aria-live="polite"></div><div class="row"><button id="home" type="button">To the hall</button><button id="here" type="button">To the fight</button><button id="nearest" type="button" hidden>Let them choose</button></div><div class="row" id="order" role="group" aria-label="The ground they choose on their own"><span class="dim">On their own they take</span><button type="button" data-order="safe" title="Fights they win at least four times in five">safe</button><button type="button" data-order="even" title="Fights that can go either way">even</button><button type="button" data-order="risky" title="Fights they mostly lose">risky</button><span class="dim">ground. Strongholds, the castles, wait for your word.</span></div><p class="dim" id="note" role="status"></p></div>
       <div class="paper" id="card" hidden></div>
     </div>
   </section>
@@ -93,10 +94,12 @@
   <section class="scene" id="hall" aria-label="Guild hall">
     <div class="floor" id="floor" aria-hidden="true"></div>
     <div class="paper" id="book"><div class="leaf" tabindex="0" aria-label="The chronicle">
-      <h3>The Chronicle</h3><ul id="past"></ul>
+      <h3>The Chronicle</h3><p id="againp"><button id="again" type="button" hidden>While you were away</button></p><ul id="past"></ul>
       <h3>Adventurers</h3><ul id="advs"></ul>
     </div></div>
   </section>
+  <div class="paper" id="hint" role="note" hidden></div>
+  <div id="recap" role="dialog" aria-labelledby="rtitle" hidden><div class="paper"><h3 id="rtitle">While you were away</h3><ul id="rlist"></ul><button id="rspend" type="button">Spend your points</button><button id="rplay" type="button">Play the last fight back</button><button id="rclose" type="button">Close</button></div></div>
 {{if .Debug}}<details class="box" id="debug">
   <summary><b>Debug</b> <span class="dim">made-up Claude turns{{if not .Fixed}}, and a fresh start{{end}}</span></summary>
   <div class="row" style="margin-top:10px">

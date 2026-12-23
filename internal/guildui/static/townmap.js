@@ -27,10 +27,10 @@ export async function townMap({ onPick, onPlot }) {
   for (const c of [world, shade]) { c.width = T.w; c.height = T.h; }
   const g = world.getContext("2d"), s = shade.getContext("2d"), art = new Map();
   const hall = T.plots.find((p) => p.hall), byID = new Map(T.plots.map((p) => [p.id, p]));
-  let town = { level: 1, taken: [], built: {}, grown: {} }, placing = null, chosen = null, zoom = innerWidth < 760 ? 1 : 2, asked = 0, turn = 0;
+  let town = { level: 1, taken: [], built: {}, grown: {} }, placing = null, chosen = null, zoom = 0, asked = 0, turn = 0;
   // on a wide window the list covers the left of the map: the middle is what's left beside it
   const covered = () => (innerWidth > 760 ? $("side").offsetWidth + $("side").offsetLeft : 0), centre = (x, y) => ({ x: x - covered() / 2 / zoom, y });
-  let cam = centre(T.c[0], T.c[1] - 40);
+  let cam = { x: T.c[0], y: T.c[1] - 40 };
 
   const load = (file) => art.get(file) || art.set(file, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { art.delete(file); no(new Error("no picture " + file)); }; i.src = new URL(file, ART).href; })).get(file);
   const open = (p) => p.level <= town.level, fits = (kind, p) => "SML".indexOf(T.need[kind].size) <= "SML".indexOf(p.size);
@@ -86,7 +86,7 @@ export async function townMap({ onPick, onPlot }) {
   const at = (x, y) => { const [w, h] = size(); return [(x - cam.x) * zoom + w / 2, (y - cam.y) * zoom + h / 2]; };
   const back = (x, y) => { const [w, h] = size(); return [(x - w / 2) / zoom + cam.x, (y - h / 2) / zoom + cam.y]; };
   function show() {
-    if (asked) return;
+    if (asked || !zoom) return;
     asked = requestAnimationFrame(() => {
       asked = 0; const [W, H] = size(), a = W / zoom / 2, b = H / zoom / 2, d = devicePixelRatio || 1, w = Math.round(W * d), h = Math.round(H * d), k = zoom * d;
       cam.x = a * 2 >= T.w ? T.w / 2 : Math.min(T.w - a, Math.max(a, cam.x)); cam.y = b * 2 >= T.h ? T.h / 2 : Math.min(T.h - b, Math.max(b, cam.y));
@@ -102,6 +102,12 @@ export async function townMap({ onPick, onPlot }) {
     });
   }
   const steps = [.5, 1, 2, 3];
+  /** The town opens as close as the whole of it still fits, so it's seen to grow. */
+  function whole() {
+    const r = T.r0 + (Math.min(30, town.level) - 1) * T.step, [w, h] = size();
+    zoom = [1, .5].find((k) => 3 * r * k <= w - covered() && 2 * r * k <= h) || .5;
+    cam = centre(T.c[0], T.c[1] - 40); $("out").disabled = zoom === .5;
+  }
   function closer(d, x = size()[0] / 2, y = size()[1] / 2) {
     const i = steps.indexOf(zoom) + d; if (!steps[i]) return;
     const [a, b] = back(x, y), [w, h] = size(); zoom = steps[i]; cam = { x: a - (x - w / 2) / zoom, y: b - (y - h / 2) / zoom };
@@ -137,7 +143,7 @@ export async function townMap({ onPick, onPlot }) {
     plotOf: (kind) => standing().find((b) => b.kind === kind)?.p,
     /** The level the next plot opens at, or 0 when all are open. */
     next: () => { const l = T.plots.filter((p) => !open(p)).map((p) => p.level); return l.length ? Math.min(...l) : 0; },
-    set(t) { town = t; return draw(); },
+    set(t) { town = t; if (!zoom) whole(); return draw(); },
     look: (kind) => { const b = standing().find((q) => q.kind === kind); if (b) look(b.p); },
     choose(kind) { chosen = kind; show(); },
     /** Shows the plots with room for a building (null: stops), the closest one in view. */

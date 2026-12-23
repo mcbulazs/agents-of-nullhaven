@@ -51,6 +51,7 @@ await page.click('#card >> text="Upgrades"');
 check(/Smithy/.test(await text("#tabs .on")), "its card opens its own tree");
 await page.keyboard.press("Escape");
 const first = (await state()).town.smithy.plot;
+await page.click("#in"); // the clicks below are measured from close by
 await page.click('#list [data-kind="smithy"]'); await page.click('#card >> text="Move"'); await page.waitForSelector("#marks button"); await page.waitForTimeout(200);
 // this time by clicking the plot itself, beside its sign
 const r = (await inView())[1]; await page.mouse.click(r.x + r.width + 10, r.y + r.height / 2);
@@ -73,7 +74,7 @@ await page.evaluate(async () => {
 });
 await town(); check(Object.keys((await state()).town).length >= 15, "all sixteen buildings stand at once");
 await page.screenshot({ path: `${out}/town-full.png` });
-await page.click("#out"); await page.waitForTimeout(200); await page.screenshot({ path: `${out}/town-far.png` });
+if (await page.isEnabled("#out")) await page.click("#out"); await page.waitForTimeout(200); await page.screenshot({ path: `${out}/town-far.png` });
 
 for (const [tag, width, height, mobile] of [["s", 1280, 720, false], ["m", 390, 844, true]]) {
   const c = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 }); await c.addCookies(await ctx.cookies()); const p = await c.newPage(); watch(p, tag);

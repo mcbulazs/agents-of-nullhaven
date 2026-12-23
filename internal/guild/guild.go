@@ -115,7 +115,9 @@ type Decided struct {
 // Tally is what phase 1 measures for the limit and loot design.
 type Tally struct {
 	Won, Lost, Pushes, Falls, Events int
-	Days                             map[string]int `json:"days"` // places decided per day
+	XP, Gold                         int            // ever earned: the page adds up an absence from these
+	Land                             map[string]int `json:",omitempty"` // building → growth from places won
+	Days                             map[string]int `json:"days"`       // places decided per day
 }
 
 // NewState is a new guild: level 1, the town hall, nothing taken.
@@ -236,8 +238,13 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		return out, err
 	}
 	out.Decided = st.decide(w, now)
-	if out.Decided.Won { // a lost place gives the Smithy nothing
-		out.Grew = append(out.Grew, st.grow(map[string]float64{"smithy": 1})...)
+	if p := w.Place(out.Decided.ID); out.Decided.Won && p != nil { // a lost place helps nobody
+		h := st.Feeds(p)
+		out.Grew = append(out.Grew, st.grow(map[string]float64{h: 1})...)
+		if st.Tally.Land == nil {
+			st.Tally.Land = map[string]int{}
+		}
+		st.Tally.Land[h]++
 	}
 	out.Next = st.moveOn(w) // nil: nowhere to go yet; the next action tries again
 	return out, nil
@@ -326,6 +333,8 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 	}
 	st.Gold += d.Gold
 	st.XP += d.XP
+	st.Tally.Gold += d.Gold
+	st.Tally.XP += d.XP
 	for st.XP >= XPNeeded(st.Level) {
 		st.XP -= XPNeeded(st.Level)
 		st.Level++

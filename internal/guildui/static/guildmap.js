@@ -1,8 +1,10 @@
 // The guild page's map (docs/plans/guild-p1.md G7), from the map test (proto/battle/js/worldmap.js,
 // approved 2026-12-22): its look and drawing are kept as they were. What changed: the land comes
 // from the server's stored chunks (a chunk depends on the ones made before it, so the page never
-// makes its own), what is held and where the guild goes come from the server, and a click asks
-// the server to send the guild there. Drawn in its box, not the whole window.
+// makes its own), what is held and where the guild goes come from the server, and a button
+// on a clicked place's card asks the server to send the guild there. Drawn in its box, not the whole window.
+import { TREES } from "./trees.js";
+import { isNew } from "./hints.js";
 import { Realm, W, LANDS, VOID, voidAt, landAt, noise, hash } from "./worldgen.js";
 
 const $ = (id) => document.getElementById(id);
@@ -12,12 +14,13 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TRAIT = { hide: "Thick hide: strikes do little until a weak spot is found", relentless: "Relentless: hits more often", cruel: "Cruel: being knocked down hurts more" };
 const COLOUR = { smithy: "#e0813c", weapons: "#c9cdd6", scouts: "#8fc46a", infirmary: "#e2696a", tower: "#9a8df0" };
 // how a place looks for this guild, in the server's words (guild/odds.go)
-const ODDS = { safe: ["#8fc46a", "Safe: your guild nearly always wins here."], even: ["#ffe3a0", "Even: it can go either way."], risky: ["#e8903c", "Risky: your guild mostly loses here."], hopeless: ["#c8402e", "Hopeless as your guild is now."] };
+const ODDS = { safe: ["#8fc46a", "Safe: your guild wins here at least four times in five."], even: ["#ffe3a0", "Even: it can go either way."], risky: ["#e8903c", "Risky: your guild mostly loses here."], hopeless: ["#c8402e", "Hopeless as your guild is now."] };
 const STEP = 200; // ms per step when a tower clears the fog
 const RADIUS = 450, SIGHT = 2; // before the server says what the guild sees (guild.State.Sees)
 
 let patched = null; // the closed-in patches, worked out again after each change
 let world = null, realm = null, target = null, fight = null, hover = null, pinned = null, onPick = () => {};
+let grown = {}, fresh = false; // how far each building has grown; a new player, who gets words explained
 let odds = new Map(), gates = {}, recent = []; // place id → a word; strongholds with rules; the places decided last
 const born = new Map(); // place id → when it came out of the fog
 const won = new Map(); // place id → when it was taken
@@ -77,7 +80,7 @@ export function show(view, pick) {
   fight = st.place ? world.nodes.get(st.place.id) || null : null;
   if (hover) hover = world.nodes.get(hover.id) || null;
   if (pinned) pinned = world.nodes.get(pinned.id) || null;
-  odds = new Map(view.places.map((p) => [p.id, p.odds])); gates = view.gates || {}; recent = st.recent || [];
+  odds = new Map(view.places.map((p) => [p.id, p.odds])); gates = view.gates || {}; recent = st.recent || []; grown = st.growth || {}; fresh = isNew(view);
   patched = null; inks.clear(); scenery.clear(); pixels = 0; dirty = true;
   if (first) centre(fight || world.hall, 0.9);
   card(pinned || hover);
@@ -531,24 +534,29 @@ function card(n) {
   if (!realm.seen.has(n)) {
     line(n.type === "stronghold" ? "Something huge in the fog" : "A tall shape in the fog", "b");
     line("Take the places around it to see what it is.");
+    if (n === pinned) buttons(n);
     return;
   }
   line(n.name, "b");
-  if (n.type === "hall") return line("Everything starts here.");
+  if (n.type === "hall") { line("Everything starts here."); if (n === pinned) buttons(n); return; }
   line(`${LANDS[n.land].name} · danger ${n.danger}`);
   if (n.type === "watchtower") line("Taking it clears the fog in a wide circle around it.");
-  if (n.type === "stronghold") line("A gatekeeper.");
-  if (realm.held.has(n)) return line("Yours.", "div", "do");
+  if (n.type === "stronghold") line("A stronghold: a castle with a gatekeeper. Your adventurers storm it only when you send them.");
+  if (realm.held.has(n)) { line("Yours.", "div", "do"); if (n === pinned) buttons(n); return; }
+  if (fresh) line("Danger is how strong its enemy is. It grows with the distance from your hall, and so does the XP.", "div", "why");
+  line(n.type === "shrine" ? `A shrine: taking it helps the building that has grown least, now the ${TREES[least()].name}.` : `Taking it helps the ${TREES[n.house].name} grow.`);
   if (n.trait) line("Enemy: " + TRAIT[n.trait]);
   const [colour, words] = ODDS[odds.get(n.id)] || [];
   if (words) line(words, "div", "odds").style.setProperty("--odds", colour);
   const last = [...recent].reverse().find((d) => d.id === n.id && d.why);
   if (last) line("Last time: " + last.why);
-  if (n === fight) return line("Your adventurers are fighting here.", "div", "do");
-  if (n === target) return line("Your adventurers are on their way here.", "div", "do");
-  if (n === pinned) return buttons(n, "Fight here");
-  line(n.type === "stronghold" ? "Click to read more. Nobody goes there unless you say so." : realm.open(n) ? "Click to fight here next." : "Click to go there, place by place.", "div", "do");
+  const going = n === fight ? "Your adventurers are fighting here." : n === target ? "Your adventurers are on their way here." : "";
+  if (going) line(going, "div", "do");
+  if (n === pinned) buttons(n, going ? "" : realm.open(n) ? "Fight here next" : "Go there, place by place");
+  else if (!going) line("Click to decide.", "div", "do");
 }
+
+const least = () => Object.keys(COLOUR).reduce((a, b) => ((grown[b] || 0) < (grown[a] || 0) ? b : a));
 
 function buttons(n, go) {
   const row = document.createElement("div"); row.className = "row";
@@ -563,6 +571,7 @@ function pin(n) { pinned = n; card(n); }
 function gateCard(n, gate, line) {
   line(gate.name, "b");
   if (realm.held.has(n)) { line("Yours.", "div", "do"); if (n === pinned) buttons(n); return; }
+  line("A stronghold with rules of its own:");
   const list = document.createElement("ul"); $("card").append(list);
   for (const t of gate.text) { const li = document.createElement("li"); li.textContent = t; list.append(li); }
   line(`It holds a relic, ${gate.relic}: ${gate.gives[0].toLowerCase()}${gate.gives.slice(1)}`);
@@ -595,13 +604,8 @@ function under(x, y) {
   return best;
 }
 
-function click(n) {
-  // a stronghold is never a slip of the finger: its card stays, with a button
-  if (n && n.type === "stronghold" && (gates[n.id] || (realm.seen.has(n) && !realm.held.has(n)))) { pin(n); return; }
-  pinned = null;
-  if (!n || !realm.seen.has(n) || realm.held.has(n) || n === target) return;
-  onPick(n.id);
-}
+/** A click only reads: the card stays, and a button on it sends the guild. */
+function click(n) { pin(n || null); }
 
 // ---------- input ----------
 

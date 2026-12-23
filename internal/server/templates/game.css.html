@@ -64,6 +64,13 @@
 
   .scenes { grid-area: scene; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 
+  /* a new player's hint (hints.js): low in the battle and the town, in a corner of the map and of a tree */
+  #hint { position: absolute; z-index: 5; left: 50%; bottom: calc(6 * var(--p)); transform: translateX(-50%); width: min(430px, calc(100% - 20px)); }
+  #hint b { display: block; font: 400 calc(var(--f) * 1.45)/1.2 var(--fell); } #hint .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  #hint[data-scene="map"] { left: auto; right: calc(5 * var(--p)); bottom: auto; top: calc(5 * var(--p)); transform: none; width: min(330px, calc(100% - 20px)); }
+  #hint[data-scene="tree"] { z-index: 9; left: calc(14 * var(--p)); bottom: calc(50 * var(--p)); transform: none; width: 235px; }
+  @media (max-width: 760px) { #hint, #hint[data-scene="map"] { left: 50%; right: auto; top: auto; bottom: 64px; transform: translateX(-50%); width: calc(100% - 20px); } #hint[data-scene="map"] { bottom: 10px; } #hint[data-scene="town"] { bottom: 118px; } #hint[data-scene="tree"] { left: 50%; bottom: auto; top: 118px; transform: translateX(-50%); width: calc(100% - 40px); } }
+
   /* phones: who you are on top, the scene, and the menu as a bar at the bottom */
   @media (max-width: 760px) {
     body { grid-template: "who foot" auto "scene scene" minmax(0, 1fr) "nav nav" auto / 1fr auto; background: #0d2c36 url({{ui "g-panel.png"}}) 0 0 / 100% 100%; }
