@@ -87,6 +87,7 @@
   "studyMark": "Blows on a weak spot {%} harder for every push at the place in which someone looked",
   "lowMark": "Below half health, every push starts with a weak spot known",
   "echoWound": "{%} of the echo stays as a wound",
+  "lastWound": "The last blow leaves wounds, as strikes do",
   "sight": "The guild sees {} step further on the map",
   "towers": "Watchtowers see {%} further"
  },
@@ -128,6 +129,12 @@
    "name": "Quiet tower",
    "text": "Calm, patience and the last blow. For a Claude that thinks before it answers.",
    "unlock": "u_tower"
+  }
+ },
+ "relics": {
+  "hinge": {
+   "name": "The Red Hinge",
+   "text": "The last blow leaves wounds, as strikes do."
   }
  },
  "nodes": [
@@ -1820,7 +1827,8 @@
    "orbit": null,
    "ring": 1,
    "links": [
-    "w3"
+    "w3",
+    "wHinge"
    ]
   },
   {
@@ -2797,6 +2805,24 @@
    "links": [
     "w5",
     "wDry"
+   ]
+  },
+  {
+   "id": "wHinge",
+   "tree": "weapons",
+   "kind": "x",
+   "name": "The Red Hinge",
+   "fx": {
+    "lastWound": 1,
+    "wound": 10
+   },
+   "x": -1.415,
+   "y": -6.1586,
+   "orbit": null,
+   "ring": 1,
+   "relic": "hinge",
+   "links": [
+    "wJagged"
    ]
   },
   {
@@ -5176,7 +5202,8 @@
    "orbit": null,
    "ring": 0,
    "links": [
-    "t8"
+    "t8",
+    "tHinge"
    ]
   },
   {
@@ -5979,6 +6006,24 @@
    "links": [
     "t28",
     "tDark"
+   ]
+  },
+  {
+   "id": "tHinge",
+   "tree": "tower",
+   "kind": "x",
+   "name": "The Red Hinge",
+   "fx": {
+    "lastWound": 1,
+    "wound": 10
+   },
+   "x": 1.0701,
+   "y": -2.1042,
+   "orbit": null,
+   "ring": 0,
+   "relic": "hinge",
+   "links": [
+    "tGathered"
    ]
   }
  ]

@@ -13,7 +13,7 @@ import (
 var treesJSON []byte
 
 // Node is one point in a tree. Kind: r root (free), s small, n notable, k keystone, u unlock
-// (opens a house; its root then comes free).
+// (opens a house; its root then comes free), x a relic's socket.
 type Node struct {
 	ID    string             `json:"id"`
 	Tree  string             `json:"tree"`
@@ -25,6 +25,13 @@ type Node struct {
 	Orbit any                `json:"orbit"`
 	Ring  int                `json:"ring"`  // 0-3; opens with the building's level (growth.go)
 	Links []string           `json:"links"` // both ways
+	Relic string             `json:"relic"` // the relic this socket holds (kind x)
+}
+
+// Relic is what a stronghold gives: a node of its own, set into one of its sockets for a point.
+type Relic struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // Tree is one building.
@@ -36,10 +43,11 @@ type Tree struct {
 
 // Trees is everything trees.json holds.
 type Trees struct {
-	FX    map[string]string `json:"fx"`
-	Order []string          `json:"order"`
-	Trees map[string]Tree   `json:"trees"`
-	Nodes []Node            `json:"nodes"`
+	FX     map[string]string `json:"fx"`
+	Order  []string          `json:"order"`
+	Trees  map[string]Tree   `json:"trees"`
+	Nodes  []Node            `json:"nodes"`
+	Relics map[string]Relic  `json:"relics"`
 
 	byID    map[string]*Node
 	unlocks map[string]string // unlock node → the house's root
@@ -81,12 +89,12 @@ func (t *Trees) Held(taken []string) map[string]bool {
 	return h
 }
 
-// Frontier is what can be taken next, sorted.
+// Frontier is what can be taken next, sorted, relics aside.
 func (t *Trees) Frontier(taken []string) []string {
 	h, out := t.Held(taken), map[string]bool{}
 	for id := range h {
 		for _, l := range t.byID[id].Links {
-			if !h[l] && t.byID[l].Kind != "r" {
+			if !h[l] && t.byID[l].Kind != "r" && t.byID[l].Relic == "" {
 				out[l] = true
 			}
 		}
@@ -116,7 +124,8 @@ func (t *Trees) CanRefund(taken []string, id string) bool {
 	return t.connected(t.Held(rest))
 }
 
-// Valid: every node exists, none is a root or taken twice, and the build hangs together.
+// Valid: every node exists, none is a root or taken twice, a relic sits in one socket at most, and the build hangs
+// together.
 func (t *Trees) Valid(taken []string) bool {
 	seen := map[string]bool{}
 	for _, id := range taken {
@@ -125,6 +134,12 @@ func (t *Trees) Valid(taken []string) bool {
 			return false
 		}
 		seen[id] = true
+		if n.Relic != "" {
+			if seen["relic "+n.Relic] {
+				return false
+			}
+			seen["relic "+n.Relic] = true
+		}
 	}
 	return t.connected(t.Held(taken))
 }
@@ -140,7 +155,7 @@ func (t *Trees) Stats(taken []string) Stats {
 	return s
 }
 
-func sortedKeys(m map[string]bool) []string {
+func sortedKeys[M ~map[string]V, V any](m M) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)

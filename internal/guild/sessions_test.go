@@ -8,6 +8,7 @@ import (
 // Other sessions that only send a prompt, or never finish their turn, make the guild no stronger:
 // the number of sessions gives nothing (guild.md 7).
 func TestIdleSessionsGiveNothing(t *testing.T) {
+	t.Parallel()
 	turn := []string{Prompt, Look, Strike, Strike, Quiet, Strike, End}
 	for name, s := range map[string]Stats{
 		"grows with every push": {"crescendo": 14, "temper": 4},

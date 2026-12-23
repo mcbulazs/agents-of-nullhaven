@@ -2,6 +2,7 @@ package guild
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"slices"
@@ -75,5 +76,56 @@ func TestTreesValid(t *testing.T) {
 	}
 	if !tr.CanRefund([]string{"h1", "u_smithy", "s1"}, "s1") || tr.CanRefund([]string{"h1", "u_smithy", "s1"}, "u_smithy") {
 		t.Error("refund")
+	}
+}
+
+// A relic has to be won, costs a point and sits in one socket at a time.
+func TestRelic(t *testing.T) {
+	st := NewState(1)
+	st.Level, st.Gold = 60, 100
+	st.Growth = map[string]float64{"weapons": GrowthFor(20), "tower": GrowthFor(20)}
+	way := func(to string) []string { // the build that reaches a socket
+		from, q := map[string]string{"hall": ""}, []string{"hall"}
+		for len(q) > 0 && from[to] == "" {
+			id := q[0]
+			q = q[1:]
+			for _, l := range TheTrees.Node(id).Links {
+				if _, ok := from[l]; !ok {
+					from[l] = id
+					q = append(q, l)
+				}
+			}
+		}
+		var out []string
+		for x := to; x != "hall"; x = from[x] {
+			if TheTrees.Node(x).Kind != "r" {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	weapons, tower := way("wHinge"), way("tHinge")
+	if err := st.SaveTrees(weapons); !errors.Is(err, ErrTrees) {
+		t.Errorf("a relic that wasn't won was set: %v", err)
+	}
+	st.Relics = []string{"hinge"}
+	if err := st.SaveTrees(weapons); err != nil || st.Stats()["lastWound"] != 1 || st.Points() != 59-len(weapons) {
+		t.Errorf("%v, stats %v, %d points left", err, st.Stats(), st.Points())
+	}
+	both := append([]string{}, weapons...)
+	for _, id := range tower {
+		if !slices.Contains(both, id) {
+			both = append(both, id)
+		}
+	}
+	if err := st.SaveTrees(both); !errors.Is(err, ErrTrees) {
+		t.Errorf("one relic in two sockets: %v", err)
+	}
+	if err := st.SaveTrees(tower); err != nil {
+		t.Errorf("moving it to the tower: %v", err)
+	}
+	st.Renew()
+	if !slices.Contains(st.Taken, "tHinge") {
+		t.Error("a stored guild lost its relic's node")
 	}
 }

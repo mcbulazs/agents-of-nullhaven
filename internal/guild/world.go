@@ -624,7 +624,16 @@ func (r *Realm) Take(p *Place) []Seen {
 	return fresh
 }
 
-// Toward is the next place to take on the way to `to`: the server knows the paths under the fog.
+// RulesAt are the rules of a place's fight (RuleSets): the first stronghold of the map's seed is the Shut Gate.
+func (w *World) RulesAt(p *Place) string {
+	if p.Type == "stronghold" && p.CX == w.First[0] && p.CY == w.First[1] {
+		return Gate
+	}
+	return ""
+}
+
+// Toward is the next place to take on the way to `to`: the server knows the paths under the fog. The way never leads
+// through another stronghold: those are only fought when the player says so.
 func (r *Realm) Toward(to *Place) *Place {
 	const limit = 1500 // places looked at; each may make chunks, which are stored
 	if r.Held[to.ID] {
@@ -635,6 +644,9 @@ func (r *Realm) Toward(to *Place) *Place {
 	for len(ring) > 0 && len(from) < limit {
 		var next []*Place
 		for _, n := range ring {
+			if n.Type == "stronghold" && n != to {
+				continue
+			}
 			links := r.World.Known(n)
 			if r.Open(n) {
 				return n
@@ -651,12 +663,12 @@ func (r *Realm) Toward(to *Place) *Place {
 	return nil
 }
 
-// Nearest is the open place seen nearest the hall.
+// Nearest is the open place seen nearest the hall, strongholds aside.
 func (r *Realm) Nearest() *Place {
 	var best *Place
 	for _, id := range r.order {
 		n := r.World.Place(id)
-		if r.Open(n) && (best == nil || math.Hypot(n.X, n.Y) < math.Hypot(best.X, best.Y)) {
+		if n.Type != "stronghold" && r.Open(n) && (best == nil || math.Hypot(n.X, n.Y) < math.Hypot(best.X, best.Y)) {
 			best = n
 		}
 	}

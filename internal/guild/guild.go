@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"slices"
 	"time"
 )
@@ -19,6 +20,7 @@ const (
 	GoldWon        = 3
 	GoldLost       = 1
 	RefundGold     = 2  // giving one node back
+	WinsToRetry    = 5  // places to win after losing a stronghold with rules
 	recentKept     = 20 // decided places kept for the page
 	beatsKept      = 600
 	daysKept       = 60
@@ -37,11 +39,11 @@ const (
 // XPNeeded is the XP from level n to n+1: it grows, so points slow down without stopping.
 func XPNeeded(level int) int { return 20 + 10*level }
 
-// XPFor a decided place: more further out, half for a lost one.
+// XPFor a decided place: more further out, a fifth for a lost one, so losing is never the better way.
 func XPFor(danger int, won bool) int {
 	xp := 10 + danger - 1
 	if !won {
-		xp /= 2
+		xp /= 5
 	}
 	return xp
 }
@@ -65,6 +67,10 @@ type State struct {
 	Town        map[string]Standing    `json:"town,omitempty"`     // building → where it stands (town.go)
 	Returned    int                    `json:"returned,omitempty"` // points new trees gave back, until the next build is saved
 	Growth      map[string]float64     `json:"growth,omitempty"`   // building → how far it has grown (growth.go)
+	Order       string                 `json:"order,omitempty"`    // what ground to take with no place pointed at: safe, even (""), risky
+	Shy         string                 `json:"shy,omitempty"`      // the place just lost: the next one is another
+	Barred      map[string]int         `json:"barred,omitempty"`   // lost stronghold → places to win before the next try
+	Relics      []string               `json:"relics,omitempty"`   // won at strongholds (trees.go)
 }
 
 // AtPlace is the place being fought.
@@ -98,6 +104,8 @@ type Decided struct {
 	At     time.Time `json:"at"`
 	HP     float64   `json:"hp"`
 	Foe    float64   `json:"foe"`
+	Why    string    `json:"why,omitempty"`   // a lost stronghold: what decided it, in one line
+	Relic  string    `json:"relic,omitempty"` // the relic it gave
 }
 
 // Tally is what phase 1 measures for the limit and loot design.
@@ -213,7 +221,9 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		return out, err
 	}
 	out.Decided = st.decide(w, now)
-	out.Grew = append(out.Grew, st.grow(map[string]float64{"smithy": 1})...)
+	if out.Decided.Won { // a lost place gives the Smithy nothing
+		out.Grew = append(out.Grew, st.grow(map[string]float64{"smithy": 1})...)
+	}
 	out.Next = st.moveOn(w) // nil: nowhere to go yet; the next action tries again
 	return out, nil
 }
@@ -257,9 +267,21 @@ func (st *State) names() map[string]bool {
 func (st *State) decide(w *World, now time.Time) *Decided {
 	p, f := st.Place, st.Place.Fight
 	won := f.Result == "won"
-	d := Decided{ID: p.ID, Name: p.Name, Won: won, XP: XPFor(p.Danger, won), Gold: GoldLost, At: now, HP: f.HP, Foe: f.Foe}
+	R := RulesOf(f.Rules)
+	long := R.Pushes / Pushes // a place that takes twice the turns pays twice
+	d := Decided{ID: p.ID, Name: p.Name, Won: won, XP: long * XPFor(p.Danger, won), Gold: GoldLost, At: now, HP: f.HP, Foe: f.Foe, Why: f.Why()}
+	st.Shy = ""
 	if won {
-		d.Gold = GoldWon
+		d.Gold = long * GoldWon
+		for id := range st.Barred {
+			if st.Barred[id]--; st.Barred[id] <= 0 {
+				delete(st.Barred, id)
+			}
+		}
+		if R.Relic != "" && !slices.Contains(st.Relics, R.Relic) {
+			st.Relics = append(st.Relics, R.Relic)
+			d.Relic = TheTrees.Relics[R.Relic].Name
+		}
 		st.Tally.Won++
 		if pl := w.Place(p.ID); pl != nil && st.Realm(w).Take(pl) != nil {
 			st.Held = append(st.Held, p.ID)
@@ -269,6 +291,16 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 		}
 	} else {
 		st.Tally.Lost++
+		st.Shy = p.ID
+		if f.Rules != "" {
+			if st.Barred == nil {
+				st.Barred = map[string]int{}
+			}
+			st.Barred[p.ID] = WinsToRetry
+			if st.Target == p.ID { // the next try is the player's to start
+				st.Target = ""
+			}
+		}
 	}
 	st.Gold += d.Gold
 	st.XP += d.XP
@@ -297,61 +329,151 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 	return &d
 }
 
-// moveOn starts the next place: on the way to the target, else the nearest open one. A lost place
-// is still open, so it is tried again.
+// moveOn starts the next place.
 func (st *State) moveOn(w *World) *AtPlace {
-	r := st.Realm(w)
-	var n *Place
-	if st.Target != "" {
-		if t := w.Place(st.Target); t != nil {
-			n = r.Toward(t)
-		}
-		if n == nil {
-			st.Target = ""
-		}
-	}
-	if n == nil {
-		n = r.Nearest()
-	}
+	n := st.next(w)
 	if n == nil {
 		return nil
 	}
 	h := fnv.New64a()
 	fmt.Fprintf(h, "%d/%s/%d", st.Seed, n.ID, st.Tally.Won+st.Tally.Lost)
 	seed := int64(h.Sum64() & 0x7fffffff)
-	st.Place = &AtPlace{ID: n.ID, Name: n.Name, Trait: n.Trait, Danger: n.Danger,
-		Fight: NewFight(st.Stats(), n.Trait, TierFor(n.Danger), seed, "")}
+	rules, name := w.RulesAt(n), n.Name
+	if rules != "" {
+		name = RuleSets[rules].Name
+	}
+	st.Place = &AtPlace{ID: n.ID, Name: name, Trait: n.Trait, Danger: n.Danger,
+		Fight: NewFight(st.Stats(), n.Trait, tierAt(n, rules), seed, rules)}
 	return st.Place
 }
 
-// SetTarget points the guild at a seen place ("" = the nearest open one). If no push has begun
+// next is where the guild goes: on the way to the target, else what the standing order says. After
+// a loss it steps back: the next place is another one, and a safe one if there is any.
+func (st *State) next(w *World) *Place {
+	r := st.Realm(w)
+	order := st.Order
+	if st.Target != "" {
+		var n *Place
+		if t := w.Place(st.Target); t != nil {
+			n = r.Toward(t)
+		}
+		if n == nil {
+			st.Target = ""
+		} else if n.ID != st.Shy {
+			return n
+		}
+	}
+	if st.Shy != "" {
+		order = Safe
+	}
+	if n := st.byOrder(w, r, order); n != nil {
+		return n
+	}
+	// nothing else is open: the lost place again, but never a stronghold unasked
+	if p := w.Place(st.Shy); p != nil && p.Type != "stronghold" && r.Open(p) {
+		return p
+	}
+	return nil
+}
+
+// orders are the words a standing order looks for, the best first.
+var orders = map[string][]string{
+	Safe:  {Safe, Even, Risky, Hopeless},
+	Even:  {Even, Safe, Risky, Hopeless},
+	Risky: {Risky, Even, Safe, Hopeless},
+}
+
+// byOrder is the open place nearest the hall that looks the way the order wants. It never picks a
+// stronghold: those only start when the player says so.
+func (st *State) byOrder(w *World, r *Realm, order string) *Place {
+	if orders[order] == nil {
+		order = Even
+	}
+	s, best := st.Stats(), map[string]*Place{}
+	for _, id := range r.SeenIDs() {
+		p := w.Place(id)
+		if p.Type == "stronghold" || id == st.Shy || !r.Open(p) {
+			continue
+		}
+		word := OddsWord(st.chance(s, w, p))
+		if b := best[word]; b == nil || math.Hypot(p.X, p.Y) < math.Hypot(b.X, b.Y) {
+			best[word] = p
+		}
+	}
+	for _, word := range orders[order] {
+		if best[word] != nil {
+			return best[word]
+		}
+	}
+	return nil
+}
+
+// SetTarget points the guild at a seen place ("" = follow the standing order). If no push has begun
 // at the open place, the guild turns there at once.
 func (st *State) SetTarget(id string, w *World) error {
 	r := st.Realm(w)
 	if id != "" {
-		if w.Place(id) == nil || !r.IsSeen(id) || r.Held[id] {
-			return errors.New("guild: not a place you can see")
+		p := w.Place(id)
+		if p == nil || !r.IsSeen(id) || r.Held[id] {
+			return fmt.Errorf("%w: you can't go there", ErrTarget)
+		}
+		if n := st.Barred[id]; n > 0 {
+			return fmt.Errorf("%w: win %s first", ErrTarget, places(n))
+		}
+		if r.Toward(p) == nil {
+			return fmt.Errorf("%w: the only way there leads through a stronghold", ErrTarget)
+		}
+		if st.Shy == id { // the player wants it again
+			st.Shy = ""
 		}
 	}
 	st.Target = id
+	st.turn(w)
+	return nil
+}
+
+// ErrTarget: the guild can't be sent there.
+var ErrTarget = errors.New("guild: no way there")
+
+func places(n int) string {
+	if n == 1 {
+		return "one more place"
+	}
+	return fmt.Sprintf("%d more places", n)
+}
+
+// SetOrder sets the standing order: what ground the guild takes while no place is pointed at.
+func (st *State) SetOrder(order string, w *World) error {
+	if orders[order] == nil {
+		return fmt.Errorf("%w: unknown order", ErrTarget)
+	}
+	st.Order = order
+	st.turn(w)
+	return nil
+}
+
+// turn goes to the next place at once, unless a push has begun at the open one.
+func (st *State) turn(w *World) {
 	if st.Place == nil || st.Place.Fight.Opened == 0 {
 		st.moveOn(w)
 	}
-	return nil
 }
 
 // ErrTrees: a build that can't be saved.
 var ErrTrees = errors.New("guild: that build can't be saved")
 
 // SaveTrees sets the taken nodes. Every node given back costs RefundGold; changes count from the
-// next place.
+// next place, or from this one if no push has begun.
 func (st *State) SaveTrees(taken []string) error {
 	if !TheTrees.Valid(taken) || len(taken) > st.Level-1 {
 		return ErrTrees
 	}
 	for _, id := range taken {
+		n := TheTrees.Node(id)
+		if !st.hasRelic(n) {
+			return fmt.Errorf("%w: %s has to be won first", ErrTrees, n.Name)
+		}
 		if !st.Grown(id) {
-			n := TheTrees.Node(id)
 			return fmt.Errorf("%w: %s opens when the %s reaches level %d", ErrTrees, n.Name, TheTrees.Trees[n.Tree].Name, Rings[n.Ring])
 		}
 	}
@@ -368,8 +490,14 @@ func (st *State) SaveTrees(taken []string) error {
 	st.Taken = slices.Clone(taken)
 	st.Returned = 0
 	st.tidyTown()
+	if p := st.Place; p != nil && p.Fight.Opened == 0 { // nobody has gone in yet: they go in as the guild is now
+		p.Fight = NewFight(st.Stats(), p.Trait, p.Fight.Tier, p.Fight.Seed, p.Fight.Rules)
+	}
 	return nil
 }
+
+// hasRelic: the node isn't a relic's socket, or the guild has won the relic.
+func (st *State) hasRelic(n *Node) bool { return n.Relic == "" || slices.Contains(st.Relics, n.Relic) }
 
 // Renew makes a stored guild fit today's trees. If its build has nodes that are gone, moved to a
 // ring that isn't open or no longer hang together, the points in the houses come back, free, to be
@@ -377,7 +505,7 @@ func (st *State) SaveTrees(taken []string) error {
 func (st *State) Renew() {
 	ok := TheTrees.Valid(st.Taken)
 	for _, id := range st.Taken {
-		ok = ok && st.Grown(id)
+		ok = ok && st.Grown(id) && st.hasRelic(TheTrees.Node(id))
 	}
 	if ok {
 		return

@@ -151,6 +151,7 @@ export function play(f, k, ok = true) {
       n *= Math.max(0.2, 1 + pct(s.last) + pct(s.chainLast) * Math.min(row, R.row, f.chain) + (f.struck ? 0 : pct(s.peace))
         + (f.falls ? 0 : pct(s.unbroken)) + (f.wound > 0 ? pct(s.woundHit) : 0));
       n += f.stored; f.stored = 0;
+      if (s.lastWound) f.wound += n * pct(s.wound) * (marked ? 1 + pct(s.woundMark) : 1);
     } else {
       f.wound += n * pct(s.wound) * (marked ? 1 + pct(s.woundMark) : 1);
       if (b === "ally") f.wound += n * pct(s.allyWound);

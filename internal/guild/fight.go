@@ -8,7 +8,10 @@
 // barrier, wounds) are described in proto/battle/js/trees.js.
 package guild
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // Pushes is how many pushes (finished turns) decide a place.
 const Pushes = 5
@@ -30,6 +33,8 @@ var T = struct {
 
 // Rules are what a stronghold's fight does differently (guildfight.js RULESETS, where each is explained).
 type Rules struct {
+	Text               []string // what the map says about them
+	Relic              string   // what taking it gives (trees.go)
 	Name               string
 	Tier               float64 // its strength is its own, not the distance's
 	Pushes             int
@@ -46,7 +51,13 @@ var ground = Rules{Pushes: Pushes, Health: 1, Grow: math.MaxInt32, Row: math.Max
 
 // RuleSets are the strongholds' rules by key.
 var RuleSets = map[string]Rules{
-	Gate: {Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5},
+	Gate: {Text: []string{
+		"A shell closes over the gate before every push.",
+		"Three things get through: a blow on a weak spot, wounds at the end of a push, and one great blow, which cracks the shell until the next push.",
+		"The gate remembers nothing: rows of strikes, and strength that grows from push to push, don't count.",
+		"What heals you mends the gate, six times over.",
+		"Ten pushes, twice the health on both sides. After the fifth, wounds and barriers are gone.",
+	}, Relic: "hinge", Name: "The Shut Gate", Tier: 1.475, Pushes: 10, Health: 2, Grow: 0, Row: 0, Shell: 20, Crack: 20, Mend: 6, Clear: 5},
 }
 
 // RulesOf a fight: the ground's, unless the place has its own.
@@ -118,6 +129,7 @@ type Fight struct {
 	// most of, and what the enemy was mended
 	Blows, Shut int     `json:",omitempty"`
 	Mended      float64 `json:",omitempty"`
+	mute        bool    // no beats: for playing a place a hundred times (odds.go)
 }
 
 // Push is one adventurer's turn at a place.
@@ -168,6 +180,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	R, hard := RulesOf(f.Rules), math.Pow(f.Tier, T.HPGrow)
 	p := f.Open[adv]
 	beat := func(b string, n float64) {
+		if f.mute {
+			return
+		}
 		beats = append(beats, Beat{b, n, adv, p.Num, f.HP, f.Max, f.Foe, p.Down, p.Marks, p.Shell})
 	}
 	if f.Result != "" {
@@ -378,6 +393,13 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			}
 			n = n*math.Max(0.2, m) + p.Stored
 			p.Stored = 0
+			if s["lastWound"] != 0 {
+				deep := 1.0
+				if marked {
+					deep += s.pct("woundMark")
+				}
+				f.Wound += n * s.pct("wound") * deep
+			}
 		} else {
 			deep := 1.0
 			if marked {
@@ -669,4 +691,23 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 		beat("home", 0)
 	}
 	return beats
+}
+
+// Why says in one line what decided a lost stronghold; "" where there is nothing special to say.
+func (f *Fight) Why() string {
+	if f.Rules == "" || f.Result != "lost" {
+		return ""
+	}
+	left := int(math.Ceil(100 * f.Foe / f.FoeMax))
+	end := fmt.Sprintf("The guild fell in push %d, with %d%% of the enemy's health still to go.", min(f.Ended+1, RulesOf(f.Rules).Pushes), left)
+	if f.HP > 0 {
+		end = fmt.Sprintf("After %d pushes the enemy still had %d%% of its health.", f.Ended, left)
+	}
+	switch {
+	case f.Blows > 0 && f.Shut*2 >= f.Blows:
+		return fmt.Sprintf("The shell took %d of %d blows. ", f.Shut, f.Blows) + end
+	case f.Mended >= 0.2*f.FoeMax:
+		return fmt.Sprintf("What healed you mended it by %d%% of its health. ", int(math.Round(100*f.Mended/f.FoeMax))) + end
+	}
+	return end
 }

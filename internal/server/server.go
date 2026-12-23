@@ -70,6 +70,7 @@ func New(st *store.Store, h *auth.Hasher, now func() time.Time) *Server {
 	s.mux.HandleFunc("POST /guild/town", s.postGuildTown)
 	s.mux.HandleFunc("GET /guild/v/", serveGuildFiles())
 	s.mux.HandleFunc("POST /guild/target", s.postGuildTarget)
+	s.mux.HandleFunc("POST /guild/order", s.postGuildOrder)
 	s.mux.HandleFunc("POST /guild/debug/reset", s.postGuildDebugReset)
 	s.mux.HandleFunc("POST /guild/debug/event", s.postGuildDebugEvent)
 	s.mux.HandleFunc("POST /guild/debug/levels", s.postGuildDebugLevels)

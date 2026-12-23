@@ -1,0 +1,281 @@
+package guild
+
+import (
+	"errors"
+	"testing"
+)
+
+// The four words follow the enemy's strength, and stay the same for the same guild.
+func TestOdds(t *testing.T) {
+	seen, last := map[string]bool{}, 1.1
+	for d := 1; d < 12; d++ {
+		c := Chance(Stats{}, "", TierFor(d), "")
+		if c > last+0.05 {
+			t.Errorf("danger %d: %.2f, better than nearer (%.2f)", d, c, last)
+		}
+		last = c
+		seen[OddsWord(c)] = true
+		if again := Chance(Stats{}, "", TierFor(d), ""); again != c {
+			t.Errorf("danger %d: %.2f, then %.2f", d, c, again)
+		}
+	}
+	for _, w := range []string{Safe, Even, Risky, Hopeless} {
+		if !seen[w] {
+			t.Errorf("a new guild never sees %q", w)
+		}
+	}
+	if c := Chance(Stats{}, "", RuleSets[Gate].Tier, Gate); c != 0 {
+		t.Errorf("a guild without nodes wins %.2f at the Shut Gate", c)
+	}
+}
+
+// Losing must never be the better way (progression-ideas.md 1): a guild earns less XP a turn where it
+// loses than where it wins. Land has to be won to be passed, so a guild meets enemies at most a
+// little past what it can beat; ten steps are far more than that.
+func TestLosingNeverPaysBetter(t *testing.T) {
+	t.Parallel()
+	for name, s := range map[string]Stats{"no nodes": {}, "a strong guild": {"power": 60, "hp": 20, "armour": 15}} {
+		for _, trait := range []string{"", Relentless, Cruel, ThickHide} {
+			best, worst, at, beaten := 0.0, 0.0, 0, 1
+			for d := 1; d <= beaten+10; d++ {
+				xp, turns, won := 0, 0, 0
+				for i, events := range ordinary() {
+					f := NewFight(s, trait, TierFor(d), int64(i), "")
+					for _, e := range events {
+						if f.Result == "" {
+							f.Play("", e.k, e.ok)
+							if e.k == End || f.Result != "" {
+								turns++
+							}
+						}
+					}
+					xp += XPFor(d, f.Result == "won")
+					if f.Result == "won" {
+						won++
+					}
+				}
+				rate := float64(xp) / float64(turns)
+				if won >= oddsPlays/2 {
+					best, beaten = max(best, rate), d
+				} else if won < oddsPlays/7 && rate > worst {
+					worst, at = rate, d
+				}
+			}
+			if best == 0 || worst >= best {
+				t.Errorf("%s against %q: %.2f XP a turn losing at danger %d, at most %.2f where it wins", name, trait, worst, at, best)
+			}
+			t.Logf("%s against %q: winning %.2f, losing at most %.2f (danger %d; wins up to %d)", name, trait, best, worst, at, beaten)
+		}
+	}
+}
+
+// decide ends the open place as if it had been fought.
+func (s *server) decide(won bool) *Decided {
+	var d *Decided
+	if err := s.change(func(st *State, world func() (*World, error)) error {
+		w, err := world()
+		if err != nil {
+			return err
+		}
+		if st.Place == nil {
+			st.moveOn(w)
+		}
+		f := st.Place.Fight
+		f.Ended = RulesOf(f.Rules).Pushes - 1
+		if won {
+			f.Foe, f.FoeRaw = 2, 0.001
+		} else {
+			f.HP = 0.001
+		}
+		if _, err := st.Event("a", Prompt, true, day, world); err != nil {
+			return err
+		}
+		f.Open["a"].Shell = 0
+		o, err := st.Event("a", End, true, day, world)
+		d = o.Decided
+		return err
+	}); err != nil {
+		s.t.Fatal(err)
+	}
+	if d == nil || d.Won != won {
+		s.t.Fatalf("wanted won %v, got %+v", won, d)
+	}
+	return d
+}
+
+func (s *server) with(fn func(st *State, w *World)) {
+	if err := s.change(func(st *State, world func() (*World, error)) error {
+		w, err := world()
+		if err == nil {
+			fn(st, w)
+		}
+		return err
+	}); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// A lost place pays a fifth and nothing to the Smithy, and the guild steps back to another, safe place.
+func TestLossStepsBack(t *testing.T) {
+	s := newServer(t, 1)
+	for range 6 {
+		s.decide(true)
+	}
+	smithy := s.get().Growth["smithy"]
+	if smithy != 6 {
+		t.Errorf("6 places won, the Smithy grew %v", smithy)
+	}
+	lost := s.decide(false)
+	st := s.get()
+	if st.Growth["smithy"] != smithy {
+		t.Error("a lost place fed the Smithy")
+	}
+	s.with(func(st *State, w *World) {
+		p := w.Place(lost.ID)
+		if lost.XP != XPFor(p.Danger, true)/5 {
+			t.Errorf("a loss paid %d of %d XP", lost.XP, XPFor(p.Danger, true))
+		}
+		if st.Place.ID == lost.ID {
+			t.Error("the same place again")
+		}
+		if o := st.OddsAt(w, w.Place(st.Place.ID)); o != Safe {
+			t.Errorf("stepped back to %s ground", o)
+		}
+	})
+}
+
+// With a target the guild tries another place once after a loss, then goes on toward the target.
+func TestLossOnTheWay(t *testing.T) {
+	s := newServer(t, 3735928559)
+	var far string
+	s.with(func(st *State, w *World) {
+		r := st.Realm(w)
+		for _, id := range r.SeenIDs() {
+			if p := w.Place(id); !r.Held[id] && !r.Open(p) && p.Type != "stronghold" {
+				far = id
+			}
+		}
+		if err := st.SetTarget(far, w); err != nil {
+			t.Fatal(err)
+		}
+	})
+	on := s.get().Place.ID
+	s.decide(false)
+	if st := s.get(); st.Place.ID == on || st.Target != far {
+		t.Errorf("at %s after losing %s, target %q", st.Place.ID, on, st.Target)
+	}
+	s.decide(true)
+	s.with(func(st *State, w *World) {
+		if n := st.Realm(w).Toward(w.Place(far)); n == nil || st.Place.ID != n.ID {
+			t.Errorf("at %s, not on the way to %s", st.Place.ID, far)
+		}
+	})
+}
+
+// The standing order decides the ground: risky ground is harder than even, and even than safe.
+func TestOrders(t *testing.T) {
+	s := newServer(t, 20261222)
+	for range 25 {
+		s.decide(true)
+	}
+	s.with(func(st *State, w *World) {
+		for _, order := range []string{Safe, Even, Risky} {
+			if err := st.SetOrder(order, w); err != nil {
+				t.Fatal(err)
+			}
+			if got := st.OddsAt(w, w.Place(st.Place.ID)); got != order {
+				t.Errorf("order %s went to %s ground", order, got)
+			}
+		}
+		if err := st.SetOrder("reckless", w); !errors.Is(err, ErrTarget) {
+			t.Errorf("an unknown order: %v", err)
+		}
+	})
+}
+
+// gateServer is a guild that stands before the Shut Gate.
+func gateServer(t *testing.T, seed uint32) (*server, string) {
+	t.Helper()
+	s, id := newServer(t, seed), ""
+	s.with(func(st *State, w *World) {
+		for _, p := range w.Chunk(w.First[0], w.First[1]).Places {
+			if w.RulesAt(p) == Gate {
+				id = p.ID
+			}
+		}
+		if id == "" {
+			t.Fatal("no first stronghold")
+		}
+		for r := st.Realm(w); !r.Open(w.Place(id)); {
+			n := r.Toward(w.Place(id))
+			r.Take(n)
+			st.Held = append(st.Held, n.ID)
+		}
+		st.Place = nil
+		st.moveOn(w)
+	})
+	return s, id
+}
+
+// A stronghold only starts when the player says so; losing it means winning five other places first.
+func TestStrongholdNeedsAWord(t *testing.T) {
+	t.Parallel()
+	for _, seed := range []uint32{1, 7, 20261222} {
+		s, gate := gateServer(t, seed)
+		for _, order := range []string{Safe, Even, Risky} {
+			s.with(func(st *State, w *World) { st.SetOrder(order, w) })
+			for range 8 {
+				s.with(func(st *State, w *World) {
+					if w.Place(st.Place.ID).Type == "stronghold" {
+						t.Fatalf("seed %d: the order %q started a stronghold", seed, order)
+					}
+				})
+				s.decide(true)
+			}
+		}
+		s.with(func(st *State, w *World) {
+			if err := st.SetTarget(gate, w); err != nil {
+				t.Fatal(err)
+			}
+			f := st.Place.Fight
+			if st.Place.ID != gate || st.Place.Name != "The Shut Gate" || f.Rules != Gate || f.Tier != RuleSets[Gate].Tier || f.Max != 200 {
+				t.Fatalf("at the gate: %+v, fight %+v", st.Place, f)
+			}
+			// a guild that prepares at the gate goes in as it is now
+			st.Level = 2
+			if err := st.SaveTrees([]string{"h1"}); err != nil || st.Place.Fight.S["hp"] == 0 || st.Place.Fight.Rules != Gate {
+				t.Errorf("%v, the waiting fight has %v", err, st.Place.Fight.S)
+			}
+		})
+		d := s.decide(false)
+		if d.Why == "" {
+			t.Error("a lost stronghold doesn't say why")
+		}
+		for i := range WinsToRetry {
+			s.with(func(st *State, w *World) {
+				if err := st.SetTarget(gate, w); !errors.Is(err, ErrTarget) || st.Place.ID == gate {
+					t.Errorf("after %d wins the gate can be tried again (%v)", i, err)
+				}
+			})
+			s.decide(true)
+		}
+		s.with(func(st *State, w *World) {
+			if err := st.SetTarget(gate, w); err != nil || st.Place.ID != gate {
+				t.Errorf("after five wins: %v, at %s", err, st.Place.ID)
+			}
+		})
+		won := s.decide(true)
+		if st := s.get(); won.Why != "" || !contains(st.Held, gate) || !contains(st.Relics, "hinge") || won.XP <= XPFor(1, true) {
+			t.Errorf("won %+v, relics %v", won, st.Relics)
+		}
+	}
+}
+
+func contains(l []string, x string) bool {
+	for _, y := range l {
+		if x == y {
+			return true
+		}
+	}
+	return false
+}

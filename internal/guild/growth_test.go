@@ -61,7 +61,7 @@ func TestLevelOf(t *testing.T) {
 	}
 }
 
-// Playing turns grows the buildings through Event, and a decided place the Smithy.
+// Playing turns grows the buildings through Event, and a place won the Smithy.
 func TestEventsGrow(t *testing.T) {
 	st := NewState(5)
 	w := NewWorld(5, DefaultWorld, nil)
@@ -79,8 +79,8 @@ func TestEventsGrow(t *testing.T) {
 	if st.Growth["scouts"] != 20 || st.Growth["weapons"] != 20 {
 		t.Errorf("growth after %d turns: %v", turns, st.Growth)
 	}
-	if got := st.Growth["smithy"]; got != float64(st.Tally.Won+st.Tally.Lost) || got == 0 {
-		t.Errorf("smithy %v, places %d", got, st.Tally.Won+st.Tally.Lost)
+	if got := st.Growth["smithy"]; got != float64(st.Tally.Won) || got == 0 {
+		t.Errorf("smithy %v, places won %d", got, st.Tally.Won)
 	}
 	b := st.Buildings()
 	if b["scouts"].Level != 2 || b["scouts"].Have != 8 || b["scouts"].Need != 12 || grew < 4 {
@@ -127,6 +127,7 @@ func TestRingsHoldNodes(t *testing.T) {
 			t.Errorf("%s: the way there needs level %d, its own ring %d", n.ID, need, Rings[n.Ring])
 		}
 		st.Taken, st.Growth = nil, map[string]float64{n.Tree: GrowthFor(need)}
+		st.Relics = []string{"hinge"}
 		if err := st.SaveTrees(way); err != nil {
 			t.Errorf("%s at level %d: %v", n.ID, need, err)
 		}

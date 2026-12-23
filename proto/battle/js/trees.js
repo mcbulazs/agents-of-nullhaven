@@ -9,7 +9,7 @@
 // into another, so what's good depends on what else you hold.
 //
 // Kinds: r root (free), s small, n notable, k keystone (strong, with a price), u unlock (opens a
-// house; its root then comes free). This file is copied byte for byte into the game
+// house; its root then comes free), x a relic's socket (RELICS). This file is copied byte for byte into the game
 // (internal/guildui/static) and written out for the server (internal/guild/gen-trees.mjs).
 
 /** The building level each ring opens at. */
@@ -105,12 +105,13 @@ export const FX = {
   studyMark: "Blows on a weak spot {%} harder for every push at the place in which someone looked",
   lowMark: "Below half health, every push starts with a weak spot known",
   echoWound: "{%} of the echo stays as a wound",
+  lastWound: "The last blow leaves wounds, as strikes do",
   sight: "The guild sees {} step further on the map",
   towers: "Watchtowers see {%} further",
 };
 /** Effects that are a rule, not an amount: they are never scaled by the tuner. */
 export const RULES = new Set(["keepBarrier", "chainMax", "chainLook", "chainQuiet", "chainKeep", "warband", "allyChain", "allyMark", "stack", "firstMark", "everyMark", "keepMarks",
-  "fallChain", "overheal", "startCalm", "keepFocus", "quietMark", "berserk", "ironWill", "bulwark", "hunter", "storm", "door", "sight", "towers", "barrierThorns", "calmBlow", "markChain", "bleedMark", "lowMark"]);
+  "fallChain", "overheal", "startCalm", "keepFocus", "quietMark", "berserk", "ironWill", "bulwark", "hunter", "storm", "door", "sight", "towers", "barrierThorns", "calmBlow", "markChain", "bleedMark", "lowMark", "lastWound"]);
 
 // ---- layout ----
 // The hall is placed by hand. A house grows from its root along roads: a road is a list of nodes
@@ -431,20 +432,44 @@ export const TREES = {
   }),
 };
 
+// Relics are won at strongholds. Each is a node of its own that costs a point and does what no other node does; it is set
+// into one of its sockets, and moved like any node is given back. A socket hangs beside a node: house → [id, beside].
+export const RELICS = {
+  hinge: { name: "The Red Hinge", text: "The last blow leaves wounds, as strikes do.", fx: { lastWound: 1, wound: 10 }, sockets: { weapons: ["wHinge", "wJagged"], tower: ["tHinge", "tGathered"] } },
+};
+for (const [relic, r] of Object.entries(RELICS)) for (const [house, [id, beside]] of Object.entries(r.sockets)) {
+  // where there is the most room around the node, inside its ring
+  const nodes = TREES[house].nodes, [, [bx, by], , , , , ring] = nodes.find((n) => n[0] === beside), at = new Map(nodes.map((n) => [n[0], n[1]]));
+  const roads = nodes.flatMap((n) => n[5].map((l) => [n[1], at.get(l)]));
+  let best = null;
+  for (let a = 0; a < 360; a += 5) for (const d of [1.25, 1.5]) {
+    const x = bx + d * Math.cos(a * Math.PI / 180), y = by + d * Math.sin(a * Math.PI / 180), R = Math.hypot(x, y);
+    if (R < RING_AT[ring] + 0.35 || R > (RING_AT[ring + 1] || 99) - 0.35) continue;
+    let room = 9;
+    for (const [nx, ny] of at.values()) if (nx !== bx || ny !== by) room = Math.min(room, Math.hypot(nx - x, ny - y));
+    for (const [[ax, ay], [cx, cy]] of roads) {
+      const dx = cx - ax, dy = cy - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      room = Math.min(room, 1.5 * Math.hypot(x - ax - u * dx, y - ay - u * dy));
+    }
+    if (!best || room > best.room + 0.01) best = { room, x, y };
+  }
+  nodes.push([id, [best.x, best.y], "x", r.name, r.fx, [beside], ring, relic]);
+}
+
 export const ORDER = ["hall", "smithy", "weapons", "scouts", "infirmary", "tower"];
 
 /** id → {tree, id, x, y, kind, name, fx, ring (0-3), links (both ways)} */
 export const NODES = new Map();
 for (const t of ORDER) {
   const orbits = TREES[t].orbits || {};
-  for (const [id, pos, kind, name, fx, to, ring] of TREES[t].nodes) {
+  for (const [id, pos, kind, name, fx, to, ring, relic] of TREES[t].nodes) {
     let x, y, orbit = null;
     if (pos[0] === "o") {
       const [cx, cy, r] = orbits[pos[1]];
       x = cx + r * Math.cos(pos[2] * Math.PI / 180); y = cy + r * Math.sin(pos[2] * Math.PI / 180);
       orbit = { name: pos[1], r, a: pos[2] };
     } else [x, y] = pos;
-    NODES.set(id, { tree: t, id, x, y, orbit, kind, name, fx, ring, links: new Set(to) });
+    NODES.set(id, { tree: t, id, x, y, orbit, kind, name, fx, ring, relic: relic || "", links: new Set(to) });
   }
 }
 for (const n of NODES.values()) for (const l of n.links) NODES.get(l).links.add(n.id);
@@ -458,10 +483,12 @@ export function held(taken) {
   for (const [u, r] of Object.entries(UNLOCKS)) if (h.has(u)) h.add(r);
   return h;
 }
-/** Nodes that can be taken next. */
-export function frontier(taken) {
+/** Whether a node may be in a build at all: a relic's socket only with the relic, and only one of its sockets. */
+export const settable = (id, taken, relics = []) => { const r = NODES.get(id).relic; return !r || (relics.includes(r) && !taken.some((t) => t !== id && NODES.get(t).relic === r)); };
+/** Nodes that can be taken next; relics: the ones the guild has won. */
+export function frontier(taken, relics = []) {
   const h = held(taken), out = new Set();
-  for (const id of h) for (const l of NODES.get(id).links) if (!h.has(l) && NODES.get(l).kind !== "r") out.add(l);
+  for (const id of h) for (const l of NODES.get(id).links) if (!h.has(l) && NODES.get(l).kind !== "r" && settable(l, taken, relics)) out.add(l);
   return out;
 }
 /** A node can be given back only if everything else stays connected to the hall. */

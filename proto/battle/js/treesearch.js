@@ -1,6 +1,6 @@
 // The search the trees' checks share (treecheck.js, treetune.mjs): win rates of a build for a
 // made-up Claude, and a guild's career grown towards one big node at a time.
-import { FX, NODES, ORDER, grown, held, stats } from "./trees.js";
+import { FX, NODES, ORDER, grown, held, settable, stats } from "./trees.js";
 import { CLAUDES, TRAITS, place } from "./guildfight.js";
 
 const TR = Object.keys(TRAITS);
@@ -46,6 +46,8 @@ export function levelsAt(points, c) {
   return out;
 }
 
+/** The relics the searched guilds have won (none: their sockets stay empty). */
+export const relics = [];
 /** The cheapest ways from what's held to every node grown enough: id → the untaken nodes on the way. */
 export function ways(taken, levels, allowed = () => true) {
   const h = held(taken), way = new Map(), q = [...h].map((id) => [id, []]), seen = new Set(h);
@@ -53,7 +55,7 @@ export function ways(taken, levels, allowed = () => true) {
     const [id, p] = q.shift();
     for (const l of NODES.get(id).links) {
       const n = NODES.get(l);
-      if (seen.has(l) || !allowed(l) || !grown(l, levels)) continue;
+      if (seen.has(l) || !allowed(l) || !grown(l, levels) || !settable(l, taken, relics)) continue;
       if (n.kind === "r") { if (NODES.get(id).kind === "u") { seen.add(l); q.unshift([l, p]); } continue; } // free, once its house is open
       seen.add(l); const w = [...p, l]; way.set(l, w); q.push([l, w]);
     }
@@ -71,7 +73,7 @@ export function career(c, tierAt, max, n, allowed = () => true, levelsOf = level
     const levels = levelsOf(taken.length + 2, c), room = max - taken.length;
     const base = new Map(); let best = null;
     for (const [id, p] of ways(taken, levels, allowed)) {
-      const big = "nk".includes(NODES.get(id).kind);
+      const big = "nkx".includes(NODES.get(id).kind);
       if (p.length > room || p.length > 9 || (!big && p.length > 1) || NODES.get(id).kind === "u") continue;
       const tier = tierAt(taken.length + p.length);
       if (!base.has(tier)) base.set(tier, rate(taken, c, tier, n, TR, rules).score);

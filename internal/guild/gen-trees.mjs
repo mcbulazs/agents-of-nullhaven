@@ -3,14 +3,15 @@
 // for the Go test). Rerun after changing the trees:
 //   docker compose run --rm protocheck node ../../internal/guild/gen-trees.mjs
 import { writeFileSync } from "node:fs";
-import { FX, NODES, ORDER, TREES, canRefund, frontier, held, stats } from "../../proto/battle/js/trees.js";
+import { FX, NODES, ORDER, RELICS, TREES, canRefund, frontier, held, stats } from "../../proto/battle/js/trees.js";
 import { rng } from "../../proto/battle/js/guildfight.js";
 
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
 const out = {
   fx: FX, order: ORDER,
   trees: Object.fromEntries(ORDER.map((t) => [t, { name: TREES[t].name, text: TREES[t].text, unlock: TREES[t].unlock || "" }])),
-  nodes: [...NODES.values()].map((n) => ({ id: n.id, tree: n.tree, kind: n.kind, name: n.name, fx: n.fx, x: r4(n.x), y: r4(n.y), orbit: n.orbit, ring: n.ring, links: [...n.links].sort() })),
+  relics: Object.fromEntries(Object.entries(RELICS).map(([k, r]) => [k, { name: r.name, text: r.text }])),
+  nodes: [...NODES.values()].map((n) => ({ id: n.id, tree: n.tree, kind: n.kind, name: n.name, fx: n.fx, x: r4(n.x), y: r4(n.y), orbit: n.orbit, ring: n.ring, ...(n.relic && { relic: n.relic }), links: [...n.links].sort() })),
 };
 writeFileSync(new URL("trees.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
 

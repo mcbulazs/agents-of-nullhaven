@@ -2,14 +2,14 @@
 // trees in a window over it (docs/plans/guild-p1.md G8, from the trees test page). Like PoE2: a click plans the chain from your tree to a node (as far as your points
 // reach), or plans giving a node back; Undo and Cancel work on the plan; Save sends it to the
 // server, which checks it and keeps it. Hover shows a node.
-import { TREES, ORDER, NODES, FX, RINGS, RING_AT, held, frontier, canRefund, stats, lines, grown, ringsOpen } from "./trees.js";
+import { TREES, ORDER, NODES, FX, RINGS, RING_AT, held, frontier, canRefund, stats, lines, grown, ringsOpen, settable } from "./trees.js";
 import { side, many } from "./side.js";
 import { townMap, KINDS, NAMES, ROOM, pic, spent, stage } from "./townmap.js";
 
 const $ = (id) => document.getElementById(id);
 const S = 62; // pixels per tree unit
 let GOLD = 2; // a point given back (the server's, from its view)
-const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {}, buildings: {}, levels: {} };
+const st = { taken: [], add: [], drop: [], undo: [], tab: "hall", hover: null, level: 1, gold: 0, ready: false, saving: false, town: {}, buildings: {}, levels: {}, relics: [] };
 window.trees = st;
 
 const budget = () => st.level - 1;
@@ -17,7 +17,7 @@ const budget = () => st.level - 1;
 const planned = () => [...st.taken.filter((id) => !st.drop.includes(id)), ...st.add];
 const left = () => budget() - planned().length;
 const locked = (t, list = planned()) => t !== "hall" && !held(list).has(TREES[t].nodes[0][0]);
-const KIND = { r: "Start", s: "Small", n: "Notable", k: "Keystone", u: "Building" };
+const KIND = { r: "Start", s: "Small", n: "Notable", k: "Keystone", u: "Building", x: "Relic" };
 const free = (id) => NODES.get(id).kind === "r";
 const ripe = (id) => grown(id, st.levels); // its building has grown enough for its ring
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -33,7 +33,7 @@ function chain(id, list) {
     for (const y of NODES.get(x).links) {
       // a house's root is reached only through its building in the hall
       if (free(y) && NODES.get(x).kind !== "u") continue;
-      if (!ripe(y)) continue;
+      if (!ripe(y) || !settable(y, list, st.relics)) continue;
       const d = dist.get(x) + (free(y) ? 0 : 1);
       if (dist.has(y) && dist.get(y) <= d) continue;
       dist.set(y, d); prev.set(y, x);
@@ -51,7 +51,7 @@ function remember() { st.undo.push({ add: [...st.add], drop: [...st.drop] }); }
 function tidy() {
   let list = st.taken.filter((id) => !st.drop.includes(id));
   const keep = [];
-  for (const id of st.add) if (frontier(list).has(id)) { keep.push(id); list = [...list, id]; }
+  for (const id of st.add) if (frontier(list, st.relics).has(id)) { keep.push(id); list = [...list, id]; }
   st.add = keep;
 }
 
@@ -122,7 +122,7 @@ function found(n) {
 const matches = (t) => (st.find ? TREES[t].nodes.filter(([id]) => found(NODES.get(id))).length : 0);
 
 function drawTree() {
-  const t = TREES[st.tab], svg = $("tree"), list = planned(), h = held(st.taken.filter((id) => !st.drop.includes(id))), will = held(list), next = frontier(list);
+  const t = TREES[st.tab], svg = $("tree"), list = planned(), h = held(st.taken.filter((id) => !st.drop.includes(id))), will = held(list), next = frontier(list, st.relics);
   const can = left() > 0;
   let out = "";
   const open = st.tab === "hall" ? 3 : ringsOpen(st.levels[st.tab] || 0);
@@ -144,16 +144,17 @@ function drawTree() {
     const n = NODES.get(id), x = n.x * S, y = n.y * S;
     const has = h.has(id), add = st.add.includes(id), drop = st.drop.includes(id), shut = !ripe(id), near = can && !shut && next.has(id);
     const fill = drop ? "#5a2018" : has ? "#f2c66d" : add ? "#2c5a78" : near ? "#5a4020" : "#0d2c36";
-    const stroke = drop ? "#e8907a" : add ? "#9fd8ff" : id === st.hover ? "#ffffff" : near ? "#f2c66d" : "#5a8a94";
-    const r = { r: 18, s: 10, n: 16, k: 21, u: 15 }[n.kind];
+    const stroke = drop ? "#e8907a" : add ? "#9fd8ff" : id === st.hover ? "#ffffff" : near ? "#f2c66d" : n.kind === "x" ? "#d0563c" : "#5a8a94";
+    const r = { r: 18, s: 10, n: 16, k: 21, u: 15, x: 19 }[n.kind], empty = n.relic && !st.relics.includes(n.relic);
     const shape = n.kind === "k" ? `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => `${x + r * Math.cos(i * Math.PI / 3)},${y + r * Math.sin(i * Math.PI / 3)}`).join(" ")}"`
+      : n.kind === "x" ? `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z"${empty ? ' stroke-dasharray="4 4"' : ""}`
       : n.kind === "u" ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="3"` : `<circle cx="${x}" cy="${y}" r="${r}"`;
     const hit = found(n);
     if (hit) out += `<circle cx="${x}" cy="${y}" r="${r + 9}" fill="#ffe9a02e" stroke="#ffe9a0" stroke-width="2.5"/>`;
     out += `<g data-id="${id}" style="cursor:pointer"${shut ? ' opacity=".5"' : ""}>${shape} fill="${fill}" stroke="${stroke}" stroke-width="${add || drop || id === st.hover ? 3 : 2}"/>`;
     // a bigger, invisible target so small nodes are easy to hit
     out += `<circle cx="${x}" cy="${y}" r="${Math.max(r, 16)}" fill="transparent" class="hit"/>`;
-    if (n.kind !== "s") out += `<text class="name ${n.kind}" x="${x}" y="${y + r + 3}" text-anchor="middle" fill="${has || add || hit ? "#fff2c0" : "#b9cfcb"}">${n.name}</text>`;
+    if (n.kind !== "s") out += `<text class="name ${n.kind}" x="${x}" y="${y + r + 3}" text-anchor="middle" fill="${has || add || hit ? "#fff2c0" : "#b9cfcb"}">${empty ? "Empty socket" : n.name}</text>`;
     out += `</g>`;
   }
   svg.innerHTML = out;
@@ -221,7 +222,7 @@ function zoomTree(f, cx, cy) {
 }
 
 /** How far the open building has grown, and from what. */
-const FEEDS = { smithy: "every place the guild decides", weapons: "turns that edit, run things or send subagents", scouts: "turns that read and search", infirmary: "turns that get going again after a failure", tower: "turns answered without tools" };
+const FEEDS = { smithy: "every place the guild wins", weapons: "turns that edit, run things or send subagents", scouts: "turns that read and search", infirmary: "turns that get going again after a failure", tower: "turns answered without tools" };
 function drawGrowth() {
   const b = st.buildings[st.tab], box = $("growth");
   box.hidden = !b; if (!b) return;
@@ -240,6 +241,8 @@ function tip(id, g) {
   if (st.add.includes(id)) how = "Planned. Click to take it out of the plan.";
   else if (st.drop.includes(id)) how = `To be given back (${GOLD} gold). Click to keep it.`;
   else if (st.taken.includes(id)) how = canRefund(list, id) ? `Taken. Click to plan giving it back (${GOLD} gold).` : `<span class="no">Taken. Other nodes hang on it.</span>`;
+  else if (n.relic && !st.relics.includes(n.relic)) how = `<span class="no">A stronghold holds this relic. Win it there and it can be set here.</span>`;
+  else if (!settable(id, list, st.relics)) how = `<span class="no">Set in the ${TREES[NODES.get(list.find((x) => NODES.get(x).relic === n.relic)).tree].name}. Give it back there to move it.</span>`;
   else if (n.kind !== "r" && !ripe(id)) how = `<span class="no">Opens when the ${TREES[n.tree].name} reaches level ${RINGS[n.ring]} (now ${st.levels[n.tree] || 0}).</span>`;
   else if (n.kind !== "r") {
     const c = chain(id, list);
@@ -272,7 +275,7 @@ function take(v) {
   const g = v.state;
   side(v);
   st.town = g.town || {}; st.taken = [...(g.taken || [])]; st.level = g.level; st.gold = g.gold; GOLD = v.refund; st.ready = true;
-  st.buildings = v.buildings || {}; st.levels = Object.fromEntries(Object.entries(st.buildings).map(([k, b]) => [k, b.level]));
+  st.buildings = v.buildings || {}; st.relics = g.relics || []; st.levels = Object.fromEntries(Object.entries(st.buildings).map(([k, b]) => [k, b.level]));
 }
 
 async function save() {

@@ -234,13 +234,26 @@ type guildView struct {
 	Buildings map[string]guild.Building `json:"buildings"` // how far each house has grown
 	Radius    float64                   `json:"radius"`    // a watchtower's sight
 	Sight     int                       `json:"sight"`     // steps seen ahead of held land
+
+	Gates map[string]guildGate `json:"gates,omitempty"` // strongholds with rules, readable from afar
+}
+
+// guildGate is what can be read about a stronghold with rules as soon as its shape shows in the fog.
+type guildGate struct {
+	Name  string   `json:"name"`
+	Text  []string `json:"text"`
+	Relic string   `json:"relic"`
+	Gives string   `json:"gives"` // what the relic does
+	Wins  int      `json:"wins"`  // places to win before the next try
+	Odds  string   `json:"odds"`  // how it looks for the guild today
 }
 
 type guildPlace struct {
 	*guild.Place
-	Held  bool `json:"held,omitempty"`
-	Open  bool `json:"open,omitempty"`
-	Steps int  `json:"steps"`
+	Held  bool   `json:"held,omitempty"`
+	Open  bool   `json:"open,omitempty"`
+	Steps int    `json:"steps"`
+	Odds  string `json:"odds,omitempty"` // how it looks for this guild; not for held land
 }
 
 // viewOf builds the page's view of a guild (the first look chooses its first place).
@@ -254,11 +267,23 @@ func viewOf(st *guild.State, wd *guild.World) (guildView, error) {
 	rl := st.Realm(wd)
 	for _, id := range rl.SeenIDs() {
 		pl := wd.Place(id)
-		view.Places = append(view.Places, guildPlace{Place: pl, Held: rl.Held[id], Open: rl.Open(pl), Steps: rl.Steps(id)})
+		gp := guildPlace{Place: pl, Held: rl.Held[id], Open: rl.Open(pl), Steps: rl.Steps(id)}
+		if !gp.Held {
+			gp.Odds = st.OddsAt(wd, pl)
+		}
+		view.Places = append(view.Places, gp)
 	}
 	for _, c := range wd.Chunks() {
 		out := &guild.Chunk{CX: c.CX, CY: c.CY, Places: make([]*guild.Place, len(c.Places))}
 		for i, p := range c.Places {
+			if key := wd.RulesAt(p); key != "" && !rl.Held[p.ID] {
+				R := guild.RuleSets[key]
+				relic := guild.TheTrees.Relics[R.Relic]
+				if view.Gates == nil {
+					view.Gates = map[string]guildGate{}
+				}
+				view.Gates[p.ID] = guildGate{Name: R.Name, Text: R.Text, Relic: relic.Name, Gives: relic.Text, Wins: st.Barred[p.ID], Odds: st.OddsAt(wd, p)}
+			}
 			if rl.IsSeen(p.ID) {
 				out.Places[i] = p
 				continue
@@ -305,9 +330,26 @@ func (s *Server) getGuildState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
-// postGuildTarget points the guild at a place the owner can see ({"id": ""} for the nearest
-// open one) and answers with the new view.
+// postGuildTarget points the guild at a place the owner can see ({"id": ""} for the standing
+// order) and answers with the new view.
 func (s *Server) postGuildTarget(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	s.steerGuild(w, r, &in, func(st *guild.State, wd *guild.World) error { return st.SetTarget(in.ID, wd) })
+}
+
+// postGuildOrder sets the standing order ({"order": "safe"}, "even" or "risky"): what ground the
+// guild takes while no place is pointed at. Answers with the new view.
+func (s *Server) postGuildOrder(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Order string `json:"order"`
+	}
+	s.steerGuild(w, r, &in, func(st *guild.State, wd *guild.World) error { return st.SetOrder(in.Order, wd) })
+}
+
+// steerGuild reads a request into in, changes where the guild goes and answers with the new view.
+func (s *Server) steerGuild(w http.ResponseWriter, r *http.Request, in any, steer func(*guild.State, *guild.World) error) {
 	if !s.sameOrigin(w, r) {
 		return
 	}
@@ -317,31 +359,23 @@ func (s *Server) postGuildTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, ok := s.guildPlayer(w, r)
-	if !ok {
-		return
-	}
-	var in struct {
-		ID string `json:"id"`
-	}
-	if !readJSON(w, r, &in) {
+	if !ok || !readJSON(w, r, in) {
 		return
 	}
 	var view guildView
-	bad := false
 	err := s.changeGuild(r.Context(), p.ID, func(st *guild.State, world func() (*guild.World, error)) error {
 		wd, err := world()
 		if err != nil {
 			return err
 		}
-		if err := st.SetTarget(in.ID, wd); err != nil {
-			bad = true
+		if err := steer(st, wd); err != nil {
 			return err
 		}
 		view, err = viewOf(st, wd)
 		return err
 	})
-	if bad {
-		httpError(w, http.StatusBadRequest, "not a place you can see")
+	if errors.Is(err, guild.ErrTarget) {
+		httpError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), guild.ErrTarget.Error()+": "))
 		return
 	} else if err != nil {
 		s.internal(w, err)

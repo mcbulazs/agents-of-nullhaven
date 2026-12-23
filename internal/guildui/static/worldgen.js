@@ -298,7 +298,8 @@ export class Realm {
     }
     return out;
   }
-  // the next place to take on the way to `to`: the server knows the paths under the fog
+  // the next place to take on the way to `to`: the server knows the paths under the fog; never through another
+  // stronghold, which is only fought when the player says so
   toward(to, limit = 6000) {
     if (this.held.has(to)) return null;
     const from = new Set([to]);
@@ -306,6 +307,7 @@ export class Realm {
     while (ring.length && from.size < limit) {
       const next = [];
       for (const n of ring) {
+        if (n.type === "stronghold" && n !== to) continue;
         const links = this.world.known(n);
         if (this.open(n)) return n;
         for (const m of links) if (!from.has(m)) { from.add(m); next.push(m); }
@@ -316,7 +318,7 @@ export class Realm {
   }
   nearest() {
     let best = null;
-    for (const n of this.seen.keys()) if (this.open(n) && (!best || Math.hypot(n.x, n.y) < Math.hypot(best.x, best.y))) best = n;
+    for (const n of this.seen.keys()) if (n.type !== "stronghold" && this.open(n) && (!best || Math.hypot(n.x, n.y) < Math.hypot(best.x, best.y))) best = n;
     return best;
   }
 }

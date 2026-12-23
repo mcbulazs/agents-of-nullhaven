@@ -3,7 +3,7 @@ package guild
 import "math"
 
 // Buildings grow from what Claude does (docs/design/guild.md 3.3). Every finished turn gives the
-// same growth, 1, split by what happened in it, however long it was; a decided place gives 1 to
+// same growth, 1, split by what happened in it, however long it was; a place won gives 1 to
 // the Smithy. A building's level opens the outer rings of its tree; points are still spent
 // anywhere. Growth counts before a building is opened too, so nothing is lost by opening it late.
 //
@@ -11,7 +11,7 @@ import "math"
 //	edits, runs things, sends subagents → the Weapon hall
 //	a turn without tools               → the Quiet tower
 //	a turn that got going again after a failure → half of it to the Infirmary
-//	a place decided                    → the Smithy
+//	a place won                        → the Smithy
 
 // Rings are the building levels the rings of its tree open at (trees.js RINGS).
 var Rings = [4]int{0, 3, 8, 15}

@@ -29,6 +29,7 @@ function chain(id, list) {
     for (const y of NODES.get(x).links) {
       // a house's root is reached only through its building in the hall
       if (free(y) && NODES.get(x).kind !== "u") continue;
+      if (NODES.get(y).relic) continue; // no relics on this page
       const d = dist.get(x) + (free(y) ? 0 : 1);
       if (dist.has(y) && dist.get(y) <= d) continue;
       dist.set(y, d); prev.set(y, x);
