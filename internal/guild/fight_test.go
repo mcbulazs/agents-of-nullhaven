@@ -190,7 +190,21 @@ func TestFightTogether(t *testing.T) {
 	}
 }
 
-// A place is won in the push that beats its enemy; a stronghold with rules takes all its pushes.
+// Healing mends the gate only while it stands: once beaten it can't get its health back.
+func TestGateStaysBeaten(t *testing.T) {
+	f := NewFight(Stats{"quietHeal": 50}, "", 1, 1, Gate)
+	f.Play("", Prompt, true)
+	f.HP, f.FoeRaw, f.Foe = f.Max/2, 0, 2
+	f.Play("", Quiet, true)
+	if f.Mended != 0 || f.FoeRaw > 0 {
+		t.Errorf("a beaten gate was mended by %f", f.Mended)
+	}
+	if f.Play("", End, true); f.Result != "won" {
+		t.Errorf("beaten, but %q", f.Result)
+	}
+}
+
+// A place is won in the push that beats its enemy, a stronghold with rules too.
 func TestFightEndsWhenBeaten(t *testing.T) {
 	play := func(rules string) *Fight {
 		f := NewFight(Stats{"power": 900, "hp": 2000}, "", 1, 1, rules)
@@ -207,7 +221,7 @@ func TestFightEndsWhenBeaten(t *testing.T) {
 	if f := play(""); f.Result != "won" || f.Ended != 1 {
 		t.Errorf("a weak enemy: %s after %d pushes", f.Result, f.Ended)
 	}
-	if f := play(Gate); f.Result != "won" || f.Ended != RuleSets[Gate].Pushes {
+	if f := play(Gate); f.Result != "won" || f.Ended != 1 {
 		t.Errorf("the gate: %s after %d pushes", f.Result, f.Ended)
 	}
 }

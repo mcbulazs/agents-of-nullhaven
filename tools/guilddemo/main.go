@@ -70,6 +70,7 @@ func main() {
 	}
 	srv := server.New(st, h, nil)
 	srv.DebugPlayers = []string{p.Name}
+	srv.DebugFixed = *gate > 0 // the gate is made for this many points
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)

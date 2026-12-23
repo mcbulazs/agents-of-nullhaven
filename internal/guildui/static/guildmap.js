@@ -574,7 +574,7 @@ function gateCard(n, gate, line) {
   const can = realm.seen.has(n) && !gate.wins && n !== fight && n !== target;
   if (n === fight) line("Your adventurers are fighting here.", "div", "do");
   else if (n === target) line("Your adventurers are on their way here.", "div", "do");
-  else if (gate.wins) line(`Beaten back. Win ${gate.wins === 1 ? "one more place" : gate.wins + " more places"} before the next try.`, "div", "do");
+  else if (gate.wins) line(`You lost here. Win ${gate.wins === 1 ? "one more place" : gate.wins + " more places"} before the next try.`, "div", "do");
   else if (!realm.seen.has(n)) line("Still in the fog: take the places on the way to reach it.", "div", "do");
   else if (n !== pinned) line("Nobody goes there unless you say so. Click to decide.", "div", "do");
   if (n === pinned) buttons(n, can ? (realm.open(n) ? "Storm the gate" : "March there and storm it") : "");

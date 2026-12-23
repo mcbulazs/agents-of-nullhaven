@@ -34,6 +34,8 @@ type Server struct {
 	// DebugPlayers names the players who get the guild's debug panel (reset, made-up Claude
 	// turns), on their own guild only. On a dev server everyone has it.
 	DebugPlayers []string
+	// DebugFixed leaves the levels and the reset out of the panel, for trying out a prepared guild.
+	DebugFixed bool
 	// PublicURL is the address players reach the server at (installers and sign-in links);
 	// empty: the request's host.
 	PublicURL string

@@ -514,6 +514,7 @@ type guildPage struct {
 	Name     string
 	GuildOn  bool
 	Debug    bool // show the debug panel (guild_debug.go)
+	Fixed    bool // without its levels and reset
 	Version  string
 	Operator string
 }
@@ -539,7 +540,7 @@ func (s *Server) guildPageOf(tmpl *template.Template, tab string) http.HandlerFu
 			http.Redirect(w, r, "/account", http.StatusSeeOther)
 			return
 		}
-		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Debug: s.canDebug(p), Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
+		s.htmlCSP(w, tmpl, guildPage{Tab: tab, Name: p.Name, GuildOn: true, Debug: s.canDebug(p), Fixed: s.DebugFixed, Version: guildui.Version(), Operator: s.Operator}, guildPageCSP)
 	}
 }
 

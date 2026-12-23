@@ -242,7 +242,7 @@ phase 1a, so the port had never been checked with nodes. Fixed, with a test that
 - You set a route on the map (4.1), and each place shows which house its reward is for.
 - **A place is won in the push that beats its enemy** (the user, 2026-12-23: outgrown enemies stood there beaten
   for half the place). The enemy falls to that push's last blow; five pushes is the most a place takes. The Shut
-  Gate always takes its ten.
+  Gate allows ten.
 - **A turn is one push** at that place. **Up to five pushes** from any of your sessions decide it, so one
   long session and five short ones get there equally fast.
 - **Live:** the hook sends each action as it happens, and the adventurer does it on the lane.
@@ -352,7 +352,8 @@ rest evenly at any distance; `worldcheck.js` checks it.
 Built to find out whether a stronghold with rules makes the player change their guild (`docs/plans/stronghold-1.md`; the rules
 and their paper test: `progression-ideas.md` 5). If it doesn't, there will be no more relics or strongholds.
 
-- **The odds in one word.** The server plays an open place 100 times with today's guild and an ordinary, made-up Claude:
+- **The odds in one word.** The server plays an open place 100 times with today's guild and a made-up Claude that works like the guild's own of
+  late (about the last 30 turns; an ordinary one until then), since the same guild can win 2% or 100% at the gate depending on who plays it:
   *safe* from 80% won, *even* from 50%, *risky* from 15%, else *hopeless*. The map shows it as a coloured ring and in the card.
 - **The standing order:** safe, even or risky, set on the map. With no place pointed at, the guild takes the nearest ground of
   that kind; if it wants even or risky ground and all in reach is safe, the hardest of it (since 2026-12-23), so it

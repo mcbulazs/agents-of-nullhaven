@@ -30,9 +30,12 @@ function setScene() { let h = 0; for (const c of cur.id) h = (h * 31 + c.charCod
 
 // ------------------------------------------------------------------ beats
 const who = () => names[cur.adv] || "An adventurer";
+// a stronghold holds if it still stands after the last push: says so when the guild is behind
+const left = (b) => { const n = cur.pushes - b.push + 1; return n === 1 ? "The last push" : `${n} pushes`; };
+const late = (b) => cur.rules && b.push > 3 && b.foe / cur.foeMax > (cur.pushes - b.push + 1) / cur.pushes;
 const SAY = {
   arrive: () => `The guild reaches ${cur.name}.`,
-  out: (b) => `Push ${b.push} of ${cur.pushes}: ${who()} goes in.`,
+  out: (b) => `Push ${b.push} of ${cur.pushes}: ${who()} goes in.${late(b) ? ` ${left(b)}${b.push === cur.pushes ? "" : " left"}, and it still has ${Math.ceil(100 * b.foe / cur.foeMax)}% of its health.` : ""}`,
   look: () => `${who()} looks for a weak spot.`, other: () => `${who()} circles, looking for an opening.`, quiet: () => `${who()} gathers strength.`,
   strike: () => `${who()} ${{ fighter: "strikes", archer: "shoots", mage: "casts" }[cls()]}.`, ally: () => `An ally strikes beside ${who()}.`, blow: () => "The enemy hits back.",
   fall: () => `${who()} is knocked down!`, stumble: () => `${who()} tries to get up, and slips.`, rise: () => `${who()} is back up, and angry.`,
@@ -41,7 +44,7 @@ const SAY = {
   home: () => `${who()} rests until that Claude's next turn.`,
   shell: () => "The shell closes over the gate.", mend: () => "What heals you mends the gate.",
   won: (b) => `${cur.name} is taken!${b.relic ? ` ${b.relic} is yours: set it in a tree in the town.` : ""}`,
-  lost: (b) => `Beaten back. ${b.why || `${cur.name} stays with the enemy.`}`,
+  lost: (b) => `${b.hp > 0 ? "It held." : "Beaten back."} ${b.why || `${cur.name} stays with the enemy.`}`,
 };
 const TIME = { arrive: 2600, out: 700, look: 800, other: 500, quiet: 900, strike: 650, ally: 750, blow: 750, fall: 1500, stumble: 700, rise: 1000, second: 1000, last: 1300, rest: 800, echo: 600, bleed: 700, shatter: 600, home: 700, won: 3000, lost: 3000, shell: 700, crack: 1, mend: 500 };
 
@@ -100,7 +103,7 @@ const DO = {
     after(0.55, () => { setScene(); scene.want = 0; heroX = -150; fx.walk = 1.3; });
     after(1.75, () => { foe.want = 16; sfx("bossEmerge"); }); banner(cur.name, 2000);
   },
-  out(b) { hero.x = 70; banner(`Push ${b.push} of ${cur.pushes}`, 900); },
+  out(b) { hero.x = 70; banner(late(b) ? (b.push === cur.pushes ? "The last push!" : `Too slow: ${left(b)} left`) : `Push ${b.push} of ${cur.pushes}`, late(b) ? 1600 : 900); },
   shell() { sfx("windup", 0.3); },
   crack() { fx.cracks = true; }, // seen when the blow that did it lands, in the next beat
   mend(b) { num(b.n, FOE_X, GROUND - 130, "#9fe67a"); sfx("pop"); },
@@ -131,7 +134,7 @@ const DO = {
   shatter(b) { const n = past(b); anim(foe, "hurt"); foe.kb += 5; sparks(along(spot()) + 40, GROUND - 70, 18, ["#ffe066", "#c4923a", "#ffffff"], 1); num(n, FOE_X - 10, GROUND - 112, "#ffe066"); sfx("slam"); show(b); },
   home() { hero.x = 0; hero.wantDown = false; hero.glow = 0; fx.weak = false; },
   won(b) { if (b.relic) setTimeout(() => banner(`${b.relic} is yours`, 3000), 2700); foe.want = 0; foe.dead = true; sparks(FOE_X, GROUND - 70, 60, ["#6ff0f0", "#5a3d8a", "#ffc53a"], 1); banner("Place taken!", 2600); sfx("victory"); },
-  lost() { hero.wantDown = true; banner("Beaten back", 2600); sfx("defeat"); },
+  lost(b) { hero.wantDown = !(b.hp > 0); if (b.hp > 0) hero.x = 0; banner(b.hp > 0 ? "Out of pushes: it held" : "Beaten back", 4000); sfx("defeat"); },
 };
 
 const SHELL = ["#dfe8f2", "#9fb0c4", "#5f7188"];

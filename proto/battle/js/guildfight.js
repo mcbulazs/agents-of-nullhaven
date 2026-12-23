@@ -23,17 +23,16 @@ export const TRAITS = {
 };
 
 // Strongholds: a fight with rules of its own (docs/design/progression-ideas.md 5). A place without rules is GROUND.
-const GROUND = { pushes: PUSHES, health: 1, grow: Infinity, row: Infinity, shell: 0, crack: 0, mend: 0, clear: 0, full: false };
+const GROUND = { pushes: PUSHES, health: 1, grow: Infinity, row: Infinity, shell: 0, spot: 1, crack: 0, mend: 0, clear: 0 };
 /**
- * pushes: how many it takes at most; full: it takes them all, else the enemy falls to the last blow of whichever push
- * beats it; health: both sides have this many times as much; grow: what grows from push to push counts
+ * pushes: how many it takes at most (the enemy falls to the last blow of whichever push beats it); health: both sides have this many times as much; grow: what grows from push to push counts
  * at most this many; row: a row of strikes counts at most this many; shell: closes before every push and stops this much
- * of what isn't a blow on a weak spot or a wound; crack: one blow this hard opens it for the push (both × strength^1.4,
+ * of what isn't a blow on a weak spot or a wound; spot: how much of a blow on a weak spot gets through a shell; crack: one blow this hard opens it for the push (both × strength^1.4,
  * as its health); mend: what heals the guild heals it this many times over; clear: after this many pushes wounds and
  * barriers are gone.
  */
 export const RULESETS = {
-  gate: { name: "The Shut Gate", tier: 1.475, pushes: 10, health: 2, grow: 0, row: 0, shell: 20, crack: 20, mend: 6, clear: 5, full: true },
+  gate: { name: "The Shut Gate", tier: 1.45, pushes: 10, health: 2, grow: 0, row: 0, shell: 20, spot: 0.8, crack: 20, mend: 6, clear: 5 },
 };
 
 function roll(seed, n) {
@@ -75,7 +74,7 @@ export function play(f, k, ok = true) {
   // the shell stops what doesn't go through it (weak spots and wounds do)
   const hitFoe = (n, last, through) => {
     if (f.shell > 0 && !through && n > 0) { const k = Math.min(f.shell, n); f.shell -= k; n -= k; }
-    f.foeRaw -= n; f.foe = Math.max((last && (!R.full || f.push === R.pushes)) || f.foe === 0 ? 0 : 2, f.foeRaw);
+    f.foeRaw -= n; f.foe = Math.max(last || f.foe === 0 ? 0 : 2, f.foeRaw);
   };
   let stopped = 0; // what the barrier took of the last blow
   const isLow = () => !!s.door || f.hp < f.max / 2;
@@ -90,7 +89,7 @@ export function play(f, k, ok = true) {
     const was = f.hp, top = s.door ? f.max / 2 : f.max;
     f.hp = Math.max(was, Math.min(top, was + n));
     const got = f.hp - was;
-    if (R.mend && !rising && got > 0 && f.foe > 0) {
+    if (R.mend && !rising && got > 0 && f.foeRaw > 0) { // an enemy that is beaten stays beaten
       const had = f.foeRaw; f.foeRaw = Math.min(f.foeMax, f.foeRaw + R.mend * got); f.foe = Math.max(2, f.foeRaw);
       f.mended += f.foeRaw - had; beat("mend", f.foeRaw - had);
     }
@@ -165,6 +164,7 @@ export function play(f, k, ok = true) {
     const was = Math.max(0, f.foeRaw);
     if (marked) f.marks = last && s.lastMarks ? 0 : f.marks - 1;
     f.blows++;
+    if (marked && f.shell > 0) n *= R.spot;
     if (f.shell > 0 && !marked) {
       if (n >= R.crack * hard) { f.shell = 0; beat("crack", n); } else if (f.shell >= n / 2) f.shut++;
     }
@@ -263,8 +263,9 @@ export function play(f, k, ok = true) {
   }
   if (f.result) { f.open = false; beat("lost"); return beats; }
   if (k === "end") {
+    if (f.foeRaw <= 0) f.foe = 0; // beaten, even if the guild lies on the ground for the last blow
     f.open = false; f.down = false; f.chainKept = f.chain; f.marksKept = f.marks;
-    if (f.push === R.pushes || (!R.full && f.foe <= 0)) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
+    if (f.push === R.pushes || f.foe <= 0) { f.result = f.foe <= 0 ? "won" : "lost"; beat(f.result); return beats; }
     if (f.push === R.clear) { f.wound = 0; f.barrier = 0; }
     const r = heal(s.regen || 0);
     if (r > 0) beat("rest", r);

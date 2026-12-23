@@ -70,6 +70,8 @@ type State struct {
 	Order       string                 `json:"order,omitempty"`    // what ground to take with no place pointed at: safe, even (""), risky
 	Shy         string                 `json:"shy,omitempty"`      // the place just lost: the next one is another
 	Barred      map[string]int         `json:"barred,omitempty"`   // lost stronghold → places to win before the next try
+	Habits      *Habits                `json:"habits,omitempty"`   // what its sessions do of late (odds.go)
+	Way         *Way                   `json:"way,omitempty"`      // the same as the odds use it, taken when a place is decided
 	Relics      []string               `json:"relics,omitempty"`   // won at strongholds (trees.go)
 }
 
@@ -195,6 +197,7 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 		}
 		for q := 0; q < most && gap > quietAfter*time.Duration(1+q*(q+1)/2); q++ {
 			out.Beats = append(out.Beats, f.Play(adv, Quiet, true)...)
+			st.habits().add(Quiet, true)
 		}
 	}
 	a.Last = now
@@ -203,10 +206,12 @@ func (st *State) Event(adv, kind string, ok bool, now time.Time, world func() (*
 	case Prompt:
 		// a turn that was interrupted goes on with the next prompt; one that ended starts over
 	case End:
+		st.habits().endTurn(a.Mix.Looks+a.Mix.Works+a.Mix.Others == 0)
 		out.Grew = st.grow(a.Mix.split())
 		a.Mix = Mix{}
 	default:
 		a.Mix.add(kind, ok)
+		st.habits().add(kind, ok)
 	}
 	st.Tally.Events++
 	out.Beats = append(out.Beats, f.Play(adv, kind, ok)...)
@@ -264,6 +269,13 @@ func ValidKind(k string) bool {
 		return true
 	}
 	return false
+}
+
+func (st *State) habits() *Habits {
+	if st.Habits == nil {
+		st.Habits = &Habits{}
+	}
+	return st.Habits
 }
 
 func (st *State) names() map[string]bool {
@@ -334,6 +346,10 @@ func (st *State) decide(w *World, now time.Time) *Decided {
 	st.Recent = append(st.Recent, d)
 	if n := len(st.Recent); n > recentKept {
 		st.Recent = st.Recent[n-recentKept:]
+	}
+	if st.Habits != nil {
+		way := st.Habits.way()
+		st.Way = &way
 	}
 	st.Place = nil
 	return &d

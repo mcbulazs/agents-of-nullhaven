@@ -132,24 +132,26 @@ six times the mending:
 **The fix for the Claude that edits was one rule for everybody: nothing that builds up counts.** Rows of strikes, and
 everything that grows from push to push, count as zero (the plan had "at most four pushes" and no limit on rows). A row could
 add up to ten times a strike's strength, so the editor broke the shell by growing, not by wounds. Numbers: ten pushes,
-twice the health, strength ×1.475, shell 20, cracked by a blow of 20 (both × strength^1.4), mending ×6, wounds and barriers gone
+twice the health, strength ×1.45, shell 20 (a blow on a weak spot gets 80% through), cracked by a blow of 20 (both × strength^1.4), mending ×6, wounds and barriers gone
 after five pushes. They are in `guildfight.js` RULESETS; `gatecheck.mjs` fails if one of these stops being true at 25 points:
 
 | | |
 |---|---|
-| no usual guild wins over 25% (four for each kind of Claude) | at most 23%, most of them 0% (**since places end when the enemy is beaten: 35%, the check fails**, see below) |
-| every kind of Claude has a guild that wins 45% | 48–80% |
+| no usual guild wins over 25% (four for each kind of Claude) | at most 16%, most of them 0% |
+| every kind of Claude has a guild that wins 45% | 52–71% |
 | failing never pays there, against any trait | holds |
 
-- **All three ways in are real, for different Claudes.** With wounds and weak spots ruled out, one great blow wins 71% for the
+- **All three ways in are real, for different Claudes.** (Measured with the first numbers.) With wounds and weak spots ruled out, one great blow wins 71% for the
   Claude that mostly talks. With only wounds ruled out, weak spots win 83% for the reader. The other four need wounds, and all
   of their best guilds start from the same handful of nodes (*Where it hurts*, *Jagged edges*, *Keen edges*).
-- **Open: one usual guild of the talker now wins 35%** (2026-12-23). The gate's fight didn't change; usual guilds are
-  grown on open ground, where a place now ends early, and that search finds a tower guild that suits the gate better.
-  A stronger gate (×1.485–1.495, shell or crack 21–22) only brings it to 31–34% and pushes the weakest guild built for
-  the gate under 45%, so its numbers stay as they were.
-- **It is a gate for about 25 points.** With 20 a guild built for it wins 2–41%. With 30 it wins 80–94%, and the talker's
-  usual guild walks through (76–91%), as the tower's last blow is one of the three answers.
+- **A beaten gate falls** (2026-12-23, after the user's first tries). It used to stand until the tenth push: a guild beat it
+  down early, could not finish it, and its own healing gave the gate its health back. Replayed with the user's guild, that was
+  more than half of all losses for a Claude that does a bit of everything. Now it falls at the end of the push that beats it, nothing mends
+  it once it is beaten, and ten pushes is only the limit.
+- **A shell takes a fifth of a blow on a weak spot.** When places began to end early, one usual guild of the talker won 35%, all of
+  it through weak spots, which the shell never touched, so no other number helped.
+- **It is a gate for about 25 points.** With 20 a guild built for it wins 1–33%. With 30 it wins 81–95%, and the talker's
+  usual guild walks through (59–77%).
 - **The Red Hinge** as built also leaves wounds of its own (10% of a blow). It adds 8 to 23 wins in 100 to a guild built
   for the gate and 5 to 18 to a usual one; with a weaker wound it was only an average node.
 
