@@ -108,7 +108,7 @@ type Decided struct {
 	At     time.Time `json:"at"`
 	HP     float64   `json:"hp"`
 	Foe    float64   `json:"foe"`
-	Why    string    `json:"why,omitempty"`   // a lost stronghold: what decided it, in one line
+	Why    string    `json:"why,omitempty"`   // a lost place: what decided it
 	Relic  string    `json:"relic,omitempty"` // the relic it gave
 }
 
@@ -531,8 +531,11 @@ var ErrTrees = errors.New("guild: that build can't be saved")
 // SaveTrees sets the taken nodes. Every node given back costs RefundGold; changes count from the
 // next place, or from this one if no push has begun.
 func (st *State) SaveTrees(taken []string) error {
-	if !TheTrees.Valid(taken) || len(taken) > st.Level-1 {
-		return ErrTrees
+	if len(taken) > st.Level-1 {
+		return fmt.Errorf("%w: it needs %d points and the guild has %d", ErrTrees, len(taken), st.Level-1)
+	}
+	if !TheTrees.Valid(taken) {
+		return fmt.Errorf("%w: every node needs a way to it from the town hall", ErrTrees)
 	}
 	for _, id := range taken {
 		n := TheTrees.Node(id)

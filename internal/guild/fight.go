@@ -132,7 +132,9 @@ type Fight struct {
 	// most of, and what the enemy was mended
 	Blows, Shut int     `json:",omitempty"`
 	Mended      float64 `json:",omitempty"`
-	mute        bool    // no beats: for playing a place a hundred times (odds.go)
+	// the same for any lost place: blows a thick hide dulled, and times the guild was knocked down
+	Dulled, Downs int  `json:",omitempty"`
+	mute          bool // no beats: for playing a place a hundred times (odds.go)
 }
 
 // Push is one adventurer's turn at a place.
@@ -350,6 +352,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 				n *= 1.05
 			} else {
 				n *= 1 - T.Hide*(1-math.Min(1, s.pct("hide")))
+				if s.pct("hide") < 1 {
+					f.Dulled++
+				}
 			}
 		}
 		chain := float64(min(row, R.Row, p.Chain))
@@ -588,6 +593,7 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 			beat("stumble", 0)
 			return beats
 		}
+		f.Downs++
 		cruel := 1.0
 		if trait == Cruel {
 			cruel = T.Cruel
@@ -702,9 +708,9 @@ func (f *Fight) Play(adv, k string, ok bool) []Beat {
 	return beats
 }
 
-// Why says in one line what decided a lost stronghold; "" where there is nothing special to say.
+// Why says in a line or two what decided a lost place; "" for a won one.
 func (f *Fight) Why() string {
-	if f.Rules == "" || f.Result != "lost" {
+	if f.Result != "lost" {
 		return ""
 	}
 	left := int(math.Ceil(100 * f.Foe / f.FoeMax))
@@ -717,6 +723,11 @@ func (f *Fight) Why() string {
 		why += fmt.Sprintf(" The shell took %d of %d blows.", f.Shut, f.Blows)
 	case f.Mended >= 0.2*f.FoeMax:
 		why += fmt.Sprintf(" What healed you mended it by %d%% of its health.", int(math.Round(100*f.Mended/f.FoeMax)))
+	case f.Rules != "":
+	case f.Blows > 0 && f.Dulled*2 >= f.Blows:
+		why += fmt.Sprintf(" Its thick hide dulled %d of %d blows: known weak spots get through.", f.Dulled, f.Blows)
+	case f.Downs > 1:
+		why += fmt.Sprintf(" Your adventurers were knocked down %d times.", f.Downs)
 	}
 	return why
 }

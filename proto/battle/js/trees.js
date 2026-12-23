@@ -56,7 +56,7 @@ export const FX = {
   allyMark: "An ally's strike shows a weak spot",
   allyHeal: "The first ally's strike of a push heals {}",
   mark: "Blows on a weak spot {%} harder|Blows on a weak spot {%} weaker",
-  stack: "{} more weak spots can be known at once",
+  stack: "Weak spots known at once: {} more",
   volley: "Blows on a weak spot {%} harder for every other one known",
   ambush: "The first blow on a weak spot in a push {%} harder",
   firstMark: "Every other push starts with a weak spot known, beginning with the first",
@@ -64,7 +64,7 @@ export const FX = {
   keepMarks: "Weak spots not used stay known for the next push",
   lastMarks: "The last blow uses up every weak spot, {%} harder for each",
   markHeal: "The first blow on a weak spot in a push heals {}",
-  lookCost: "Looking draws {%} less of an extra answer",
+  lookCost: "The enemy's extra answer to a look {%} weaker",
   hide: "Thick hide counts {%} less",
   study: "Blows {%} harder for every push at the place in which someone looked",
   regen: "{} health after every push",
@@ -506,8 +506,10 @@ export function stats(taken) {
 /** Health is shown ten times bigger than the rules count it: "+12 health" of 1,000 reads better than 1.2 of 100. */
 export const SHOWN = 10;
 const HEALTH = new Set(["hp", "barrier", "shatter", "allyHeal", "markHeal", "regen", "rise", "second", "rowBarrier", "quietBarrier", "quietHeal"]);
+const MOST = { lookCost: 100, hide: 100 }; // more than this does nothing
 /** What a set of effects says, one text per effect. */
-export const lines = (fx) => Object.entries(fx).filter(([k]) => FX[k]).map(([k, v]) => {
+export const lines = (fx) => Object.entries(fx).filter(([k]) => FX[k]).map(([k, all]) => {
+  const v = Math.min(all, MOST[k] ?? all);
   const [gain, price] = FX[k].split("|"), n = HEALTH.has(k) ? Math.round(Math.abs(v) * SHOWN) : Math.round(Math.abs(v) * 10) / 10;
   return (v < 0 && price ? price : gain).replace("{%}", n + "%").replace("{}", n);
 });

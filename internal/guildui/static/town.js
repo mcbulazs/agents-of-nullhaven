@@ -61,12 +61,13 @@ function click(id) {
   if (n.kind === "r") return;
   remember();
   if (st.add.includes(id)) { st.add = st.add.filter((x) => x !== id); tidy(); }
-  else if (st.drop.includes(id)) st.drop = st.drop.filter((x) => x !== id);
-  else if (st.taken.includes(id)) { if (canRefund(planned(), id)) { st.drop.push(id); tidy(); } else st.undo.pop(); }
+  else if (st.taken.includes(id) && !st.drop.includes(id)) { if (canRefund(planned(), id)) { st.drop.push(id); tidy(); } else st.undo.pop(); }
   else {
     const c = chain(id, planned());
     if (!c || !c.length || left() <= 0) st.undo.pop();
-    else st.add.push(...c.slice(0, left()));
+    else for (const x of c.slice(0, left())) { // the way may lead over nodes about to be given back: those are kept
+      if (st.drop.includes(x)) st.drop = st.drop.filter((y) => y !== x); else st.add.push(x);
+    }
   }
   draw();
 }
@@ -349,7 +350,7 @@ function redraw() {
 }
 function words() {
   const free = map.free(), room = placing ? free.filter((p) => map.fits(placing, p)).length : 0, next = map.next();
-  if (placing) say(room ? `Pick a plot for the ${NAMES[placing]}: ${many(room, "one has", "have")} room for it.` : `No free plot has room for the ${NAMES[placing]}. It needs a ${ROOM[map.need(placing)]} one.`);
+  if (placing) say(room ? `Pick a plot for the ${NAMES[placing]}: ${many(room, "has", "have")} room for it.` : `No free plot has room for the ${NAMES[placing]}. It needs a ${ROOM[map.need(placing)]} one.`);
   else say(`${many(free.length, "free plot", "free plots")}. ${next ? `The next opens at level ${next}.` : "The whole town is open."}`);
   const scroll = [$("list").scrollLeft, $("list").scrollTop];
   $("list").replaceChildren(...KINDS.map((k) => {

@@ -259,3 +259,26 @@ func TestFightOpenCapped(t *testing.T) {
 		t.Errorf("%d open", len(f.Open))
 	}
 }
+
+// Every lost place says why, a won one says nothing.
+func TestWhyLost(t *testing.T) {
+	for _, trait := range []string{"", ThickHide} {
+		f := NewFight(Stats{}, trait, 5, 7, "") // far too strong
+		for i := 0; i < 5 && f.Result == ""; i++ {
+			f.Play("a", Prompt, true)
+			f.Play("a", Strike, true)
+			f.Play("a", Strike, false)
+			f.Play("a", End, true)
+		}
+		why := f.Why()
+		if f.Result != "lost" || why == "" || (trait == ThickHide) != strings.Contains(why, "thick hide") {
+			t.Errorf("%q: %s, %q", trait, f.Result, why)
+		}
+	}
+	f := NewFight(Stats{}, "", 0.1, 7, "")
+	f.Play("a", Prompt, true)
+	f.Play("a", End, true)
+	if f.Result != "won" || f.Why() != "" {
+		t.Errorf("%s, %q", f.Result, f.Why())
+	}
+}
