@@ -236,6 +236,13 @@ bigger (1,000) with the rules unchanged; *Far riders* and *Cartographers* really
 **Found on the way:** the fixtures the Go fight was tested against held only empty guilds since
 phase 1a, so the port had never been checked with nodes. Fixed, with a test that keeps them full.
 
+**Pictures and search (2026-12-23).** Every node carries a small pixel picture of what it does, and a picture means the
+same thing in every tree (a drop is wounds, linked rings a row of strikes); nodes that open a building show the building.
+39 pictures, FLUX paintings baked by `proto/nodeart/bake.py`; which effect gets which is in `guildui/static/nodeart.js`.
+Trees open closer than before so the pictures can be read; ⌂ shows the whole tree. The search lists what it finds over
+all buildings (names, effects, kinds, building names; every word must match), and picking a line goes to the node. `/`
+starts it, Enter and the arrows walk the list, Escape clears it.
+
 ## 4 · Out there
 
 - You set a route on the map (4.1), and each place shows which house its reward is for.
